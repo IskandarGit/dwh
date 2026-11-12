@@ -4,6 +4,7 @@ import { permissionGuard } from './core/services/permission.service';
 import { projectRecordMatcher, taskRecordMatcher } from './core/services/search-target';
 import { recordNavigationGuard } from './core/guards/record-navigation.guard';
 import { uplFormatMatcher, uplSourceMatcher } from './features/upl/upl-routes';
+import { SBP_ROUTES } from './features/sbp/sbp.routes';
 
 import { moduleActiveGuard } from './core/guards/module-active.guard';
 import { entityGuard } from './shared/entity/page/entity.guard';
@@ -28,6 +29,7 @@ export const routes: Routes = [
         redirectTo: 'tasks',
         pathMatch: 'full',
       },
+      ...SBP_ROUTES,
       {
         matcher: projectRecordMatcher,
         canActivate: [moduleActiveGuard('tasks')],

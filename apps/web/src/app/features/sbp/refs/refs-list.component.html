@@ -1,0 +1,95 @@
+<div class="sbp-page">
+  <ui-page-header
+    countTestId="sbp-refs-count"
+    [title]="'sbp.nav.refs' | t"
+    [count]="store.loaded() ? store.refs().length : null"
+  >
+    @if (canCreate()) {
+      <a smt-button smtVariant="primary" smtIcon="add" routerLink="/sbp/refs/new" data-testid="sbp-refs-new">
+        {{ 'sbp.nav.ref_new' | t }}
+      </a>
+    }
+  </ui-page-header>
+
+  @if (notice(); as message) {
+    <smt-alert [smtTone]="message.tone" data-testid="sbp-refs-notice">{{ message.text }}</smt-alert>
+  } @else if (archivedNotice(); as text) {
+    <smt-alert smtTone="success" data-testid="sbp-refs-archived-notice">{{ text }}</smt-alert>
+  }
+  @if (store.error(); as problem) {
+    <smt-alert smtTone="danger" data-testid="sbp-refs-error">{{ problem.detail }}</smt-alert>
+  }
+
+  <section class="sbp-card" [attr.aria-label]="'sbp.nav.refs' | t">
+    <div class="sbp-tablewrap">
+      <table class="sbp-table" data-testid="sbp-refs">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'sbp.refs.col.name' | t }}</th>
+            <th scope="col">{{ 'sbp.refs.col.descr' | t }}</th>
+            <th scope="col" class="sbp-num">{{ 'sbp.refs.col.rows' | t }}</th>
+            <th scope="col">{{ 'sbp.refs.col.changed' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of store.refs(); track item.id) {
+            <tr data-testid="sbp-refs-row">
+              <td>
+                <a class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
+              </td>
+              <td class="sbp-muted">{{ item.descr }}</td>
+              <td class="sbp-num">{{ item.rowCount }}</td>
+              <td class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="sbp-muted" data-testid="sbp-refs-empty">
+                {{ (store.loaded() ? 'sbp.refs.empty' : 'common.loading') | t }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (archived().length) {
+    <section class="sbp-card" [attr.aria-label]="'sbp.refs.archive_title' | t">
+      <div class="sbp-card__head">
+        <h2 class="sbp-card__title">{{ 'sbp.refs.archive_title' | t }}</h2>
+      </div>
+      <div class="sbp-tablewrap">
+        <table class="sbp-table" data-testid="sbp-refs-archive">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'sbp.refs.col.name' | t }}</th>
+              <th scope="col" class="sbp-num">{{ 'sbp.refs.col.rows' | t }}</th>
+              <th scope="col">{{ 'sbp.refs.col.changed' | t }}</th>
+              <th scope="col">
+                <span class="sbp-sr">{{ 'sbp.struct.col.actions' | t }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of archived(); track item.id) {
+              <tr data-testid="sbp-refs-archive-row">
+                <td>
+                  <a class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
+                </td>
+                <td class="sbp-num">{{ item.rowCount }}</td>
+                <td class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                <td class="sbp-actions">
+                  @if (canArchive()) {
+                    <button type="button" class="sbp-link" data-testid="sbp-refs-restore" (click)="restore(item)">
+                      {{ 'sbp.ref.restore' | t }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

@@ -1,0 +1,186 @@
+<div class="sbp-tablewrap">
+  <table class="sbp-table" data-testid="sbp-struct-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'sbp.struct.col.column' | t }}</th>
+        <th scope="col">{{ 'sbp.struct.col.what' | t }}</th>
+        <th scope="col">{{ 'sbp.struct.col.required' | t }}</th>
+        <th scope="col">
+          <span class="sbp-sr">{{ 'sbp.struct.col.actions' | t }}</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>{{ 'sbp.struct.code' | t }}</td>
+        <td>
+          <span class="sbp-inline">
+            {{ 'sbp.struct.code_what' | t }}
+            <input
+              class="sbp-input sbp-input--num"
+              type="number"
+              min="1"
+              max="50"
+              data-testid="sbp-struct-code-len"
+              [attr.aria-label]="'sbp.struct.code_len_label' | t"
+              [value]="draft().codeLen"
+              [disabled]="disabled()"
+              (input)="setHead({ codeLen: text($event) })"
+            />
+            {{ 'sbp.struct.chars' | t }}
+            <label class="sbp-check">
+              <input
+                type="checkbox"
+                data-testid="sbp-struct-code-pad"
+                [checked]="draft().codePad"
+                [disabled]="disabled()"
+                (change)="setHead({ codePad: checked($event) })"
+              />
+              {{ 'sbp.struct.code_pad' | t }}
+            </label>
+          </span>
+        </td>
+        <td>{{ 'sbp.common.yes' | t }}</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>{{ 'sbp.struct.name' | t }}</td>
+        <td>
+          <span class="sbp-inline">
+            {{ 'sbp.struct.name_what' | t }}
+            <input
+              class="sbp-input sbp-input--num"
+              type="number"
+              min="1"
+              max="1000"
+              data-testid="sbp-struct-name-len"
+              [attr.aria-label]="'sbp.struct.name_len_label' | t"
+              [value]="draft().nameLen"
+              [disabled]="disabled()"
+              (input)="setHead({ nameLen: text($event) })"
+            />
+            {{ 'sbp.struct.chars' | t }}
+          </span>
+        </td>
+        <td>{{ 'sbp.common.yes' | t }}</td>
+        <td></td>
+      </tr>
+      @for (entry of visible(); track entry.index) {
+        <tr data-testid="sbp-struct-col">
+          <td>
+            <input
+              class="sbp-input"
+              type="text"
+              maxlength="200"
+              data-testid="sbp-struct-col-name"
+              [attr.aria-label]="'sbp.struct.col_name_ph' | t"
+              [placeholder]="'sbp.struct.col_name_ph' | t"
+              [value]="entry.column.name"
+              [disabled]="disabled()"
+              (input)="setColumn(entry.index, { name: text($event) })"
+            />
+          </td>
+          <td>
+            <span class="sbp-inline">
+              <select
+                class="sbp-input sbp-input--auto"
+                data-testid="sbp-struct-col-type"
+                [attr.aria-label]="'sbp.struct.col.what' | t"
+                [attr.title]="entry.column.hasData ? ('sbp.struct.type_locked' | t) : null"
+                [disabled]="disabled() || entry.column.hasData"
+                (change)="setType(entry.index, text($event))"
+              >
+                @for (type of plainTypes; track type) {
+                  <option [value]="type" [selected]="typeValue(entry.column) === type">
+                    {{ 'sbp.type.' + type | t }}
+                  </option>
+                }
+                @for (target of targets(); track target.id) {
+                  <option [value]="'ref:' + target.id" [selected]="typeValue(entry.column) === 'ref:' + target.id">
+                    {{ 'sbp.type.ref_to' | t: { name: target.name } }}
+                  </option>
+                }
+              </select>
+              @if (entry.column.type === 'text') {
+                {{ 'sbp.struct.text_upto' | t }}
+                <input
+                  class="sbp-input sbp-input--num"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  data-testid="sbp-struct-col-len"
+                  [attr.aria-label]="'sbp.struct.text_len_label' | t"
+                  [value]="entry.column.textLen"
+                  [disabled]="disabled()"
+                  (input)="setColumn(entry.index, { textLen: text($event) })"
+                />
+                {{ 'sbp.struct.chars' | t }}
+              }
+              @if (entry.column.type === 'choice') {
+                <input
+                  class="sbp-input sbp-input--wide"
+                  type="text"
+                  data-testid="sbp-struct-col-choices"
+                  [attr.aria-label]="'sbp.struct.choices_ph' | t"
+                  [placeholder]="'sbp.struct.choices_ph' | t"
+                  [value]="entry.column.choices"
+                  [disabled]="disabled()"
+                  (input)="setColumn(entry.index, { choices: text($event) })"
+                />
+              }
+            </span>
+          </td>
+          <td>
+            <input
+              type="checkbox"
+              data-testid="sbp-struct-col-required"
+              [attr.aria-label]="'sbp.struct.col.required' | t"
+              [checked]="entry.column.required"
+              [disabled]="disabled()"
+              (change)="setColumn(entry.index, { required: checked($event) })"
+            />
+          </td>
+          <td class="sbp-actions">
+            @if (!disabled()) {
+              <button type="button" class="sbp-link" data-testid="sbp-struct-col-hide" (click)="hide(entry.index)">
+                {{ 'sbp.struct.hide' | t }}
+              </button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (!disabled()) {
+  <div class="sbp-toolbar">
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="add"
+      data-testid="sbp-struct-add-col"
+      (click)="addColumn()"
+    >
+      {{ 'sbp.struct.add_col' | t }}
+    </button>
+  </div>
+}
+
+@if (hidden().length) {
+  <div class="sbp-hidden" data-testid="sbp-struct-hidden">
+    <span class="sbp-muted">{{ 'sbp.struct.hidden_title' | t }}</span>
+    @for (entry of hidden(); track entry.index) {
+      <span class="sbp-chip">
+        {{ entry.column.name }}
+        @if (!disabled()) {
+          <button type="button" class="sbp-link" data-testid="sbp-struct-col-unhide" (click)="unhide(entry.index)">
+            {{ 'sbp.struct.unhide' | t }}
+          </button>
+        }
+      </span>
+    }
+  </div>
+}

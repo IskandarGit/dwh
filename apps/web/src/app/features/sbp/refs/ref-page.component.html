@@ -1,0 +1,376 @@
+<div class="sbp-page">
+  @if (loadError(); as error) {
+    <smt-alert smtTone="danger" data-testid="sbp-ref-load-error">{{ error }}</smt-alert>
+  } @else if (ref(); as book) {
+    <ui-page-header
+      countTestId="sbp-ref-count"
+      [eyebrow]="'sbp.nav.refs' | t"
+      [title]="book.name"
+      [subtitle]="book.descr"
+      [count]="book.rowCount"
+      [countLabel]="'sbp.rows.count_label' | t"
+    >
+      @if (book.archived) {
+        <span class="sbp-chip" data-testid="sbp-ref-archived">{{ 'sbp.ref.in_archive' | t }}</span>
+      }
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="settings"
+        data-testid="sbp-ref-setup"
+        (click)="openSetup()"
+      >
+        {{ 'sbp.ref.setup' | t }}
+      </button>
+      @if (canArchive()) {
+        <button
+          smt-button
+          type="button"
+          smtVariant="ghost"
+          smtIcon="archive"
+          data-testid="sbp-ref-archive"
+          (click)="askArchive()"
+        >
+          {{ 'sbp.ref.archive' | t }}
+        </button>
+      }
+    </ui-page-header>
+
+    @if (notice(); as message) {
+      <smt-alert [smtTone]="message.tone" data-testid="sbp-ref-notice">{{ message.text }}</smt-alert>
+    }
+
+    <section class="sbp-card" [attr.aria-label]="'sbp.rows.title' | t">
+      <div class="sbp-card__head">
+        <h2 class="sbp-card__title">{{ 'sbp.rows.title' | t }}</h2>
+        <span class="sbp-spacer"></span>
+        <input
+          class="sbp-input sbp-input--search"
+          type="search"
+          data-testid="sbp-rows-search"
+          [attr.aria-label]="'sbp.rows.search' | t"
+          [placeholder]="'sbp.rows.search' | t"
+          [value]="search()"
+          (input)="onSearch($event)"
+        />
+        @if (canEdit()) {
+          <button
+            smt-button
+            type="button"
+            smtVariant="primary"
+            smtSize="sm"
+            smtIcon="add"
+            data-testid="sbp-row-add"
+            [disabled]="!!rowEdit()"
+            (click)="addRow()"
+          >
+            {{ 'sbp.rows.add' | t }}
+          </button>
+        }
+      </div>
+
+      <div class="sbp-tablewrap">
+        <table class="sbp-table sbp-table--rows" data-testid="sbp-rows">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'sbp.struct.code' | t }}</th>
+              <th scope="col">{{ 'sbp.struct.name' | t }}</th>
+              @for (column of columns(); track column.id) {
+                <th scope="col">{{ column.name }}</th>
+              }
+              <th scope="col">
+                <span class="sbp-sr">{{ 'sbp.struct.col.actions' | t }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (rowEdit(); as edit) {
+              @if (edit.rowId === null) {
+                <ng-container [ngTemplateOutlet]="editRowTpl" [ngTemplateOutletContext]="{ $implicit: edit }" />
+              }
+            }
+            @for (row of rows(); track row.id) {
+              @if (rowEdit()?.rowId === row.id) {
+                <ng-container [ngTemplateOutlet]="editRowTpl" [ngTemplateOutletContext]="{ $implicit: rowEdit() }" />
+              } @else {
+                <tr
+                  data-testid="sbp-row"
+                  [class.sbp-clickable]="canEdit() && !rowEdit()"
+                  [attr.tabindex]="canEdit() && !rowEdit() ? 0 : null"
+                  (click)="editRow(row)"
+                  (keydown.enter)="editRow(row)"
+                >
+                  <td data-testid="sbp-row-code">{{ row.code }}</td>
+                  <td>{{ row.name }}</td>
+                  @for (column of columns(); track column.id) {
+                    <td>
+                      @if (cell(column, row); as text) {
+                        {{ text }}
+                      } @else {
+                        <span class="sbp-muted">—</span>
+                      }
+                    </td>
+                  }
+                  <td></td>
+                </tr>
+              }
+            }
+            @if (!rows().length && !rowEdit()) {
+              <tr>
+                <td class="sbp-muted" [attr.colspan]="columns().length + 3" data-testid="sbp-rows-empty">
+                  {{ (search().trim() ? 'sbp.common.nothing_found' : 'sbp.rows.empty') | t }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sbp-card__foot sbp-muted" data-testid="sbp-rows-foot">
+        @if (hasMore()) {
+          {{ 'sbp.rows.shown' | t: { shown: rows().length, total: total() } }}
+          ·
+          <button type="button" class="sbp-link" data-testid="sbp-rows-more" (click)="loadMore()">
+            {{ 'sbp.rows.more' | t }}
+          </button>
+        } @else if (search().trim()) {
+          {{ 'sbp.rows.found' | t: { found: total(), total: book.rowCount } }}
+        }
+      </div>
+    </section>
+  } @else {
+    <p class="sbp-muted" role="status">{{ 'common.loading' | t }}</p>
+  }
+</div>
+
+<ng-template #editRowTpl let-edit>
+  <tr class="sbp-editing" data-testid="sbp-row-edit">
+    <td [class.sbp-err]="edit.fields.has('code')">
+      <input
+        class="sbp-input"
+        type="text"
+        data-testid="sbp-row-code-input"
+        [attr.maxlength]="ref()!.codeLen"
+        [attr.aria-label]="'sbp.struct.code' | t"
+        [placeholder]="'sbp.rows.code_ph' | t"
+        [value]="edit.code"
+        (input)="setRowField('code', $event)"
+        (keydown.enter)="saveRow()"
+      />
+    </td>
+    <td [class.sbp-err]="edit.fields.has('name')">
+      <input
+        class="sbp-input"
+        type="text"
+        data-testid="sbp-row-name-input"
+        [attr.maxlength]="ref()!.nameLen"
+        [attr.aria-label]="'sbp.struct.name' | t"
+        [placeholder]="'sbp.rows.name_ph' | t"
+        [value]="edit.name"
+        (input)="setRowField('name', $event)"
+        (keydown.enter)="saveRow()"
+      />
+    </td>
+    @for (column of columns(); track column.id) {
+      <td [class.sbp-err]="edit.fields.has('vals.' + column.id)">
+        @switch (column.type) {
+          @case ('number') {
+            <input
+              class="sbp-input"
+              type="text"
+              inputmode="decimal"
+              [attr.data-testid]="'sbp-row-val-' + column.id"
+              [attr.aria-label]="column.name"
+              [value]="rowValue(column)"
+              (input)="setRowValue(column, $event)"
+            />
+          }
+          @case ('date') {
+            <input
+              class="sbp-input"
+              type="date"
+              [attr.data-testid]="'sbp-row-val-' + column.id"
+              [attr.aria-label]="column.name"
+              [value]="rowValue(column)"
+              (input)="setRowValue(column, $event)"
+            />
+          }
+          @case ('bool') {
+            <input
+              type="checkbox"
+              [attr.data-testid]="'sbp-row-val-' + column.id"
+              [attr.aria-label]="column.name"
+              [checked]="rowChecked(column)"
+              (change)="setRowValue(column, $event)"
+            />
+          }
+          @case ('choice') {
+            <select
+              class="sbp-input"
+              [attr.data-testid]="'sbp-row-val-' + column.id"
+              [attr.aria-label]="column.name"
+              (change)="setRowValue(column, $event)"
+            >
+              <option value="" [selected]="rowValue(column) === ''">—</option>
+              @for (choice of column.choices; track choice) {
+                <option [value]="choice" [selected]="rowValue(column) === choice">{{ choice }}</option>
+              }
+            </select>
+          }
+          @case ('ref') {
+            <select
+              class="sbp-input"
+              [attr.data-testid]="'sbp-row-val-' + column.id"
+              [attr.aria-label]="column.name"
+              (change)="setRowValue(column, $event)"
+            >
+              <option value="" [selected]="rowValue(column) === ''">—</option>
+              @for (option of linkOptions()[column.id] ?? []; track option.code) {
+                <option [value]="option.code" [selected]="rowValue(column) === option.code">
+                  {{ option.code }} — {{ option.name || ('sbp.rows.unnamed' | t) }}
+                </option>
+              }
+            </select>
+          }
+          @default {
+            <input
+              class="sbp-input"
+              type="text"
+              [attr.data-testid]="'sbp-row-val-' + column.id"
+              [attr.maxlength]="column.textLen"
+              [attr.aria-label]="column.name"
+              [value]="rowValue(column)"
+              (input)="setRowValue(column, $event)"
+              (keydown.enter)="saveRow()"
+            />
+          }
+        }
+      </td>
+    }
+    <td class="sbp-actions">
+      <button
+        smt-button
+        type="button"
+        smtVariant="primary"
+        smtSize="sm"
+        data-testid="sbp-row-save"
+        [smtLoading]="saving()"
+        (click)="saveRow()"
+      >
+        {{ 'common.save' | t }}
+      </button>
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtSize="sm"
+        data-testid="sbp-row-cancel"
+        (click)="cancelRow()"
+      >
+        {{ 'common.cancel' | t }}
+      </button>
+      @if (edit.rowId !== null) {
+        <button type="button" class="sbp-link sbp-link--danger" data-testid="sbp-row-delete" (click)="askDeleteRow()">
+          {{ 'common.delete' | t }}
+        </button>
+      }
+    </td>
+  </tr>
+  @if (edit.errors.length) {
+    <tr>
+      <td [attr.colspan]="columns().length + 3">
+        <div class="sbp-errors" role="alert" data-testid="sbp-row-errors">
+          {{ 'sbp.common.not_saved' | t }}
+          <ul>
+            @for (line of edit.errors; track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </div>
+      </td>
+    </tr>
+  }
+</ng-template>
+
+<smt-dialog
+  smtSize="lg"
+  [open]="setupOpen()"
+  [smtTitle]="('sbp.ref.setup_title' | t) + ' ' + (ref()?.name ?? '')"
+  (closed)="closeSetup()"
+>
+  <ng-template smtDialogContent>
+    <div class="sbp-dialog" data-testid="sbp-setup">
+      <div class="sbp-fields">
+        <label class="sbp-field">
+          <span class="sbp-field__label">{{ 'sbp.struct.ref_name' | t }}</span>
+          <input
+            class="sbp-input"
+            type="text"
+            maxlength="200"
+            data-testid="sbp-setup-name"
+            [value]="setupDraft().name"
+            [disabled]="!canEdit()"
+            (input)="setSetupText('name', $event)"
+          />
+        </label>
+        <label class="sbp-field">
+          <span class="sbp-field__label">{{ 'sbp.struct.ref_descr' | t }}</span>
+          <input
+            class="sbp-input"
+            type="text"
+            data-testid="sbp-setup-descr"
+            [value]="setupDraft().descr"
+            [disabled]="!canEdit()"
+            (input)="setSetupText('descr', $event)"
+          />
+        </label>
+      </div>
+      <h3 class="sbp-dialog__h">{{ 'sbp.struct.title' | t }}</h3>
+      <app-sbp-structure-editor [(draft)]="setupDraft" [targets]="targets()" [disabled]="!canEdit()" />
+      @if (setupErrors().length) {
+        <div class="sbp-errors" role="alert" data-testid="sbp-setup-errors">
+          {{ 'sbp.common.not_saved' | t }}
+          <ul>
+            @for (line of setupErrors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </div>
+      }
+      <div class="sbp-dialog__foot">
+        <button smt-button type="button" smtVariant="secondary" data-testid="sbp-setup-close" (click)="closeSetup()">
+          {{ (canEdit() ? 'common.cancel' : 'common.close') | t }}
+        </button>
+        @if (canEdit()) {
+          <button
+            smt-button
+            type="button"
+            smtVariant="primary"
+            data-testid="sbp-setup-save"
+            [smtLoading]="saving()"
+            (click)="saveSetup()"
+          >
+            {{ 'common.save' | t }}
+          </button>
+        }
+      </div>
+    </div>
+  </ng-template>
+</smt-dialog>
+
+<smt-dialog smtSize="sm" [open]="!!question()" [smtTitle]="'sbp.common.confirm_title' | t" (closed)="answer(false)">
+  <ng-template smtDialogContent>
+    <div class="sbp-dialog" data-testid="sbp-question">
+      <p>{{ question()?.text }}</p>
+      <div class="sbp-dialog__foot">
+        <button smt-button type="button" smtVariant="secondary" data-testid="sbp-question-no" (click)="answer(false)">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button smt-button type="button" smtVariant="primary" data-testid="sbp-question-yes" (click)="answer(true)">
+          {{ question()?.confirmKey ?? 'sbp.common.yes' | t }}
+        </button>
+      </div>
+    </div>
+  </ng-template>
+</smt-dialog>

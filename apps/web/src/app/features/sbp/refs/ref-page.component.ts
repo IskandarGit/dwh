@@ -1,0 +1,384 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ProblemDetail } from '@core/models/common.models';
+import { I18nService, TranslatePipe } from '@core/services/i18n.service';
+import { PermissionService } from '@core/services/permission.service';
+import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
+import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
+import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
+import { SbpCellValue, SbpColumn, SbpRef, SbpRefsApiService, SbpRow } from '../sbp-refs.api';
+import { SbpRefsStore } from '../sbp-refs.store';
+import {
+  SbpLinkOption as LinkOption,
+  SbpNotice as Notice,
+  SbpQuestion as Question,
+  SbpRowEdit as RowEdit,
+  SbpStructureDraft,
+  cellText,
+  emptyStructureDraft,
+  problemFields,
+  problemLines,
+  structureDraftOf,
+  structureRequest,
+} from './sbp-ref-draft';
+import { SbpLinkTarget, SbpStructureEditorComponent } from './structure-editor.component';
+
+const PAGE_SIZE = 200;
+const OPTIONS_LIMIT = 1000;
+
+/**
+ * The page of one reference book: its rows (search, adding, changing by a click, removing) and, behind
+ * "Settings", its columns. Every check is the server's; the page shows what it answered.
+ */
+@Component({
+  selector: 'app-sbp-ref-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgTemplateOutlet,
+    TranslatePipe,
+    UiPageHeaderComponent,
+    SMTButtonComponent,
+    SMTAlertComponent,
+    SMTDialogComponent,
+    SMTDialogContentDirective,
+    SbpStructureEditorComponent,
+  ],
+  templateUrl: './ref-page.component.html',
+  styleUrl: '../sbp.css',
+})
+export class SbpRefPageComponent {
+  private readonly api = inject(SbpRefsApiService);
+  private readonly store = inject(SbpRefsStore);
+  private readonly permissions = inject(PermissionService);
+  private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly ref = signal<SbpRef | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly rows = signal<SbpRow[]>([]);
+  protected readonly total = signal(0);
+  protected readonly hasMore = signal(false);
+  protected readonly search = signal('');
+  protected readonly rowEdit = signal<RowEdit | null>(null);
+  protected readonly notice = signal<Notice | null>(null);
+  protected readonly question = signal<Question | null>(null);
+  protected readonly saving = signal(false);
+  /** The rows of the books the link columns point at, by column id. */
+  protected readonly linkOptions = signal<Record<string, LinkOption[]>>({});
+
+  protected readonly setupOpen = signal(false);
+  protected readonly setupDraft = signal<SbpStructureDraft>(emptyStructureDraft());
+  protected readonly setupErrors = signal<string[]>([]);
+
+  protected readonly columns = computed<SbpColumn[]>(() => (this.ref()?.columns ?? []).filter((c) => !c.hidden));
+  protected readonly canEdit = computed(
+    () => this.permissions.hasPermission('sbp.refs', 'edit') && !this.ref()?.archived,
+  );
+  protected readonly canArchive = computed(
+    () => this.permissions.hasPermission('sbp.refs', 'archive') && !this.ref()?.archived,
+  );
+  protected readonly targets = computed<SbpLinkTarget[]>(() =>
+    this.store
+      .refs()
+      .filter((item) => item.id !== this.ref()?.id)
+      .map((item) => ({ id: item.id, name: item.name })),
+  );
+
+  private nextCursor: string | null = null;
+  private refId = 0;
+  /** Answers of an earlier search are dropped: only the last request fills the table. */
+  private rowsRequest = 0;
+
+  constructor() {
+    const route = inject(ActivatedRoute);
+    route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.refId = Number(params.get('id'));
+      this.reset();
+      this.loadRef(route.snapshot.queryParamMap.get('addRow') === '1');
+    });
+    this.store.ensureLoaded();
+  }
+
+  protected cell(column: SbpColumn, row: SbpRow): string {
+    return cellText(column, row, {
+      yes: this.i18n.translate('sbp.common.yes'),
+      no: this.i18n.translate('sbp.common.no'),
+      missing: this.i18n.translate('sbp.rows.link_missing'),
+      unnamed: this.i18n.translate('sbp.rows.unnamed'),
+    });
+  }
+
+  protected onSearch(event: Event): void {
+    this.search.set((event.target as HTMLInputElement).value);
+    this.loadRows(true);
+  }
+
+  protected loadMore(): void {
+    this.loadRows(false);
+  }
+
+  // --- rows
+
+  protected addRow(): void {
+    this.notice.set(null);
+    this.rowEdit.set({ rowId: null, code: '', name: '', vals: {}, errors: [], fields: new Set() });
+  }
+
+  protected editRow(row: SbpRow): void {
+    if (!this.canEdit() || this.rowEdit()) return;
+    this.notice.set(null);
+    this.rowEdit.set({
+      rowId: row.id,
+      code: row.code,
+      name: row.name,
+      vals: { ...row.vals },
+      errors: [],
+      fields: new Set(),
+    });
+  }
+
+  protected cancelRow(): void {
+    this.rowEdit.set(null);
+  }
+
+  protected setRowField(field: 'code' | 'name', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.rowEdit.update((edit) => (edit ? { ...edit, [field]: value } : edit));
+  }
+
+  protected setRowValue(column: SbpColumn, event: Event): void {
+    const target = event.target as HTMLInputElement;
+    const value: SbpCellValue = column.type === 'bool' ? target.checked : target.value;
+    this.rowEdit.update((edit) => (edit ? { ...edit, vals: { ...edit.vals, [String(column.id)]: value } } : edit));
+  }
+
+  protected rowValue(column: SbpColumn): string {
+    const value = this.rowEdit()?.vals[String(column.id)];
+    return value === undefined || value === null ? '' : String(value);
+  }
+
+  protected rowChecked(column: SbpColumn): boolean {
+    return this.rowEdit()?.vals[String(column.id)] === true;
+  }
+
+  protected saveRow(): void {
+    const edit = this.rowEdit();
+    if (!edit || this.saving()) return;
+    const vals: Record<string, SbpCellValue> = {};
+    for (const column of this.columns()) {
+      const value = edit.vals[String(column.id)];
+      // An unticked box is "no"; an empty cell of another kind is not sent.
+      vals[String(column.id)] = column.type === 'bool' ? value === true : (value ?? null);
+    }
+    const request = { code: edit.code, name: edit.name, vals };
+    this.saving.set(true);
+    const call =
+      edit.rowId === null
+        ? this.api.createRow(this.refId, request)
+        : this.api.updateRow(this.refId, edit.rowId, request);
+    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (row) => {
+        this.saving.set(false);
+        this.rowEdit.set(null);
+        this.notice.set({
+          tone: 'success',
+          text: this.i18n.translate('sbp.rows.saved', { code: row.code, name: row.name }),
+        });
+        this.afterRowsChanged();
+      },
+      error: (problem: ProblemDetail) => {
+        this.saving.set(false);
+        this.rowEdit.update((current) =>
+          current ? { ...current, errors: problemLines(problem), fields: problemFields(problem) } : current,
+        );
+      },
+    });
+  }
+
+  protected askDeleteRow(): void {
+    const edit = this.rowEdit();
+    if (!edit || edit.rowId === null) return;
+    const rowId = edit.rowId;
+    this.question.set({
+      text: this.i18n.translate('sbp.rows.delete_question', { code: edit.code, name: edit.name }),
+      confirmKey: 'common.delete',
+      run: () => this.deleteRow(rowId, edit.code),
+    });
+  }
+
+  // --- settings: the columns of the book
+
+  protected openSetup(): void {
+    const ref = this.ref();
+    if (!ref) return;
+    this.setupDraft.set(structureDraftOf(ref));
+    this.setupErrors.set([]);
+    this.setupOpen.set(true);
+  }
+
+  protected closeSetup(): void {
+    this.setupOpen.set(false);
+  }
+
+  protected setSetupText(field: 'name' | 'descr', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.setupDraft.update((draft) => ({ ...draft, [field]: value }));
+  }
+
+  protected saveSetup(): void {
+    const ref = this.ref();
+    if (!ref || this.saving()) return;
+    this.saving.set(true);
+    this.api
+      .update(ref.id, structureRequest(this.setupDraft(), ref.lockVersion))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (saved) => {
+          this.saving.set(false);
+          this.setupOpen.set(false);
+          this.applyRef(saved);
+          this.notice.set({ tone: 'success', text: this.i18n.translate('sbp.struct.saved') });
+          this.store.reload();
+          this.loadRows(true);
+        },
+        error: (problem: ProblemDetail) => {
+          this.saving.set(false);
+          this.setupErrors.set(problemLines(problem));
+        },
+      });
+  }
+
+  // --- archive
+
+  protected askArchive(): void {
+    const ref = this.ref();
+    if (!ref) return;
+    this.question.set({
+      text: this.i18n.translate('sbp.ref.archive_question', { name: ref.name, rows: ref.rowCount }),
+      confirmKey: 'sbp.ref.archive',
+      run: () => this.archive(ref),
+    });
+  }
+
+  protected answer(yes: boolean): void {
+    const question = this.question();
+    this.question.set(null);
+    if (yes && question) question.run();
+  }
+
+  // --- loading and the calls behind the questions
+
+  private deleteRow(rowId: number, code: string): void {
+    this.api
+      .deleteRow(this.refId, rowId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.rowEdit.set(null);
+          this.notice.set({ tone: 'success', text: this.i18n.translate('sbp.rows.deleted', { code }) });
+          this.afterRowsChanged();
+        },
+        error: (problem: ProblemDetail) => this.notice.set({ tone: 'warning', text: problemLines(problem).join('; ') }),
+      });
+  }
+
+  private archive(ref: SbpRef): void {
+    this.api
+      .archive(ref.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.store.reload();
+          void this.router.navigate(['/sbp/refs'], { queryParams: { archived: ref.name } });
+        },
+        error: (problem: ProblemDetail) => this.notice.set({ tone: 'warning', text: problemLines(problem).join('; ') }),
+      });
+  }
+
+  private reset(): void {
+    this.ref.set(null);
+    this.loadError.set(null);
+    this.rows.set([]);
+    this.total.set(0);
+    this.hasMore.set(false);
+    this.search.set('');
+    this.rowEdit.set(null);
+    this.notice.set(null);
+    this.setupOpen.set(false);
+    this.linkOptions.set({});
+    this.nextCursor = null;
+  }
+
+  private loadRef(openNewRow: boolean): void {
+    this.api
+      .get(this.refId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ref) => {
+          this.applyRef(ref);
+          this.loadRows(true);
+          if (openNewRow && this.canEdit()) this.addRow();
+        },
+        error: (problem: ProblemDetail) => this.loadError.set(problemLines(problem).join('; ')),
+      });
+  }
+
+  private applyRef(ref: SbpRef): void {
+    this.ref.set(ref);
+    this.loadLinkOptions(ref);
+  }
+
+  /** The select of a link column offers the rows of the book it points at. */
+  private loadLinkOptions(ref: SbpRef): void {
+    for (const column of ref.columns) {
+      if (column.hidden || column.type !== 'ref' || column.targetRefId === null) continue;
+      this.api
+        .rows(column.targetRefId, '', OPTIONS_LIMIT)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (page) =>
+            this.linkOptions.update((options) => ({
+              ...options,
+              [String(column.id)]: page.items.map((row) => ({ code: row.code, name: row.name })),
+            })),
+          error: (problem: ProblemDetail) =>
+            this.notice.set({ tone: 'danger', text: problemLines(problem).join('; ') }),
+        });
+    }
+  }
+
+  private loadRows(fromStart: boolean): void {
+    const request = ++this.rowsRequest;
+    const cursor = fromStart ? null : this.nextCursor;
+    this.api
+      .rows(this.refId, this.search().trim(), PAGE_SIZE, cursor)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          if (request !== this.rowsRequest) return;
+          this.rows.update((rows) => (fromStart ? page.items : [...rows, ...page.items]));
+          this.total.set(page.totalEstimated ?? page.items.length);
+          this.hasMore.set(page.hasMore);
+          this.nextCursor = page.nextCursor;
+        },
+        error: (problem: ProblemDetail) => this.notice.set({ tone: 'danger', text: problemLines(problem).join('; ') }),
+      });
+  }
+
+  /** After a row was saved or removed: the table, the count in the header and the link selects follow. */
+  private afterRowsChanged(): void {
+    this.loadRows(true);
+    this.api
+      .get(this.refId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ref) => this.ref.set(ref),
+        error: (problem: ProblemDetail) => this.notice.set({ tone: 'danger', text: problemLines(problem).join('; ') }),
+      });
+    this.store.reload();
+  }
+}

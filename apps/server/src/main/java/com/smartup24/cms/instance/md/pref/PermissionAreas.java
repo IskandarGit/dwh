@@ -33,6 +33,7 @@ public final class PermissionAreas {
             "md",
             "mf",
             "report",
+            "sbp",
             "search",
             "studio",
             "units",

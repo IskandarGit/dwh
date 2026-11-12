@@ -1,0 +1,200 @@
+package com.smartup24.cms.instance.sbp.refs;
+
+import com.smartup24.cms.core.error.FieldErrorItem;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowDraft;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * Checks a row a person sent and returns it ready to be stored: the code is trimmed and, when the book says so,
+ * padded with zeros on the left; a code is unique in its book; two rows may not differ by the code alone. Every
+ * reason is collected, so the screen shows them all at once.
+ */
+@Component
+public class SbpRefRowValidator {
+
+    private static final Pattern ISO_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    private final SbpRefRepository refs;
+    private final SbpRefRowRepository rows;
+
+    public SbpRefRowValidator(SbpRefRepository refs, SbpRefRowRepository rows) {
+        this.refs = refs;
+        this.rows = rows;
+    }
+
+    /** The code as it is stored: trimmed and padded with zeros to the length of the book when it asks for that. */
+    public static String normalizeCode(Ref ref, @Nullable String code) {
+        String trimmed = code == null ? "" : code.trim();
+        if (!trimmed.isEmpty() && ref.codePad() && trimmed.length() < ref.codeLen()) {
+            return "0".repeat(ref.codeLen() - trimmed.length()) + trimmed;
+        }
+        return trimmed;
+    }
+
+    /**
+     * @param columns every column of the book, hidden ones too
+     * @param current the row being changed, or null for a new one
+     */
+    public RowData check(Ref ref, List<Column> columns, RowDraft draft, @Nullable Row current) {
+        List<FieldErrorItem> errors = new ArrayList<>();
+        long rowId = current == null ? -1 : current.id();
+        String code = normalizeCode(ref, draft.code());
+        checkCode(ref, code, rowId, errors);
+        String name = draft.name() == null ? "" : draft.name().trim();
+        if (name.isEmpty()) {
+            errors.add(SbpRefErrors.field("name", "row_name_required"));
+        } else if (name.length() > ref.nameLen()) {
+            errors.add(SbpRefErrors.field("name", "row_name_too_long", Map.of("len", ref.nameLen())));
+        }
+        Map<String, Object> sent = draft.vals() == null ? Map.of() : draft.vals();
+        Map<String, Object> vals = new LinkedHashMap<>();
+        for (Column c : columns) {
+            if (c.hidden()) {
+                // The values of a hidden column stay as they are.
+                if (current != null && current.vals().containsKey(c.key())) {
+                    vals.put(c.key(), current.vals().get(c.key()));
+                }
+                continue;
+            }
+            Object value = checkValue(c, sent.get(c.key()), errors);
+            if (value != null) {
+                vals.put(c.key(), value);
+            }
+        }
+        if (errors.isEmpty() && !name.isEmpty()) {
+            findTwin(ref, columns, name, vals, rowId)
+                    .ifPresent(twin ->
+                            errors.add(SbpRefErrors.field("name", "row_twin", Map.of("code", twin.code()))));
+        }
+        if (!errors.isEmpty()) {
+            throw SbpRefErrors.rowInvalid(errors);
+        }
+        return new RowData(code, name, vals);
+    }
+
+    private void checkCode(Ref ref, String code, long rowId, List<FieldErrorItem> errors) {
+        if (code.isEmpty()) {
+            errors.add(SbpRefErrors.field("code", "row_code_required"));
+            return;
+        }
+        if (code.length() > ref.codeLen()) {
+            errors.add(SbpRefErrors.field("code", "row_code_too_long", Map.of("code", code, "len", ref.codeLen())));
+        }
+        Optional<Row> same = rows.findByCode(ref.id(), code);
+        if (same.isPresent() && same.get().id() != rowId) {
+            errors.add(SbpRefErrors.field("code", "row_code_taken", Map.of("code", code)));
+        }
+    }
+
+    /** The value as it is stored, or null when the cell is empty. */
+    private @Nullable Object checkValue(Column c, @Nullable Object raw, List<FieldErrorItem> errors) {
+        String field = "vals." + c.key();
+        String text = raw == null ? "" : String.valueOf(raw).trim();
+        boolean empty = text.isEmpty() || (c.type() == ColType.BOOL && !isTrue(raw));
+        if (c.required() && empty) {
+            errors.add(SbpRefErrors.field(field, "val_required", Map.of("name", c.name())));
+            return null;
+        }
+        if (empty) {
+            // An unticked box is stored as "no", an empty cell of any other kind is not stored.
+            return c.type() == ColType.BOOL && raw != null && !text.isEmpty() ? Boolean.FALSE : null;
+        }
+        return switch (c.type()) {
+            case TEXT -> checkText(c, text, field, errors);
+            case NUMBER -> checkNumber(c, text, field, errors);
+            case DATE -> checkDate(c, text, field, errors);
+            case BOOL -> Boolean.TRUE;
+            case CHOICE -> checkChoice(c, text, field, errors);
+            case REF -> checkLink(c, text, field, errors);
+        };
+    }
+
+    private static boolean isTrue(@Nullable Object raw) {
+        return Boolean.TRUE.equals(raw) || "true".equals(String.valueOf(raw));
+    }
+
+    private static Object checkText(Column c, String text, String field, List<FieldErrorItem> errors) {
+        if (c.textLen() != null && text.length() > c.textLen()) {
+            errors.add(SbpRefErrors.field(field, "val_too_long", Map.of("name", c.name(), "len", c.textLen())));
+        }
+        return text;
+    }
+
+    private static @Nullable Object checkNumber(Column c, String text, String field, List<FieldErrorItem> errors) {
+        try {
+            return new BigDecimal(text.replace(',', '.'));
+        } catch (NumberFormatException e) {
+            errors.add(SbpRefErrors.field(field, "val_not_number", Map.of("name", c.name(), "value", text)));
+            return null;
+        }
+    }
+
+    private static @Nullable Object checkDate(Column c, String text, String field, List<FieldErrorItem> errors) {
+        if (ISO_DATE.matcher(text).matches() && isCalendarDay(text)) {
+            return text;
+        }
+        errors.add(SbpRefErrors.field(field, "val_not_date", Map.of("name", c.name())));
+        return null;
+    }
+
+    /** Whether a text of the form 2026-02-30 names a day that exists. */
+    private static boolean isCalendarDay(String text) {
+        try {
+            LocalDate.parse(text);
+            return true;
+        } catch (DateTimeParseException e) {
+            // The answer to the question asked: this text is not a day of the calendar.
+            return false;
+        }
+    }
+
+    private static Object checkChoice(Column c, String text, String field, List<FieldErrorItem> errors) {
+        if (!c.choices().contains(text)) {
+            errors.add(SbpRefErrors.field(field, "val_not_in_choices", Map.of("name", c.name(), "value", text)));
+        }
+        return text;
+    }
+
+    private Object checkLink(Column c, String text, String field, List<FieldErrorItem> errors) {
+        long target = c.targetRefId() == null ? -1 : c.targetRefId();
+        if (rows.findByCode(target, text).isEmpty()) {
+            String book = refs.find(target).map(Ref::name).orElse("?");
+            errors.add(SbpRefErrors.field(
+                    field, "val_ref_missing", Map.of("name", c.name(), "value", text, "ref", book)));
+        }
+        return text;
+    }
+
+    /** A row with the same name and the same values in every visible column: it would differ by the code alone. */
+    private Optional<Row> findTwin(Ref ref, List<Column> columns, String name, Map<String, Object> vals, long rowId) {
+        return rows.findByName(ref.id(), name, rowId).stream()
+                .filter(other -> columns.stream()
+                        .filter(c -> !c.hidden())
+                        .allMatch(c -> sameValue(c, other.vals().get(c.key()), vals.get(c.key()))))
+                .findFirst();
+    }
+
+    private static boolean sameValue(Column c, @Nullable Object a, @Nullable Object b) {
+        if (c.type() == ColType.NUMBER && a != null && b != null) {
+            return new BigDecimal(String.valueOf(a)).compareTo(new BigDecimal(String.valueOf(b))) == 0;
+        }
+        String left = a == null ? "" : String.valueOf(a).trim();
+        String right = b == null ? "" : String.valueOf(b).trim();
+        return left.equals(right);
+    }
+}

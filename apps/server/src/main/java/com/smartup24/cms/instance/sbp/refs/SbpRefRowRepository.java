@@ -1,0 +1,198 @@
+package com.smartup24.cms.instance.sbp.refs;
+
+import com.smartup24.cms.instance.common.json.JsonColumns;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import tools.jackson.databind.ObjectMapper;
+
+/** Reads and writes the rows of reference books (migration V239). The service sets the transaction. */
+@Repository
+public class SbpRefRowRepository {
+
+    private static final String ROW_COLUMNS = "id, ref_id, code, name, vals";
+
+    /** Free search: the code, the name or any value of the row holds the text, case ignored. */
+    private static final String SEARCH = """
+             and (cast(:like as text) is null
+                  or code ilike cast(:like as text) escape '\\'
+                  or name ilike cast(:like as text) escape '\\'
+                  or cast(vals as text) ilike cast(:like as text) escape '\\')
+            """;
+
+    private final JdbcClient jdbc;
+    private final JsonColumns json;
+
+    public SbpRefRowRepository(JdbcClient jdbc, ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.json = new JsonColumns(mapper, "sbp_ref_rows");
+    }
+
+    /** Newest rows first; {@code beforeId} is the last row of the previous page. */
+    public List<Row> page(long refId, @Nullable String q, @Nullable Long beforeId, int limit) {
+        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId" + SEARCH
+                        + " and (cast(:before as bigint) is null or id < :before) order by id desc limit :limit")
+                .param("refId", refId)
+                .param("like", like(q))
+                .param("before", beforeId)
+                .param("limit", limit)
+                .query(this::mapRow)
+                .list();
+    }
+
+    public long count(long refId, @Nullable String q) {
+        return jdbc.sql("select count(*) from sbp_ref_rows where ref_id = :refId" + SEARCH)
+                .param("refId", refId)
+                .param("like", like(q))
+                .query(Long.class)
+                .single();
+    }
+
+    public Optional<Row> find(long refId, long rowId) {
+        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId and id = :id")
+                .param("refId", refId)
+                .param("id", rowId)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    public Optional<Row> findByCode(long refId, String code) {
+        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId and code = :code")
+                .param("refId", refId)
+                .param("code", code)
+                .query(this::mapRow)
+                .optional();
+    }
+
+    /** Rows of the book with this exact name, other than {@code exceptId}: the candidates for a twin row. */
+    public List<Row> findByName(long refId, String name, long exceptId) {
+        return jdbc.sql("select " + ROW_COLUMNS
+                        + " from sbp_ref_rows where ref_id = :refId and btrim(name) = :name and id <> :id order by id")
+                .param("refId", refId)
+                .param("name", name)
+                .param("id", exceptId)
+                .query(this::mapRow)
+                .list();
+    }
+
+    /** Names of the rows with these codes, by code. */
+    public Map<String, String> namesByCode(long refId, Collection<String> codes) {
+        Map<String, String> names = new HashMap<>();
+        if (codes.isEmpty()) {
+            return names;
+        }
+        jdbc.sql("select code, name from sbp_ref_rows where ref_id = :refId and code in (:codes)")
+                .param("refId", refId)
+                .param("codes", codes)
+                .query((rs, n) -> names.put(rs.getString("code"), rs.getString("name")))
+                .list();
+        return names;
+    }
+
+    /** The longest code of the book, if it has rows. */
+    public Optional<String> longestCode(long refId) {
+        return jdbc.sql("select code from sbp_ref_rows where ref_id = :refId order by length(code) desc, id limit 1")
+                .param("refId", refId)
+                .query(String.class)
+                .optional();
+    }
+
+    /** Whether any row holds a value in this column. */
+    public boolean columnHasData(long refId, String colKey) {
+        return jdbc.sql(
+                        "select exists (select 1 from sbp_ref_rows where ref_id = :refId and jsonb_exists(vals, :key))")
+                .param("refId", refId)
+                .param("key", colKey)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** How many rows of a book hold this code in a column that points at another book. */
+    public long countWithValue(long refId, String colKey, String code) {
+        return jdbc.sql("select count(*) from sbp_ref_rows where ref_id = :refId and vals ->> :key = :code")
+                .param("refId", refId)
+                .param("key", colKey)
+                .param("code", code)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Rewrites a code other books point at, after the code of the row changed. */
+    public void replaceValue(long refId, String colKey, String oldCode, String newCode, String actor) {
+        jdbc.sql("""
+                        update sbp_ref_rows
+                        set vals = jsonb_set(vals, array[cast(:key as text)], to_jsonb(cast(:newCode as text))),
+                            modified_at = now(), modified_by = :actor
+                        where ref_id = :refId and vals ->> :key = :oldCode
+                        """)
+                .param("refId", refId)
+                .param("key", colKey)
+                .param("oldCode", oldCode)
+                .param("newCode", newCode)
+                .param("actor", actor)
+                .update();
+    }
+
+    public long insert(long refId, RowData d, String actor) {
+        return jdbc.sql("""
+                        insert into sbp_ref_rows (ref_id, code, name, vals, created_by, modified_by)
+                        values (:refId, :code, :name, cast(:vals as jsonb), :actor, :actor)
+                        returning id
+                        """)
+                .param("refId", refId)
+                .param("code", d.code())
+                .param("name", d.name())
+                .param("vals", json.object(d.vals()))
+                .param("actor", actor)
+                .query(Long.class)
+                .single();
+    }
+
+    public int update(long refId, long rowId, RowData d, String actor) {
+        return jdbc.sql("""
+                        update sbp_ref_rows
+                        set code = :code, name = :name, vals = cast(:vals as jsonb),
+                            modified_at = now(), modified_by = :actor
+                        where ref_id = :refId and id = :id
+                        """)
+                .param("refId", refId)
+                .param("id", rowId)
+                .param("code", d.code())
+                .param("name", d.name())
+                .param("vals", json.object(d.vals()))
+                .param("actor", actor)
+                .update();
+    }
+
+    public int delete(long refId, long rowId) {
+        return jdbc.sql("delete from sbp_ref_rows where ref_id = :refId and id = :id")
+                .param("refId", refId)
+                .param("id", rowId)
+                .update();
+    }
+
+    private static @Nullable String like(@Nullable String q) {
+        if (q == null) {
+            return null;
+        }
+        return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
+    private Row mapRow(ResultSet rs, int n) throws SQLException {
+        return new Row(
+                rs.getLong("id"),
+                rs.getLong("ref_id"),
+                rs.getString("code"),
+                rs.getString("name"),
+                json.readObject(rs.getString("vals")));
+    }
+}

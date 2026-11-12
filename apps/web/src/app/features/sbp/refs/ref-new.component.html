@@ -1,0 +1,115 @@
+<smt-dialog smtSize="lg" [open]="true" [smtTitle]="'sbp.nav.ref_new' | t" (closed)="close()">
+  <ng-template smtDialogContent>
+    <div class="sbp-dialog" data-testid="sbp-new">
+      <ol class="sbp-steps" [attr.aria-label]="'sbp.new.steps' | t">
+        @for (item of steps; track item) {
+          <li>
+            <button
+              type="button"
+              class="sbp-step"
+              [class.sbp-step--current]="item === step()"
+              [class.sbp-step--done]="item < step()"
+              [attr.aria-current]="item === step() ? 'step' : null"
+              [attr.data-testid]="'sbp-new-step-' + item"
+              [disabled]="!canOpen(item)"
+              (click)="open(item)"
+            >
+              <span class="sbp-step__marker">{{ item }}</span>
+              {{ 'sbp.new.step_' + item | t }}
+            </button>
+          </li>
+        }
+      </ol>
+
+      @switch (step()) {
+        @case (1) {
+          <div class="sbp-fields sbp-fields--column">
+            <label class="sbp-field">
+              <span class="sbp-field__label">{{ 'sbp.struct.ref_name' | t }} *</span>
+              <input
+                class="sbp-input"
+                type="text"
+                maxlength="200"
+                data-testid="sbp-new-name"
+                [placeholder]="'sbp.new.name_ph' | t"
+                [value]="draft().name"
+                (input)="setText('name', $event)"
+                (keydown.enter)="next()"
+              />
+            </label>
+            <label class="sbp-field">
+              <span class="sbp-field__label">{{ 'sbp.struct.ref_descr' | t }}</span>
+              <input
+                class="sbp-input"
+                type="text"
+                data-testid="sbp-new-descr"
+                [placeholder]="'sbp.new.descr_ph' | t"
+                [value]="draft().descr"
+                (input)="setText('descr', $event)"
+                (keydown.enter)="next()"
+              />
+            </label>
+          </div>
+        }
+        @case (2) {
+          <app-sbp-structure-editor [(draft)]="draft" [targets]="targets()" />
+        }
+        @case (3) {
+          <p data-testid="sbp-new-saved">{{ 'sbp.new.saved' | t: { name: saved()?.name ?? '' } }}</p>
+          <div class="sbp-toolbar">
+            <button
+              smt-button
+              type="button"
+              smtVariant="secondary"
+              smtIcon="add"
+              data-testid="sbp-new-add-row"
+              (click)="addRow()"
+            >
+              {{ 'sbp.rows.add' | t }}
+            </button>
+            <span class="sbp-muted">{{ 'sbp.new.excel_later' | t }}</span>
+          </div>
+        }
+      }
+
+      @if (errors().length) {
+        <div class="sbp-errors" role="alert" data-testid="sbp-new-errors">
+          {{ 'sbp.common.not_saved' | t }}
+          <ul>
+            @for (line of errors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <div class="sbp-dialog__foot">
+        @if (step() > 1) {
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            class="sbp-foot-start"
+            data-testid="sbp-new-back"
+            (click)="back()"
+          >
+            {{ 'sbp.new.back' | t }}
+          </button>
+        }
+        <button smt-button type="button" smtVariant="secondary" data-testid="sbp-new-cancel" (click)="close()">
+          {{ (saved() ? 'common.close' : 'common.cancel') | t }}
+        </button>
+        <button
+          smt-button
+          type="button"
+          smtVariant="primary"
+          data-testid="sbp-new-next"
+          [smtLoading]="saving()"
+          (click)="next()"
+        >
+          {{ (step() === 3 ? 'sbp.new.done' : 'sbp.new.next') | t }}
+        </button>
+      </div>
+    </div>
+  </ng-template>
+</smt-dialog>

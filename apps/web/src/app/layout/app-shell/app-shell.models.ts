@@ -48,6 +48,8 @@ export interface BuildNavSectionsOptions {
   /** Checks a `form.action` pair; a custom menu item carries one in `requiredPermission`. */
   hasPermission: (permission: string) => boolean;
   unreadCount: () => number;
+  /** A ready section a built-in module brings whole (module sbp: books with a submenu); it stands first. */
+  leadingSection?: NavSection | null;
 }
 
 /**
@@ -296,6 +298,9 @@ export function buildNavSections(options: BuildNavSectionsOptions): NavSection[]
     }
   }
 
+  if (options.leadingSection) {
+    sections.unshift(options.leadingSection);
+  }
   return sections;
 }
 
