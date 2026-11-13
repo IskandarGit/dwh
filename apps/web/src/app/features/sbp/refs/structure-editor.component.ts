@@ -1,6 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
-import { TranslatePipe } from '@core/services/i18n.service';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
+import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
+import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
+import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { SBP_COL_TYPES, SbpColType } from '../sbp-refs.api';
 import { SbpColumnDraft, SbpStructureDraft, newColumnDraft } from './sbp-ref-draft';
 
@@ -18,11 +22,20 @@ export interface SbpLinkTarget {
 @Component({
   selector: 'app-sbp-structure-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SMTButtonComponent],
+  imports: [
+    TranslatePipe,
+    SMTButtonComponent,
+    SMTCheckboxComponent,
+    SMTInputComponent,
+    SMTSelectComponent,
+    SMTTagComponent,
+  ],
   templateUrl: './structure-editor.component.html',
   styleUrl: '../sbp.css',
 })
 export class SbpStructureEditorComponent {
+  private readonly i18n = inject(I18nService);
+
   /** The books a column may point at: every live book but this one. */
   readonly targets = input<SbpLinkTarget[]>([]);
   readonly disabled = input(false);
@@ -40,7 +53,20 @@ export class SbpStructureEditorComponent {
       .filter((entry) => entry.column.hidden),
   );
 
-  protected readonly plainTypes = SBP_COL_TYPES.filter((type) => type !== 'ref');
+  /** The kinds a column may have: the plain ones, then a link to each book. */
+  protected readonly typeOptions = computed<SMTSelectOption<string>[]>(() => {
+    this.i18n.currentLang();
+    return [
+      ...SBP_COL_TYPES.filter((type) => type !== 'ref').map((type) => ({
+        id: type as string,
+        label: this.i18n.translate(`sbp.type.${type}`),
+      })),
+      ...this.targets().map((target) => ({
+        id: 'ref:' + target.id,
+        label: this.i18n.translate('sbp.type.ref_to', { name: target.name }),
+      })),
+    ];
+  });
 
   /** The value of the kind select: a plain kind, or `ref:<book id>` for a link. */
   protected typeValue(column: SbpColumnDraft): string {
@@ -91,10 +117,6 @@ export class SbpStructureEditorComponent {
   }
 
   protected text(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLSelectElement).value;
-  }
-
-  protected checked(event: Event): boolean {
-    return (event.target as HTMLInputElement).checked;
+    return (event.target as HTMLInputElement).value;
   }
 }

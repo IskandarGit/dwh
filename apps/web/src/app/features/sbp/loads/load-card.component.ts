@@ -17,8 +17,11 @@ import { Observable } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
+import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
-import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
+import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
+import { SMTModalService } from '@shared/ui-kit/components/modal';
+import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { problemLines } from '../refs/sbp-ref-draft';
 import {
   SbpCardColumn,
@@ -40,7 +43,15 @@ import { candidateRows, columnRole, originQuery, rowLabel, whereText } from './s
 @Component({
   selector: 'app-sbp-load-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, TranslatePipe, SMTButtonComponent, SMTDialogComponent, SMTDialogContentDirective],
+  imports: [
+    DatePipe,
+    RouterLink,
+    TranslatePipe,
+    SMTAlertComponent,
+    SMTButtonComponent,
+    SMTSelectComponent,
+    SMTTagComponent,
+  ],
   templateUrl: './load-card.component.html',
   styleUrl: '../sbp.css',
 })
@@ -49,6 +60,7 @@ export class SbpLoadCardComponent {
   private readonly i18n = inject(I18nService);
   private readonly permissions = inject(PermissionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly modal = inject(SMTModalService);
 
   readonly loadId = input.required<number>();
   /** The load is removed. */
@@ -60,8 +72,6 @@ export class SbpLoadCardComponent {
   /** The book a person is choosing a row of; null — none. */
   protected readonly pickedBook = signal<number | null>(null);
   protected readonly options = signal<SbpKeyOption[]>([]);
-  /** The question "remove the load?" is on the screen. */
-  protected readonly asking = signal(false);
 
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   /** The books a key can still be set in: those the load has no key in. */
@@ -72,12 +82,12 @@ export class SbpLoadCardComponent {
     return card.books.filter((book) => !taken.has(book.id));
   });
   protected readonly hints = computed(() => (this.card()?.hints ?? []).map((hint) => this.hintText(hint)));
-  protected readonly removeQuestion = computed(() => {
-    const card = this.card();
-    return card
-      ? this.i18n.translate('sbp.data.delete_loaded_confirm', { name: card.fileName, sheet: card.sheet ?? '' })
-      : '';
-  });
+  protected readonly bookOptions = computed<SMTSelectOption<number>[]>(() =>
+    this.freeBooks().map((book) => ({ id: book.id, label: book.name })),
+  );
+  protected readonly rowOptions = computed<SMTSelectOption<string>[]>(() =>
+    this.options().map((option) => ({ id: option.code, label: rowLabel(option.code, option.name) })),
+  );
 
   constructor() {
     effect(() => {
@@ -100,10 +110,6 @@ export class SbpLoadCardComponent {
     return where.length ? this.i18n.translate('sbp.card.auto', { where: this.places(where) }) : '';
   }
 
-  protected optionLabel(option: SbpKeyOption): string {
-    return rowLabel(option.code, option.name);
-  }
-
   protected columnLine(column: SbpCardColumn): string {
     const role = columnRole(column);
     return this.i18n.translate('sbp.card.column', {
@@ -118,10 +124,10 @@ export class SbpLoadCardComponent {
     return originQuery(kind, this.loadId());
   }
 
-  protected onBook(event: Event): void {
-    const bookId = Number((event.target as HTMLSelectElement).value);
+  protected onBook(bookId: number | null): void {
+    if (bookId === this.pickedBook()) return;
     this.options.set([]);
-    if (!Number.isSafeInteger(bookId) || bookId <= 0) {
+    if (bookId === null) {
       this.pickedBook.set(null);
       return;
     }
@@ -140,8 +146,7 @@ export class SbpLoadCardComponent {
       });
   }
 
-  protected onRow(event: Event): void {
-    const code = (event.target as HTMLSelectElement).value;
+  protected onRow(code: string | null): void {
     const bookId = this.pickedBook();
     if (!code || bookId === null || this.busy()) return;
     this.run(this.api.setKey(this.loadId(), bookId, code), () => {
@@ -154,13 +159,28 @@ export class SbpLoadCardComponent {
     if (!this.busy()) this.run(this.api.clearKey(this.loadId(), key.bookId));
   }
 
+  /** Asks before removing the load; the confirmation of the kit. */
   protected askRemove(): void {
-    this.asking.set(true);
+    const card = this.card();
+    if (!card) return;
+    this.modal
+      .confirm({
+        message: this.i18n.translate('sbp.data.delete_loaded_confirm', {
+          name: card.fileName,
+          sheet: card.sheet ?? '',
+        }),
+        yesLabel: this.i18n.translate('common.delete'),
+        noLabel: this.i18n.translate('common.cancel'),
+        destructive: true,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((yes) => {
+        if (yes) this.remove();
+      });
   }
 
-  protected answer(yes: boolean): void {
-    this.asking.set(false);
-    if (!yes || this.busy()) return;
+  private remove(): void {
+    if (this.busy()) return;
     this.busy.set(true);
     this.api
       .delete(this.loadId())

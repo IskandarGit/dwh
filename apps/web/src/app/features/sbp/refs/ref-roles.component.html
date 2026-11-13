@@ -1,16 +1,14 @@
 <div class="sbp-roles" data-testid="sbp-roles">
   <span class="sbp-roles__title">{{ 'sbp.roles.title' | t }}</span>
-  <label class="sbp-roles__switch">
-    <input
-      class="sbp-switch"
-      type="checkbox"
-      data-testid="sbp-roles-on"
-      [checked]="ref().rolesOn"
-      [disabled]="disabled() || saving()"
-      (change)="toggle($event)"
-    />
-    <span data-testid="sbp-roles-state">{{ (ref().rolesOn ? 'sbp.roles.on' : 'sbp.roles.off') | t }}</span>
-  </label>
+  <smt-switch
+    smtSize="sm"
+    data-testid="sbp-roles-on"
+    [smtAriaLabel]="'sbp.roles.title' | t"
+    [checked]="ref().rolesOn"
+    [disabled]="disabled() || saving()"
+    (smtUserChange)="toggle($event)"
+  />
+  <span data-testid="sbp-roles-state">{{ (ref().rolesOn ? 'sbp.roles.on' : 'sbp.roles.off') | t }}</span>
 
   @if (!ref().rolesOn) {
     @if (added().length) {
@@ -24,19 +22,22 @@
         @if (edit()?.roleId === role.id) {
           <ng-container [ngTemplateOutlet]="editTpl" [ngTemplateOutletContext]="{ $implicit: 'sbp.roles.name_ph' }" />
         } @else {
-          <span class="sbp-role" data-testid="sbp-role">
-            @if (role.name) {
-              <b data-testid="sbp-role-name">{{ role.name }}</b>
-            } @else {
-              <span class="sbp-muted" data-testid="sbp-role-name">{{ 'sbp.roles.unnamed' | t }}</span>
-            }
+          <span class="sbp-inline" data-testid="sbp-role">
+            <smt-tag
+              data-testid="sbp-role-name"
+              [label]="role.name || ('sbp.roles.unnamed' | t)"
+              [smtTone]="role.main ? 'primary' : 'neutral'"
+            />
             @if (role.main) {
               <span class="sbp-muted">{{ 'sbp.roles.main' | t }}</span>
             }
             @if (!disabled()) {
               <button
+                smt-button
                 type="button"
-                class="sbp-link"
+                smtVariant="ghost"
+                smtSize="sm"
+                smtIcon="edit"
                 [attr.data-testid]="'sbp-role-rename-' + role.id"
                 (click)="startRename(role)"
               >
@@ -44,8 +45,11 @@
               </button>
               @if (!role.main) {
                 <button
+                  smt-button
                   type="button"
-                  class="sbp-link sbp-link--danger"
+                  smtVariant="danger"
+                  smtSize="sm"
+                  smtIcon="delete"
                   [attr.data-testid]="'sbp-role-remove-' + role.id"
                   (click)="remove(role)"
                 >
@@ -74,24 +78,24 @@
   }
 
   @if (errors().length) {
-    <div class="sbp-errors sbp-roles__errors" role="alert" data-testid="sbp-roles-errors">
-      <ul>
+    <smt-alert smtTone="danger" class="sbp-roles__errors" data-testid="sbp-roles-errors">
+      <ul class="sbp-alert-list">
         @for (line of errors(); track line) {
           <li>{{ line }}</li>
         }
       </ul>
-    </div>
+    </smt-alert>
   }
 </div>
 
 <ng-template #editTpl let-placeholder>
-  <span class="sbp-role-edit">
-    <input
-      class="sbp-input"
-      type="text"
-      data-testid="sbp-role-input"
-      [attr.maxlength]="nameMax"
-      [attr.aria-label]="placeholder | t"
+  <span class="sbp-inline">
+    <smt-input
+      class="sbp-role-input"
+      smtSize="sm"
+      smtTestId="sbp-role-input"
+      [maxLength]="nameMax"
+      [smtAriaLabel]="placeholder | t"
       [placeholder]="placeholder | t"
       [value]="edit()?.name ?? ''"
       (input)="setName($event)"

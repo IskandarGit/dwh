@@ -1,22 +1,23 @@
 @if (errors().length) {
-  <div class="sbp-errors" role="alert" data-testid="sbp-card-errors">
-    <ul>
+  <smt-alert smtTone="danger" data-testid="sbp-card-errors">
+    <ul class="sbp-alert-list">
       @for (line of errors(); track line) {
         <li>{{ line }}</li>
       }
     </ul>
-  </div>
+  </smt-alert>
 }
 
 @if (card(); as load) {
   <div class="sbp-loadcard" data-testid="sbp-card">
-    <div class="sbp-card__head">
-      <h3 class="sbp-card__title">{{ 'sbp.card.title' | t }}</h3>
+    <div class="sbp-section__head">
+      <h2 class="sbp-section__title">{{ 'sbp.card.title' | t }}</h2>
       <span class="sbp-spacer"></span>
       @if (canEdit()) {
         <a
           smt-button
           smtVariant="secondary"
+          smtSize="sm"
           routerLink="/sbp/data/upload"
           data-testid="sbp-card-new-period"
           [queryParams]="bring('period')"
@@ -27,6 +28,7 @@
         <a
           smt-button
           smtVariant="secondary"
+          smtSize="sm"
           routerLink="/sbp/data/upload"
           data-testid="sbp-card-replace"
           [queryParams]="bring('replace')"
@@ -38,6 +40,8 @@
           smt-button
           type="button"
           smtVariant="danger"
+          smtSize="sm"
+          smtIcon="delete"
           data-testid="sbp-card-remove"
           [disabled]="busy()"
           (click)="askRemove()"
@@ -62,51 +66,42 @@
       <dd>
         <div class="sbp-inline" data-testid="sbp-card-keys">
           @for (key of load.keys; track key.bookId) {
-            <span class="sbp-chip" data-testid="sbp-card-key">
-              {{ keyLabel(key) }}
-              @if (canEdit()) {
-                <button
-                  type="button"
-                  class="sbp-link sbp-link--danger"
-                  data-testid="sbp-card-key-remove"
-                  [attr.aria-label]="'sbp.card.remove_key' | t: { name: key.bookName }"
-                  [disabled]="busy()"
-                  (click)="clearKey(key)"
-                >
-                  ✕
-                </button>
-              }
-            </span>
+            <smt-tag
+              smtTone="primary"
+              data-testid="sbp-card-key"
+              [label]="keyLabel(key)"
+              [smtRemovable]="canEdit()"
+              [disabled]="busy()"
+              (smtRemove)="clearKey(key)"
+            />
             @if (keyAuto(key)) {
               <span class="sbp-muted" data-testid="sbp-card-key-auto">{{ keyAuto(key) }}</span>
             }
           }
           @if (canEdit() && freeBooks().length) {
-            <select
-              class="sbp-input sbp-input--auto"
+            <smt-select
+              class="sbp-select"
               data-testid="sbp-card-book"
-              [attr.aria-label]="'sbp.card.book_label' | t"
+              [ariaLabel]="'sbp.card.book_label' | t"
+              [placeholder]="'sbp.card.add_book' | t"
+              [emptyLabel]="'sbp.card.add_book' | t"
               [disabled]="busy()"
-              (change)="onBook($event)"
-            >
-              <option value="" [selected]="pickedBook() === null">{{ 'sbp.card.add_book' | t }}</option>
-              @for (book of freeBooks(); track book.id) {
-                <option [value]="book.id" [selected]="pickedBook() === book.id">{{ book.name }}</option>
-              }
-            </select>
+              [options]="bookOptions()"
+              [value]="pickedBook()"
+              (valueChange)="onBook($event)"
+            ></smt-select>
             @if (pickedBook() !== null) {
-              <select
-                class="sbp-input sbp-input--auto"
+              <smt-select
+                class="sbp-select"
                 data-testid="sbp-card-row"
-                [attr.aria-label]="'sbp.card.row_label' | t"
+                [ariaLabel]="'sbp.card.row_label' | t"
+                [placeholder]="'sbp.card.choose_row' | t"
+                [emptyLabel]="'sbp.card.choose_row' | t"
                 [disabled]="busy()"
-                (change)="onRow($event)"
-              >
-                <option value="" selected>{{ 'sbp.card.choose_row' | t }}</option>
-                @for (option of options(); track option.code) {
-                  <option [value]="option.code">{{ optionLabel(option) }}</option>
-                }
-              </select>
+                [options]="rowOptions()"
+                [value]="null"
+                (valueChange)="onRow($event)"
+              ></smt-select>
             }
           }
           @if (!load.keys.length && !(canEdit() && freeBooks().length)) {
@@ -138,31 +133,3 @@
     </dl>
   </div>
 }
-
-<smt-dialog smtSize="sm" [open]="asking()" [smtTitle]="'sbp.common.confirm_title' | t" (closed)="answer(false)">
-  <ng-template smtDialogContent>
-    <div class="sbp-dialog" data-testid="sbp-card-question">
-      <p>{{ removeQuestion() }}</p>
-      <div class="sbp-dialog__foot">
-        <button
-          smt-button
-          type="button"
-          smtVariant="secondary"
-          data-testid="sbp-card-question-no"
-          (click)="answer(false)"
-        >
-          {{ 'common.cancel' | t }}
-        </button>
-        <button
-          smt-button
-          type="button"
-          smtVariant="primary"
-          data-testid="sbp-card-question-yes"
-          (click)="answer(true)"
-        >
-          {{ 'common.delete' | t }}
-        </button>
-      </div>
-    </div>
-  </ng-template>
-</smt-dialog>

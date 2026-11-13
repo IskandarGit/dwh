@@ -1,13 +1,27 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Signal,
+  TemplateRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
+import { SMTBadgeComponent, TBadgeVariant } from '@shared/ui-kit/components/badge/badge.component';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
-import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
+import { SMTModalService } from '@shared/ui-kit/components/modal';
+import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
+import { UiKpiCardComponent } from '@shared/ui/ui-kpi-card.component';
+import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { problemLines } from '../refs/sbp-ref-draft';
 import { SbpLoadItem, SbpLoadsApiService, SbpOriginKind } from '../sbp-loads.api';
@@ -36,10 +50,11 @@ import {
     RouterLink,
     TranslatePipe,
     UiPageHeaderComponent,
+    UiKpiCardComponent,
+    UiLocalTableComponent,
     SMTAlertComponent,
+    SMTBadgeComponent,
     SMTButtonComponent,
-    SMTDialogComponent,
-    SMTDialogContentDirective,
   ],
   templateUrl: './data-list.component.html',
   styleUrl: '../sbp.css',
@@ -49,25 +64,59 @@ export class SbpDataListComponent {
   private readonly permissions = inject(PermissionService);
   private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly modal = inject(SMTModalService);
+
+  private readonly fileCell = viewChild.required<TemplateRef<unknown>>('fileCell');
+  private readonly keysCell = viewChild.required<TemplateRef<unknown>>('keysCell');
+  private readonly rowsCell = viewChild.required<TemplateRef<unknown>>('rowsCell');
+  private readonly periodCell = viewChild.required<TemplateRef<unknown>>('periodCell');
+  private readonly checkCell = viewChild.required<TemplateRef<unknown>>('checkCell');
+  private readonly actionsCell = viewChild.required<TemplateRef<unknown>>('actionsCell');
+  private readonly draftFileCell = viewChild.required<TemplateRef<unknown>>('draftFileCell');
+  private readonly draftChangedCell = viewChild.required<TemplateRef<unknown>>('draftChangedCell');
+  private readonly draftActionsCell = viewChild.required<TemplateRef<unknown>>('draftActionsCell');
 
   protected readonly items = signal<SbpLoadItem[]>([]);
   protected readonly loaded = signal(false);
   protected readonly errors = signal<string[]>([]);
-  /** The load a person asked to remove: the question is on the screen. */
-  protected readonly removing = signal<SbpLoadItem | null>(null);
 
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly drafts = computed(() => this.items().filter((item) => item.status === 'draft'));
   protected readonly loads = computed(() => this.items().filter((item) => item.status !== 'draft'));
   protected readonly tiles = computed(() => dataTiles(this.loads()));
 
-  protected readonly removeQuestion = computed(() => {
-    const item = this.removing();
-    if (!item) return '';
-    return item.status === 'draft'
-      ? this.i18n.translate('sbp.data.delete_confirm', { name: item.fileName })
-      : this.i18n.translate('sbp.data.delete_loaded_confirm', { name: item.fileName, sheet: item.sheet ?? '' });
-  });
+  /** The loaded loads, as the table of the kit shows them. */
+  protected readonly config = computed<TableConfig<SbpLoadItem>>(() => ({
+    trackBy: (_index, item) => item.id,
+    ariaLabel: this.i18n.translate('sbp.nav.data'),
+    layout: 'fit',
+    columns: {
+      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '18%' },
+      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '13%' },
+      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '11%' },
+      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '11%' },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '15%' },
+      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '32%', align: 'right' },
+    },
+    columnsOrder: ['file', 'belongs', 'rows', 'period', 'check', 'actions'],
+  }));
+
+  /** The files whose rows are not loaded yet. */
+  protected readonly draftsConfig = computed<TableConfig<SbpLoadItem>>(() => ({
+    trackBy: (_index, item) => item.id,
+    ariaLabel: this.i18n.translate('sbp.data.drafts_title'),
+    layout: 'fit',
+    columns: {
+      file: this.column('sbp.data.col.file', this.draftFileCell),
+      changed: { ...this.column('sbp.data.col.changed', this.draftChangedCell), width: '180px' },
+      actions: {
+        ...this.column('sbp.struct.col.actions', this.draftActionsCell),
+        width: '260px',
+        align: 'right',
+      },
+    },
+    columnsOrder: ['file', 'changed', 'actions'],
+  }));
 
   constructor() {
     this.reload();
@@ -109,14 +158,31 @@ export class SbpDataListComponent {
     return origin ? this.i18n.translate(`sbp.data.origin.${origin.kind}`, { name: origin.fileName }) : '';
   }
 
-  protected askRemove(item: SbpLoadItem): void {
-    this.removing.set(item);
+  /** The look of a mark of the check in the list. */
+  protected badgeVariant(badge: SbpDataBadge): TBadgeVariant {
+    return BADGE_VARIANTS[badge.tone];
   }
 
-  protected answer(yes: boolean): void {
-    const item = this.removing();
-    this.removing.set(null);
-    if (!yes || !item) return;
+  /** Asks before removing a load; the confirmation of the kit. */
+  protected askRemove(item: SbpLoadItem): void {
+    const message =
+      item.status === 'draft'
+        ? this.i18n.translate('sbp.data.delete_confirm', { name: item.fileName })
+        : this.i18n.translate('sbp.data.delete_loaded_confirm', { name: item.fileName, sheet: item.sheet ?? '' });
+    this.modal
+      .confirm({
+        message,
+        yesLabel: this.i18n.translate('common.delete'),
+        noLabel: this.i18n.translate('common.cancel'),
+        destructive: true,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((yes) => {
+        if (yes) this.remove(item);
+      });
+  }
+
+  private remove(item: SbpLoadItem): void {
     this.api
       .delete(item.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -124,6 +190,13 @@ export class SbpDataListComponent {
         next: () => this.reload(),
         error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
       });
+  }
+
+  private column(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<SbpLoadItem> {
+    return {
+      header: { type: 'primitive', value: this.i18n.translate(key) },
+      content: { type: 'templateRef', value: template },
+    };
   }
 
   private reload(): void {
@@ -140,3 +213,10 @@ export class SbpDataListComponent {
       });
   }
 }
+
+const BADGE_VARIANTS: Record<SbpDataBadge['tone'], TBadgeVariant> = {
+  ok: 'success',
+  warn: 'warning',
+  err: 'error',
+  plain: 'gray',
+};

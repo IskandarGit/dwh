@@ -1,5 +1,10 @@
-/* The screens of module sbp: one sheet for the page of a book, its settings window, the "new book" steps and the list. */
+/*
+ * The screens of module sbp. Buttons, fields, selects, tables, tags, badges, alerts, steps, tiles and windows are the
+ * components of the kit; this sheet only places them (as every feature sheet does) and draws the few things the kit
+ * has no component for: the sheet "as Excel shows it", the line of roles, the card of a load.
+ */
 
+/* --- the page and its blocks */
 .sbp-page {
   display: flex;
   flex-direction: column;
@@ -10,164 +15,120 @@ ui-page-header {
   margin-bottom: 0;
 }
 
-.sbp-card {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  padding: 1rem;
+.sbp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
-.sbp-card__head {
+.sbp-section__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 0.75rem;
 }
 
-.sbp-card__title {
+.sbp-section__title {
   margin: 0;
+  font-family: var(--font-family);
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-main);
 }
 
-.sbp-card__foot {
-  margin-top: 0.5rem;
-  min-height: 1.25rem;
-  font-size: 0.8125rem;
+.sbp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+/* A block of a card (a page of one record), as the cards of the application draw it. */
+.sbp-block--card {
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+}
+
+.sbp-block--card .sbp-section__title {
+  font-size: 1.125rem;
+}
+
+.sbp-block:empty {
+  display: none;
+}
+
+.sbp-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sbp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sbp-row--end {
+  align-items: flex-end;
+}
+
+/* A button beside fields stands on the line of the fields: a field keeps room under itself. */
+.sbp-row--end > button,
+.sbp-row--end > .sbp-static {
+  margin-bottom: 14px;
+}
+
+.sbp-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* A part of a screen drawn by its own component: its pieces stand one under another. */
+.sbp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
 .sbp-spacer {
   flex: 1;
 }
 
-.sbp-tablewrap {
-  overflow-x: auto;
-}
-
-.sbp-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  color: var(--text-main);
-}
-
-.sbp-table th {
-  text-align: left;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding: 0.5rem 0.625rem;
-  border-bottom: 1px solid var(--border-color);
-  white-space: nowrap;
-}
-
-.sbp-table td {
-  padding: 0.4375rem 0.625rem;
-  border-bottom: 1px solid var(--border-color);
-  vertical-align: middle;
-}
-
-.sbp-table--rows td {
-  max-width: 22rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sbp-num {
-  text-align: right;
-}
-
-.sbp-table th.sbp-num {
-  text-align: right;
-}
-
-.sbp-clickable {
-  cursor: pointer;
-}
-
-.sbp-clickable:hover td,
-.sbp-clickable:focus-visible td {
-  background: var(--bg-hover);
-}
-
-.sbp-editing td {
-  background: var(--bg-hover);
-  overflow: visible;
-}
-
-.sbp-err {
-  box-shadow: inset 0 0 0 2px var(--danger);
-}
-
-.sbp-actions {
-  white-space: nowrap;
-  text-align: right;
-}
-
-.sbp-actions > * + * {
-  margin-left: 0.375rem;
-}
-
-.sbp-input {
-  width: 100%;
-  min-width: 6rem;
-  box-sizing: border-box;
-  padding: 0.3125rem 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--text-main);
-  font: inherit;
-}
-
-.sbp-input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.sbp-input:disabled {
-  opacity: 0.7;
-}
-
-.sbp-input--num {
-  width: 5rem;
-  min-width: 5rem;
-}
-
-.sbp-input--auto {
-  width: auto;
-  max-width: 60%;
-}
-
-.sbp-input--wide {
-  width: 60%;
-}
-
-.sbp-input--search {
-  width: 15rem;
-}
-
-.sbp-inline {
+.sbp-fields {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
+  gap: 1rem;
 }
 
-.sbp-check {
+.sbp-fields .form-group {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.sbp-static {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  min-height: var(--control-height);
+}
+
+/* --- text */
+.sbp-muted {
+  color: var(--text-muted);
+}
+
+.sbp-warn-text {
+  color: var(--warning-text);
 }
 
 .sbp-link {
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--primary);
-  font: inherit;
-  cursor: pointer;
   text-decoration: none;
 }
 
@@ -175,157 +136,35 @@ ui-page-header {
   text-decoration: underline;
 }
 
-.sbp-link--danger {
-  color: var(--danger);
+/* The name that leads to a card takes the whole line of its cell. */
+.sbp-name,
+.sbp-name > a {
+  display: block;
 }
 
-.sbp-muted {
-  color: var(--text-muted);
-}
-
-.sbp-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.sbp-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.625rem;
-}
-
-.sbp-hidden {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  font-size: 0.8125rem;
-}
-
-.sbp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  color: var(--text-main);
-  font-size: 0.8125rem;
-}
-
-.sbp-errors {
-  margin-top: 0.75rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-md);
-  color: var(--text-main);
-  font-size: 0.875rem;
-  white-space: normal;
-}
-
-.sbp-errors ul {
+.sbp-alert-list {
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
 }
 
-.sbp-dialog {
+/* --- the way back above the title of a card, as the cards of the application draw it */
+.sbp-crumbs {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.sbp-dialog__h {
-  margin: 0.75rem 0 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-main);
-}
-
-.sbp-dialog__foot {
-  display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.sbp-foot-start {
-  margin-right: auto;
-}
-
-.sbp-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
-.sbp-fields--column {
-  grid-template-columns: 1fr;
-}
-
-.sbp-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.sbp-field__label {
-  font-size: 0.8125rem;
+  margin-bottom: -0.25rem;
   color: var(--text-muted);
 }
 
-.sbp-steps {
-  display: flex;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
+.sbp-crumbs__sep {
+  color: var(--text-light);
 }
 
-.sbp-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.sbp-step:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.sbp-step--current {
-  border-color: var(--primary);
-  color: var(--text-main);
-  font-weight: 600;
-}
-
-.sbp-step--done {
+.sbp-crumbs__current {
   color: var(--text-main);
 }
 
-.sbp-step__marker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.375rem;
-  height: 1.375rem;
-  border-radius: 50%;
-  border: 1px solid currentcolor;
-  font-size: 0.75rem;
-}
-
+/* --- an empty list */
 .sbp-empty {
   display: flex;
   flex-direction: column;
@@ -342,151 +181,176 @@ ui-page-header {
   color: var(--text-light);
 }
 
+.sbp-empty__text {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* --- widths of the controls of the kit where a full row is too wide */
+.sbp-narrow {
+  max-width: 7rem;
+}
+
+.sbp-grow {
+  flex: 1 1 12rem;
+}
+
+.sbp-select {
+  min-width: 12rem;
+  max-width: 22rem;
+}
+
+.sbp-select--wide {
+  max-width: 40rem;
+}
+
+.sbp-search {
+  width: 280px;
+}
+
+.sbp-role-input {
+  width: 12.5rem;
+}
+
+.sbp-period {
+  min-width: 18rem;
+}
+
+/* --- tables: the look is the table standard of the application (table-card, table-scroll) */
+.sbp-num {
+  text-align: right;
+}
+
+.sbp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.sbp-scroll {
+  max-height: 20rem;
+  overflow: auto;
+}
+
+.sbp-scroll--tall {
+  max-height: 34rem;
+}
+
+.sbp-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.sbp-wrap {
+  overflow-wrap: anywhere;
+}
+
+.sbp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A row of a book while it is edited: labelled fields and its buttons, above the list. */
+.sbp-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+}
+
+.sbp-err {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+}
+
+/* --- tiles: the tile grid of the application; a long file name wraps inside its tile */
+.sbp-tiles {
+  margin-bottom: 0;
+}
+
+.sbp-tiles > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* --- roles of a book: one line in its settings */
 .sbp-roles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
-  margin-top: 0.875rem;
-  padding-top: 0.75rem;
+  padding: 0.75rem 0;
   border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   font-size: 0.8125rem;
 }
 
 .sbp-roles__title {
-  font-size: 0.75rem;
   font-weight: 600;
-}
-
-.sbp-roles__switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
+  color: var(--text-main);
 }
 
 .sbp-roles__list {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.625rem;
 }
 
 .sbp-roles__errors {
   width: 100%;
-  margin-top: 0;
 }
 
-.sbp-role {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 1.5rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background-color: var(--bg-surface);
-  font-size: 0.75rem;
-  white-space: nowrap;
+/* --- the wizard that loads a data file */
+.sbp-wizard {
+  padding-bottom: 5rem;
 }
 
-.sbp-role-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.sbp-role-edit .sbp-input {
-  width: 12.5rem;
-}
-
-.sbp-switch {
-  position: relative;
-  flex-shrink: 0;
-  width: 2.25rem;
-  height: 1.25rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background-color: var(--bg-active);
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-  appearance: none;
-  cursor: pointer;
-}
-
-.sbp-switch::before {
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 50%;
-  background-color: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.15s ease;
-  content: '';
-}
-
-.sbp-switch:checked {
-  border-color: var(--primary);
-  background-color: var(--primary);
-}
-
-.sbp-switch:checked::before {
-  background-color: var(--on-primary);
-  transform: translateX(1rem);
-}
-
-.sbp-switch:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-/* --- loading an Excel sheet */
-.sbp-tablewrap--scroll {
-  max-height: 20rem;
-  overflow: auto;
-}
-
-.sbp-import-done {
-  margin: 0.75rem 0 0;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--success);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-}
-
-.sbp-import-done--warn {
-  border-color: var(--warning);
-}
-
-/* --- loading a data file: the top of the sheet as Excel shows it */
-.sbp-toolbar--end {
-  align-items: flex-end;
+.sbp-wizard__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
   flex-wrap: wrap;
-  margin-bottom: 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-color);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--bg-surface);
 }
 
+/* The top of the sheet as Excel shows it: letters above, row numbers at the left. The kit has no such grid. */
 .sbp-grid {
   max-height: 26rem;
   overflow: auto;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .sbp-grid table {
+  width: auto;
   border-collapse: collapse;
-  font-size: 0.8125rem;
 }
 
 .sbp-grid th,
 .sbp-grid td {
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--border-color);
-  white-space: nowrap;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  letter-spacing: 0;
   text-align: left;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 .sbp-grid th {
@@ -511,18 +375,22 @@ ui-page-header {
 .sbp-grid td.sbp-grid__left {
   background: var(--bg-surface);
   color: var(--text-light);
-  font-weight: 400;
 }
 
+/* The bar of the marked columns. */
 .sbp-bulk {
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--primary-subtle);
 }
 
 .sbp-cols td {
   vertical-align: top;
+}
+
+.sbp-cols__name {
+  min-width: 18rem;
 }
 
 .sbp-cols__under {
@@ -541,78 +409,11 @@ ui-page-header {
   white-space: nowrap;
 }
 
-.sbp-warn-text {
-  color: var(--warning);
-}
-
-/* --- loading a data file: the check of the rows */
-.sbp-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.sbp-tile {
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-}
-
-.sbp-tile__label {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-}
-
-.sbp-tile__value {
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
-.sbp-tile__value--sm {
-  font-size: 1.125rem;
-}
-
-.sbp-tile__value--ok {
-  color: var(--success);
-}
-
-.sbp-tile__value--warn {
-  color: var(--warning);
-}
-
-.sbp-tile__value--err {
-  color: var(--danger);
-}
-
-/* --- the list of loads and the card of a load */
-.sbp-badge {
-  display: inline-block;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.sbp-badge--ok {
-  border-color: var(--success);
-  color: var(--success);
-}
-
-.sbp-badge--warn {
-  border-color: var(--warning);
-  color: var(--warning);
-}
-
-.sbp-badge--err {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
+/* --- the card of a load, above its check */
 .sbp-loadcard {
-  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--border-color);
 }
@@ -622,6 +423,8 @@ ui-page-header {
   grid-template-columns: max-content 1fr;
   gap: 0.5rem 1rem;
   margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-main);
 }
 
 .sbp-kv dt {
@@ -629,6 +432,6 @@ ui-page-header {
 }
 
 .sbp-kv dd {
-  margin: 0;
   min-width: 0;
+  margin: 0;
 }

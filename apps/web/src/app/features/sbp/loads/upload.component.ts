@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  Signal,
+  TemplateRef,
   computed,
   effect,
   inject,
@@ -17,9 +20,17 @@ import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
+import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
+import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
+import { SMTProgressStep, SMTProgressStepperComponent } from '@shared/ui-kit/components/progress-stepper';
+import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
+import { SMTTagComponent } from '@shared/ui-kit/components/tag';
+import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { problemLines } from '../refs/sbp-ref-draft';
-import { SbpLoad, SbpLoadOrigin, SbpLoadsApiService, SbpSheetView } from '../sbp-loads.api';
+import { SbpLoad, SbpLoadOrigin, SbpLoadsApiService, SbpSheetColumn, SbpSheetView } from '../sbp-loads.api';
+import { showStep } from '../sbp-steps';
 import { SbpLoadCardComponent } from './load-card.component';
 import { originOfQuery } from './sbp-data';
 import { SbpUploadCheckComponent } from './upload-check.component';
@@ -56,8 +67,14 @@ type Busy = 'file' | 'sheet' | 'header' | 'open';
     RouterLink,
     TranslatePipe,
     UiPageHeaderComponent,
+    UiLocalTableComponent,
     SMTAlertComponent,
     SMTButtonComponent,
+    SMTControlComponent,
+    SMTInputComponent,
+    SMTSelectComponent,
+    SMTProgressStepperComponent,
+    SMTTagComponent,
     SbpUploadColumnsComponent,
     SbpUploadCheckComponent,
     SbpLoadCardComponent,
@@ -71,6 +88,11 @@ export class SbpUploadComponent {
   private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly permissions = inject(PermissionService);
+  private readonly injector = inject(Injector);
+
+  private readonly columnLettersCell = viewChild.required<TemplateRef<unknown>>('columnLettersCell');
+  private readonly columnNameCell = viewChild.required<TemplateRef<unknown>>('columnNameCell');
+  private readonly columnExamplesCell = viewChild.required<TemplateRef<unknown>>('columnExamplesCell');
 
   private readonly check = viewChild(SbpUploadCheckComponent);
 
@@ -85,8 +107,12 @@ export class SbpUploadComponent {
   protected readonly columnsReady = signal(false);
   /** The step of the check says whether the rows can be loaded. */
   protected readonly checkReady = signal(false);
+
+  /** The step the bar shows; it follows the step of the wizard. */
+  protected readonly shownStep = signal('1');
   /** The load the address asks to bring a file for, with its file name once the server told it. */
   private readonly asked = signal<SbpLoadOrigin | null>(null);
+
   protected readonly isLoaded = computed(() => this.load()?.status === 'loaded');
 
   protected readonly view = computed<SbpSheetView | null>(() => this.load()?.sheetView ?? null);
@@ -107,6 +133,40 @@ export class SbpUploadComponent {
     const origin = load ? (load.origin ?? null) : this.asked();
     return origin ? this.i18n.translate(`sbp.data.origin.${origin.kind}`, { name: origin.fileName }) : '';
   });
+
+  /** The steps as the step bar of the kit shows them: the ones behind are marked done. */
+  protected readonly stepItems = computed<SMTProgressStep[]>(() => {
+    this.i18n.currentLang();
+    const current = this.step();
+    return SBP_UPLOAD_STEPS.map((name, index) => ({
+      id: String(index + 1),
+      label: this.i18n.translate(`sbp.upload.step.${name}`),
+      status: index + 1 < current ? ('complete' as const) : undefined,
+    }));
+  });
+
+  /** The columns the header of the sheet names, as the table of the kit shows them. */
+  protected readonly columnsConfig = computed<TableConfig<SbpSheetColumn>>(() => ({
+    trackBy: (_index, column) => column.index,
+    ariaLabel: this.i18n.translate('sbp.upload.step.columns'),
+    layout: 'fit',
+    columns: {
+      letters: { ...this.tableColumn('sbp.upload.col.letters', this.columnLettersCell), width: '110px' },
+      name: this.tableColumn('sbp.upload.col.name', this.columnNameCell),
+      examples: this.tableColumn('sbp.upload.col.examples', this.columnExamplesCell),
+      filled: {
+        header: { type: 'primitive', value: this.i18n.translate('sbp.upload.col.filled') },
+        content: { type: 'primitive', value: (column) => column.filled },
+        width: '180px',
+        align: 'right',
+      },
+    },
+    columnsOrder: ['letters', 'name', 'examples', 'filled'],
+  }));
+
+  protected readonly sheetOptions = computed<SMTSelectOption<string>[]>(() =>
+    (this.load()?.sheets ?? []).map((name) => ({ id: name, label: name })),
+  );
 
   protected readonly steps = SBP_UPLOAD_STEPS;
   protected readonly checkStep = SBP_UPLOAD_CHECK;
@@ -138,6 +198,7 @@ export class SbpUploadComponent {
           error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
         });
     }
+    effect(() => this.shownStep.set(String(this.step())));
     // A load opened by its address (from the list of unfinished loads) is read from the server.
     effect(() => {
       const id = this.routeId();
@@ -163,10 +224,9 @@ export class SbpUploadComponent {
     });
   }
 
-  protected onSheet(event: Event): void {
+  protected onSheet(sheet: string | null): void {
     const load = this.load();
-    const sheet = (event.target as HTMLSelectElement).value;
-    if (!load || !sheet || this.busy()) return;
+    if (!load || !sheet || sheet === load.sheet || this.busy()) return;
     this.run('sheet', this.api.chooseSheet(load.id, sheet));
   }
 
@@ -186,6 +246,12 @@ export class SbpUploadComponent {
 
   protected canOpen(step: number): boolean {
     return canOpenStep(this.load(), step);
+  }
+
+  /** A click on the step bar: the step opens when it may, otherwise the bar returns to the current one. */
+  protected pickStep(id: string): void {
+    this.go(Number(id));
+    showStep(this.shownStep, id, () => String(this.step()), this.injector);
   }
 
   protected go(step: number): void {
@@ -229,6 +295,13 @@ export class SbpUploadComponent {
   protected isLeft(column: number): boolean {
     const view = this.view();
     return !!view && leftOfHeader(view, column);
+  }
+
+  private tableColumn(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<SbpSheetColumn> {
+    return {
+      header: { type: 'primitive', value: this.i18n.translate(key) },
+      content: { type: 'templateRef', value: template },
+    };
   }
 
   private open(id: number): void {

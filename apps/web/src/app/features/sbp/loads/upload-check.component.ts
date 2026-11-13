@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Signal,
+  TemplateRef,
   computed,
   effect,
   inject,
@@ -9,6 +11,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -18,8 +21,13 @@ import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
+import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
+import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
+import { UiKpiCardComponent } from '@shared/ui/ui-kpi-card.component';
+import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { problemLines } from '../refs/sbp-ref-draft';
-import { SbpCheckView, SbpLoadsApiService, SbpPeriodOption } from '../sbp-loads.api';
+import { SbpCheckView, SbpLoadsApiService, SbpPeriodOption, SbpRejectedRow } from '../sbp-loads.api';
 import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalState } from './sbp-check';
 
 /**
@@ -31,7 +39,16 @@ import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalState } from './s
 @Component({
   selector: 'app-sbp-upload-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, SMTAlertComponent, SMTButtonComponent],
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    SMTAlertComponent,
+    SMTButtonComponent,
+    SMTControlComponent,
+    SMTSelectComponent,
+    UiKpiCardComponent,
+    UiLocalTableComponent,
+  ],
   templateUrl: './upload-check.component.html',
   styleUrl: '../sbp.css',
 })
@@ -42,10 +59,18 @@ export class SbpUploadCheckComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly loadId = input.required<number>();
+
   /** Whether the rows can be loaded now. */
   readonly ready = output<boolean>();
   /** The rows are loaded. */
   readonly done = output<SbpCheckView>();
+
+  private readonly lineColCell = viewChild.required<TemplateRef<unknown>>('lineColCell');
+  private readonly lineWhatCell = viewChild.required<TemplateRef<unknown>>('lineWhatCell');
+  private readonly lineActionCell = viewChild.required<TemplateRef<unknown>>('lineActionCell');
+  private readonly rejectedRowCell = viewChild.required<TemplateRef<unknown>>('rejectedRowCell');
+  private readonly rejectedKeysCell = viewChild.required<TemplateRef<unknown>>('rejectedKeysCell');
+  private readonly rejectedWhyCell = viewChild.required<TemplateRef<unknown>>('rejectedWhyCell');
 
   protected readonly view = signal<SbpCheckView | null>(null);
   protected readonly busy = signal(false);
@@ -70,6 +95,53 @@ export class SbpUploadCheckComponent {
     const view = this.view();
     return view ? this.summaryOf(view) : '';
   });
+  /** Where the period of the rows may come from. */
+  protected readonly periodOptions = computed<SMTSelectOption<string>[]>(() => {
+    this.i18n.currentLang();
+    return (this.view()?.period.options ?? []).map((option) => ({
+      id: option.source,
+      label: this.periodText(option),
+    }));
+  });
+
+  /** What is not loaded and why, as the table of the kit shows it. */
+  protected readonly linesConfig = computed<TableConfig<SbpCheckLine>>(() => ({
+    trackBy: (index) => index,
+    ariaLabel: this.i18n.translate('sbp.check.not_loading.title'),
+    layout: 'fit',
+    columns: {
+      column: { ...this.tableColumn<SbpCheckLine>('sbp.check.th.column', this.lineColCell), width: '18%' },
+      what: { ...this.tableColumn<SbpCheckLine>('sbp.check.th.what', this.lineWhatCell), width: '42%' },
+      rows: {
+        header: { type: 'primitive', value: this.i18n.translate('sbp.check.th.rows') },
+        content: { type: 'primitive', value: (line) => line.rows ?? '' },
+        width: '10%',
+        align: 'right',
+      },
+      action: { ...this.tableColumn<SbpCheckLine>('sbp.check.th.action', this.lineActionCell), width: '30%' },
+    },
+    columnsOrder: ['column', 'what', 'rows', 'action'],
+  }));
+
+  /** The rows that are not loaded, as the table of the kit shows them. */
+  protected readonly rejectedConfig = computed<TableConfig<SbpRejectedRow>>(() => ({
+    trackBy: (_index, row) => row.rowNo,
+    ariaLabel: this.i18n.translate('sbp.check.rejected.th.why'),
+    layout: 'fit',
+    columns: {
+      row: {
+        ...this.tableColumn<SbpRejectedRow>('sbp.check.rejected.th.row', this.rejectedRowCell),
+        width: '10%',
+        align: 'right',
+      },
+      values: {
+        ...this.tableColumn<SbpRejectedRow>('sbp.check.rejected.th.values', this.rejectedKeysCell),
+        width: '30%',
+      },
+      why: { ...this.tableColumn<SbpRejectedRow>('sbp.check.rejected.th.why', this.rejectedWhyCell), width: '60%' },
+    },
+    columnsOrder: ['row', 'values', 'why'],
+  }));
   protected readonly conflictLetters = computed(() =>
     (this.view()?.conflicts ?? []).map((conflict) => conflict.letters.join(', ')).join('; '),
   );
@@ -113,9 +185,8 @@ export class SbpUploadCheckComponent {
     return this.i18n.translate('sbp.check.period.column', { letters: option.source, name: option.name ?? '' });
   }
 
-  protected onPeriod(event: Event): void {
-    const source = (event.target as HTMLSelectElement).value;
-    if (this.busy() || !source) return;
+  protected onPeriod(source: string | null): void {
+    if (this.busy() || !source || source === this.view()?.period.selected) return;
     this.showAll.set(false);
     this.run(this.api.setPeriod(this.loadId(), source, this.lang()));
   }
@@ -160,6 +231,13 @@ export class SbpUploadCheckComponent {
     return keys.map((key) => `${key.letters}: ${key.value ?? '—'}`).join(' · ');
   }
 
+  private tableColumn<T>(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<T> {
+    return {
+      header: { type: 'primitive', value: this.i18n.translate(key) },
+      content: { type: 'templateRef', value: template },
+    };
+  }
+
   private changeColumn(change: { letters: string; role?: string; hidden?: boolean }): void {
     if (this.busy()) return;
     const id = this.loadId();
@@ -185,15 +263,15 @@ export class SbpUploadCheckComponent {
     const pre = view.status !== 'loaded';
     const parts = [
       this.i18n.translate(pre ? 'sbp.check.summary.pre' : 'sbp.check.summary.post', {
-        read: view.read,
-        loaded: view.loaded,
+        read: this.number(view.read),
+        loaded: this.number(view.loaded),
       }),
     ];
     if (view.rejectedCount) {
       parts[0] +=
         ', ' +
         this.i18n.translate(pre ? 'sbp.check.summary.rejected_pre' : 'sbp.check.summary.rejected_post', {
-          n: view.rejectedCount,
+          n: this.number(view.rejectedCount),
         });
     }
     const period = view.period.options.find((option) => option.source === view.period.selected);

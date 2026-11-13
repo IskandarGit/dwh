@@ -1,9 +1,27 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  TemplateRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
+import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
+import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
+import { SMTTagComponent } from '@shared/ui-kit/components/tag';
+import { TableConfig } from '@shared/ui-kit/components/table/table.types';
+import { UiFormActionsComponent } from '@shared/ui/ui-form-actions.component';
+import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { SbpColumn, SbpRef, SbpRefsApiService, SbpSheetImport, SbpSheetPreview } from '../sbp-refs.api';
 import { problemLines } from './sbp-ref-draft';
 import { SbpSheetTarget, guessTargets, guessWords, isMappingProblem, sheetMapping } from './sbp-ref-import';
@@ -22,7 +40,18 @@ interface RefusedLine {
 @Component({
   selector: 'app-sbp-ref-import',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SMTButtonComponent, SMTDialogComponent, SMTDialogContentDirective],
+  imports: [
+    TranslatePipe,
+    SMTAlertComponent,
+    SMTButtonComponent,
+    SMTControlComponent,
+    SMTSelectComponent,
+    SMTTagComponent,
+    SMTDialogComponent,
+    SMTDialogContentDirective,
+    UiFormActionsComponent,
+    UiLocalTableComponent,
+  ],
   templateUrl: './ref-import.component.html',
   styleUrl: '../sbp.css',
 })
@@ -32,10 +61,14 @@ export class SbpRefImportComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly ref = input.required<SbpRef>();
+
   /** The look of the button that starts it: the page of a book shows a small one. */
   readonly small = input(false);
+
   /** The book after rows (and maybe columns) were added. */
   readonly loaded = output<SbpRef>();
+
+  private readonly refusedRowCell = viewChild.required<TemplateRef<unknown>>('refusedRowCell');
 
   protected readonly open = signal(false);
   protected readonly fileName = signal('');
@@ -52,6 +85,46 @@ export class SbpRefImportComponent {
       text: row.reasons.map((reason) => this.i18n.translate(reason.messageKey, reason.params)).join('; '),
     })),
   );
+
+  protected readonly sheetOptions = computed<SMTSelectOption<string>[]>(() =>
+    (this.preview()?.sheets ?? []).map((name) => ({ id: name, label: name })),
+  );
+
+  /** What a column of the sheet may become: the code, the name, an own column, a new column, or nothing. */
+  protected readonly targetOptions = computed<SMTSelectOption<SbpSheetTarget>[]>(() => {
+    this.i18n.currentLang();
+    const own = this.ownColumns().map((column) => ({
+      id: `col:${column.id}` as SbpSheetTarget,
+      label: this.i18n.translate('sbp.import.target.column', { name: column.name }),
+    }));
+    return [
+      { id: 'code', label: this.i18n.translate('sbp.import.target.code') },
+      { id: 'name', label: this.i18n.translate('sbp.import.target.name') },
+      ...own,
+      { id: 'new', label: this.i18n.translate('sbp.import.target.new') },
+      { id: 'skip', label: this.i18n.translate('sbp.import.target.skip') },
+    ];
+  });
+
+  /** The rows of the sheet that were not added, as the table of the kit shows them. */
+  protected readonly refusedConfig = computed<TableConfig<RefusedLine>>(() => ({
+    trackBy: (_index, line) => line.rowNo,
+    ariaLabel: this.i18n.translate('sbp.import.refused_title'),
+    layout: 'fit',
+    columns: {
+      row: {
+        header: { type: 'primitive', value: this.i18n.translate('sbp.import.col.row') },
+        content: { type: 'templateRef', value: this.refusedRowCell },
+        width: '120px',
+        align: 'right',
+      },
+      reason: {
+        header: { type: 'primitive', value: this.i18n.translate('sbp.import.col.reason') },
+        content: { type: 'primitive', value: (line) => line.text },
+      },
+    },
+    columnsOrder: ['row', 'reason'],
+  }));
 
   private file: File | null = null;
 
@@ -70,16 +143,15 @@ export class SbpRefImportComponent {
     this.readSheet('');
   }
 
-  protected onSheet(event: Event): void {
-    this.readSheet((event.target as HTMLSelectElement).value);
+  protected onSheet(sheet: string): void {
+    if (sheet !== this.preview()?.sheet) this.readSheet(sheet);
   }
 
   protected target(index: number): SbpSheetTarget {
     return this.targets()[index] ?? 'skip';
   }
 
-  protected setTarget(index: number, event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as SbpSheetTarget;
+  protected setTarget(index: number, value: SbpSheetTarget): void {
     this.targets.update((targets) => ({ ...targets, [index]: value }));
     this.errors.set([]);
   }

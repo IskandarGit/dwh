@@ -1,32 +1,46 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  TemplateRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { filter } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
+import { SMTBadgeComponent } from '@shared/ui-kit/components/badge/badge.component';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
-import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
+import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
+import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
+import { SMTDatePickerComponent } from '@shared/ui-kit/components/forms/date-picker';
+import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
+import { SMTSelectComponent } from '@shared/ui-kit/components/forms/select';
+import { SMTModalService } from '@shared/ui-kit/components/modal';
+import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { SbpCellValue, SbpColumn, SbpRef, SbpRefsApiService, SbpRow } from '../sbp-refs.api';
 import { SbpRefsStore } from '../sbp-refs.store';
 import { SbpRefImportComponent } from './ref-import.component';
-import { SbpRefRolesComponent } from './ref-roles.component';
+import { SbpRefSetupComponent } from './ref-setup.component';
+import { cellSelectOptions, rowsTableConfig } from './sbp-ref-rows';
 import {
   SbpLinkOption as LinkOption,
   SbpNotice as Notice,
-  SbpQuestion as Question,
   SbpRowEdit as RowEdit,
-  SbpStructureDraft,
   cellText,
-  emptyStructureDraft,
   problemFields,
   problemLines,
-  structureDraftOf,
-  structureRequest,
+  rowEditOf,
+  rowRequest,
 } from './sbp-ref-draft';
-import { SbpLinkTarget, SbpStructureEditorComponent } from './structure-editor.component';
 
 const PAGE_SIZE = 200;
 const OPTIONS_LIMIT = 1000;
@@ -43,13 +57,17 @@ const OPTIONS_LIMIT = 1000;
     RouterLink,
     TranslatePipe,
     UiPageHeaderComponent,
+    UiLocalTableComponent,
     SMTButtonComponent,
     SMTAlertComponent,
-    SMTDialogComponent,
-    SMTDialogContentDirective,
-    SbpStructureEditorComponent,
+    SMTBadgeComponent,
+    SMTCheckboxComponent,
+    SMTControlComponent,
+    SMTDatePickerComponent,
+    SMTInputComponent,
+    SMTSelectComponent,
     SbpRefImportComponent,
-    SbpRefRolesComponent,
+    SbpRefSetupComponent,
   ],
   templateUrl: './ref-page.component.html',
   styleUrl: '../sbp.css',
@@ -60,7 +78,10 @@ export class SbpRefPageComponent {
   private readonly permissions = inject(PermissionService);
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
+  private readonly modal = inject(SMTModalService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly codeCell = viewChild.required<TemplateRef<unknown>>('codeCell');
 
   protected readonly ref = signal<SbpRef | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -70,7 +91,6 @@ export class SbpRefPageComponent {
   protected readonly search = signal('');
   protected readonly rowEdit = signal<RowEdit | null>(null);
   protected readonly notice = signal<Notice | null>(null);
-  protected readonly question = signal<Question | null>(null);
   protected readonly saving = signal(false);
   /** The rows of the books the link columns point at, by column id. */
   protected readonly linkOptions = signal<Record<string, LinkOption[]>>({});
@@ -79,8 +99,6 @@ export class SbpRefPageComponent {
   protected readonly fromLoad = signal<number | null>(null);
 
   protected readonly setupOpen = signal(false);
-  protected readonly setupDraft = signal<SbpStructureDraft>(emptyStructureDraft());
-  protected readonly setupErrors = signal<string[]>([]);
 
   protected readonly columns = computed<SbpColumn[]>(() => (this.ref()?.columns ?? []).filter((c) => !c.hidden));
   protected readonly canEdit = computed(
@@ -89,11 +107,29 @@ export class SbpRefPageComponent {
   protected readonly canArchive = computed(
     () => this.permissions.hasPermission('sbp.refs', 'archive') && !this.ref()?.archived,
   );
-  protected readonly targets = computed<SbpLinkTarget[]>(() =>
-    this.store
-      .refs()
-      .filter((item) => item.id !== this.ref()?.id)
-      .map((item) => ({ id: item.id, name: item.name })),
+  /** What the select of a "choice" or a link column offers, by column id. */
+  protected readonly cellOptions = computed(() =>
+    cellSelectOptions(this.columns(), this.linkOptions(), this.i18n.translate('sbp.rows.unnamed')),
+  );
+
+  /** The rows on the screen: the one being edited stands in the table with fields above the list. */
+  protected readonly shownRows = computed(() => {
+    const editing = this.rowEdit()?.rowId ?? null;
+    return editing === null ? this.rows() : this.rows().filter((row) => row.id !== editing);
+  });
+
+  /** The rows as the table of the kit shows them: the code, the name and every own column of the book. */
+  protected readonly rowsConfig = computed(() =>
+    rowsTableConfig(
+      this.columns(),
+      (column, row) => this.cell(column, row),
+      {
+        title: this.i18n.translate('sbp.rows.title'),
+        code: this.i18n.translate('sbp.struct.code'),
+        name: this.i18n.translate('sbp.struct.name'),
+      },
+      this.codeCell,
+    ),
   );
 
   private nextCursor: string | null = null;
@@ -123,8 +159,9 @@ export class SbpRefPageComponent {
     });
   }
 
-  protected onSearch(event: Event): void {
-    this.search.set((event.target as HTMLInputElement).value);
+  protected onSearch(text: string): void {
+    if (text === this.search()) return;
+    this.search.set(text);
     this.loadRows(true);
   }
 
@@ -136,20 +173,13 @@ export class SbpRefPageComponent {
 
   protected addRow(): void {
     this.notice.set(null);
-    this.rowEdit.set({ rowId: null, code: '', name: '', vals: {}, errors: [], fields: new Set() });
+    this.rowEdit.set(rowEditOf(null));
   }
 
   protected editRow(row: SbpRow): void {
     if (!this.canEdit() || this.rowEdit()) return;
     this.notice.set(null);
-    this.rowEdit.set({
-      rowId: row.id,
-      code: row.code,
-      name: row.name,
-      vals: { ...row.vals },
-      errors: [],
-      fields: new Set(),
-    });
+    this.rowEdit.set(rowEditOf(row));
   }
 
   protected cancelRow(): void {
@@ -161,9 +191,7 @@ export class SbpRefPageComponent {
     this.rowEdit.update((edit) => (edit ? { ...edit, [field]: value } : edit));
   }
 
-  protected setRowValue(column: SbpColumn, event: Event): void {
-    const target = event.target as HTMLInputElement;
-    const value: SbpCellValue = column.type === 'bool' ? target.checked : target.value;
+  protected setRowValue(column: SbpColumn, value: SbpCellValue): void {
     this.rowEdit.update((edit) => (edit ? { ...edit, vals: { ...edit.vals, [String(column.id)]: value } } : edit));
   }
 
@@ -179,13 +207,7 @@ export class SbpRefPageComponent {
   protected saveRow(): void {
     const edit = this.rowEdit();
     if (!edit || this.saving()) return;
-    const vals: Record<string, SbpCellValue> = {};
-    for (const column of this.columns()) {
-      const value = edit.vals[String(column.id)];
-      // An unticked box is "no"; an empty cell of another kind is not sent.
-      vals[String(column.id)] = column.type === 'bool' ? value === true : (value ?? null);
-    }
-    const request = { code: edit.code, name: edit.name, vals };
+    const request = rowRequest(edit, this.columns());
     this.saving.set(true);
     const call =
       edit.rowId === null
@@ -214,53 +236,17 @@ export class SbpRefPageComponent {
     const edit = this.rowEdit();
     if (!edit || edit.rowId === null) return;
     const rowId = edit.rowId;
-    this.question.set({
-      text: this.i18n.translate('sbp.rows.delete_question', { code: edit.code, name: edit.name }),
-      confirmKey: 'common.delete',
-      run: () => this.deleteRow(rowId, edit.code),
-    });
+    const text = this.i18n.translate('sbp.rows.delete_question', { code: edit.code, name: edit.name });
+    this.ask(text, 'common.delete', true, () => this.deleteRow(rowId, edit.code));
   }
 
-  // --- settings: the columns of the book
-
-  protected openSetup(): void {
-    const ref = this.ref();
-    if (!ref) return;
-    this.setupDraft.set(structureDraftOf(ref));
-    this.setupErrors.set([]);
-    this.setupOpen.set(true);
-  }
-
-  protected closeSetup(): void {
+  /** "Settings" saved the name, the description or the columns. */
+  protected onSetupSaved(saved: SbpRef): void {
     this.setupOpen.set(false);
-  }
-
-  protected setSetupText(field: 'name' | 'descr', event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.setupDraft.update((draft) => ({ ...draft, [field]: value }));
-  }
-
-  protected saveSetup(): void {
-    const ref = this.ref();
-    if (!ref || this.saving()) return;
-    this.saving.set(true);
-    this.api
-      .update(ref.id, structureRequest(this.setupDraft(), ref.lockVersion))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (saved) => {
-          this.saving.set(false);
-          this.setupOpen.set(false);
-          this.applyRef(saved);
-          this.notice.set({ tone: 'success', text: this.i18n.translate('sbp.struct.saved') });
-          this.store.reload();
-          this.loadRows(true);
-        },
-        error: (problem: ProblemDetail) => {
-          this.saving.set(false);
-          this.setupErrors.set(problemLines(problem));
-        },
-      });
+    this.applyRef(saved);
+    this.notice.set({ tone: 'success', text: this.i18n.translate('sbp.struct.saved') });
+    this.store.reload();
+    this.loadRows(true);
   }
 
   /** A role or the switch of roles changed: the book follows, the open columns draft stays as typed. */
@@ -276,22 +262,20 @@ export class SbpRefPageComponent {
     this.store.reload();
   }
 
-  // --- archive
-
   protected askArchive(): void {
     const ref = this.ref();
     if (!ref) return;
-    this.question.set({
-      text: this.i18n.translate('sbp.ref.archive_question', { name: ref.name, rows: ref.rowCount }),
-      confirmKey: 'sbp.ref.archive',
-      run: () => this.archive(ref),
-    });
+    const text = this.i18n.translate('sbp.ref.archive_question', { name: ref.name, rows: ref.rowCount });
+    this.ask(text, 'sbp.ref.archive', false, () => this.archive(ref));
   }
 
-  protected answer(yes: boolean): void {
-    const question = this.question();
-    this.question.set(null);
-    if (yes && question) question.run();
+  /** A question before something that is not undone with one click: the confirmation of the kit. */
+  private ask(message: string, yesKey: string, destructive: boolean, run: () => void): void {
+    const labels = { yesLabel: this.i18n.translate(yesKey), noLabel: this.i18n.translate('common.cancel') };
+    this.modal
+      .confirm({ message, destructive, ...labels })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(run);
   }
 
   // --- loading and the calls behind the questions
@@ -339,7 +323,7 @@ export class SbpRefPageComponent {
 
   /** A new row with the code a file has: the person fills in the rest. */
   private addCode(code: string): void {
-    this.rowEdit.set({ rowId: null, code, name: '', vals: {}, errors: [], fields: new Set() });
+    this.rowEdit.set({ ...rowEditOf(null), code });
     this.notice.set({ tone: 'info', text: this.i18n.translate('sbp.check.add_hint', { code }) });
   }
 

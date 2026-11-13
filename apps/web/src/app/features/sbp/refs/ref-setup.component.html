@@ -1,0 +1,55 @@
+<smt-dialog
+  smtSize="lg"
+  [open]="open()"
+  [smtTitle]="('sbp.ref.setup_title' | t) + ' ' + ref().name"
+  (closed)="closed.emit()"
+>
+  <ng-template smtDialogContent>
+    <div body class="sbp-dialog" data-testid="sbp-setup">
+      <div class="sbp-fields">
+        <smt-control class="form-group" [smtLabel]="'sbp.struct.ref_name' | t">
+          <smt-input
+            smtFieldId="sbp-setup-name"
+            smtTestId="sbp-setup-name"
+            [maxLength]="200"
+            [value]="draft().name"
+            [disabled]="!canEdit()"
+            (input)="setText('name', $event)"
+          />
+        </smt-control>
+        <smt-control class="form-group" [smtLabel]="'sbp.struct.ref_descr' | t">
+          <smt-input
+            smtFieldId="sbp-setup-descr"
+            smtTestId="sbp-setup-descr"
+            [value]="draft().descr"
+            [disabled]="!canEdit()"
+            (input)="setText('descr', $event)"
+          />
+        </smt-control>
+      </div>
+      <app-sbp-ref-roles [ref]="ref()" [disabled]="!canEdit()" (changed)="rolesChanged.emit($event)" />
+      <h3 class="sbp-section__title">{{ 'sbp.struct.title' | t }}</h3>
+      <app-sbp-structure-editor class="sbp-stack" [(draft)]="draft" [targets]="targets()" [disabled]="!canEdit()" />
+      @if (errors().length) {
+        <smt-alert smtTone="danger" data-testid="sbp-setup-errors">
+          {{ 'sbp.common.not_saved' | t }}
+          <ul class="sbp-alert-list">
+            @for (line of errors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+    </div>
+
+    <ui-form-actions
+      footer
+      data-testid="sbp-setup-actions"
+      [showCancel]="canEdit()"
+      [submitLabel]="(canEdit() ? 'common.save' : 'common.close') | t"
+      [submitting]="saving()"
+      (submitted)="canEdit() ? save() : closed.emit()"
+      (cancelled)="closed.emit()"
+    />
+  </ng-template>
+</smt-dialog>

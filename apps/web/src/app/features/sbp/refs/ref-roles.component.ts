@@ -4,7 +4,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { TranslatePipe } from '@core/services/i18n.service';
+import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
+import { SMTSwitchComponent } from '@shared/ui-kit/components/forms/switch';
+import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { SbpRef, SbpRefsApiService, SbpRole } from '../sbp-refs.api';
 import { problemLines } from './sbp-ref-draft';
 
@@ -24,7 +28,15 @@ interface RoleEdit {
 @Component({
   selector: 'app-sbp-ref-roles',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, TranslatePipe, SMTButtonComponent],
+  imports: [
+    NgTemplateOutlet,
+    TranslatePipe,
+    SMTAlertComponent,
+    SMTButtonComponent,
+    SMTInputComponent,
+    SMTSwitchComponent,
+    SMTTagComponent,
+  ],
   templateUrl: './ref-roles.component.html',
   styleUrl: '../sbp.css',
 })
@@ -51,8 +63,7 @@ export class SbpRefRolesComponent {
 
   protected readonly nameMax = NAME_MAX;
 
-  protected toggle(event: Event): void {
-    const on = (event.target as HTMLInputElement).checked;
+  protected toggle(on: boolean): void {
     this.edit.set(null);
     this.send(this.api.setRolesOn(this.ref().id, on));
   }

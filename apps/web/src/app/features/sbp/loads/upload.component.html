@@ -1,59 +1,58 @@
-<div class="sbp-page" data-testid="sbp-upload">
+<div class="sbp-page sbp-wizard" data-testid="sbp-upload">
+  <nav class="sbp-crumbs" aria-label="breadcrumb">
+    <a class="sbp-link" routerLink="/sbp/data">{{ 'sbp.nav.data' | t }}</a>
+    <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
+    <span class="sbp-crumbs__current">{{ 'sbp.upload.title' | t }}</span>
+  </nav>
+
   <ui-page-header [title]="'sbp.upload.title' | t" [subtitle]="load()?.fileName ?? ''">
     <a smt-button smtVariant="ghost" smtIcon="close" routerLink="/sbp/data" data-testid="sbp-upload-close">
       {{ 'common.close' | t }}
     </a>
   </ui-page-header>
 
-  <section class="sbp-card">
-    <ol class="sbp-steps">
-      @for (name of steps; track name; let index = $index) {
-        <li>
-          <button
-            type="button"
-            class="sbp-step"
-            [class.sbp-step--current]="index + 1 === step()"
-            [class.sbp-step--done]="index + 1 < step()"
-            [attr.aria-current]="index + 1 === step() ? 'step' : null"
-            [attr.data-testid]="'sbp-upload-step-' + (index + 1)"
-            [disabled]="!canOpen(index + 1)"
-            (click)="go(index + 1)"
-          >
-            <span class="sbp-step__marker">{{ index + 1 }}</span>
-            {{ 'sbp.upload.step.' + name | t }}
-          </button>
-        </li>
-      }
-    </ol>
+  <smt-progress-stepper
+    data-testid="sbp-upload-steps"
+    [smtLabel]="'sbp.upload.title' | t"
+    [smtSteps]="stepItems()"
+    [smtCurrent]="shownStep()"
+    (smtCurrentChange)="pickStep($event)"
+  />
 
-    @if (originText()) {
-      <p class="sbp-muted" data-testid="sbp-upload-origin">{{ originText() }}</p>
-    }
+  <span class="sr-only" data-testid="sbp-upload-step-of">
+    {{ 'sbp.upload.step_of' | t: { n: step(), total: steps.length } }}
+  </span>
+  @if (step() === 2 && !headerSet()) {
+    <p class="sbp-muted" data-testid="sbp-upload-header-unset">{{ 'sbp.upload.header_unset' | t }}</p>
+  }
 
-    @if (errors().length) {
-      <div class="sbp-errors" role="alert" data-testid="sbp-upload-errors">
-        <ul>
-          @for (line of errors(); track line) {
-            <li>{{ line }}</li>
-          }
-        </ul>
-      </div>
-    }
-    @if (busy() === 'file' || busy() === 'sheet' || busy() === 'open') {
-      <p class="sbp-muted" role="status" data-testid="sbp-upload-reading">{{ 'sbp.upload.reading' | t }}</p>
-    }
+  @if (originText()) {
+    <p class="sbp-muted" data-testid="sbp-upload-origin">{{ originText() }}</p>
+  }
 
+  @if (errors().length) {
+    <smt-alert smtTone="danger" data-testid="sbp-upload-errors">
+      <ul class="sbp-alert-list">
+        @for (line of errors(); track line) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    </smt-alert>
+  }
+  @if (busy() === 'file' || busy() === 'sheet' || busy() === 'open') {
+    <p class="sbp-muted" role="status" data-testid="sbp-upload-reading">{{ 'sbp.upload.reading' | t }}</p>
+  }
+
+  <section class="sbp-block">
     @if (step() === 1) {
       <div class="sbp-fields">
-        <div class="sbp-field">
-          <span class="sbp-field__label">{{ 'sbp.upload.file' | t }}</span>
+        <smt-control class="form-group" [smtLabel]="'sbp.upload.file' | t">
           <div class="sbp-inline">
             <input
               #picker
-              class="sbp-sr"
+              hidden
               type="file"
               accept=".xlsx"
-              tabindex="-1"
               data-testid="sbp-upload-file"
               [attr.aria-label]="'sbp.upload.choose_file' | t"
               (change)="onFile($event)"
@@ -71,26 +70,22 @@
               {{ 'sbp.upload.choose_file' | t }}
             </button>
             @if (load(); as current) {
-              <span class="sbp-chip" data-testid="sbp-upload-name">{{ current.fileName }}</span>
+              <smt-tag data-testid="sbp-upload-name" [label]="current.fileName" />
             }
           </div>
-        </div>
-        <label class="sbp-field">
-          <span class="sbp-field__label">{{ 'sbp.upload.sheet' | t }}</span>
-          <select
-            class="sbp-input"
+        </smt-control>
+        <smt-control class="form-group" [smtLabel]="'sbp.upload.sheet' | t">
+          <smt-select
+            smtTriggerId="sbp-upload-sheet-field"
             data-testid="sbp-upload-sheet"
+            placeholder="—"
             [disabled]="!load() || !!busy()"
-            (change)="onSheet($event)"
-          >
-            @if (!load()?.sheet) {
-              <option value="" selected>—</option>
-            }
-            @for (name of load()?.sheets ?? []; track name) {
-              <option [value]="name" [selected]="name === load()?.sheet">{{ name }}</option>
-            }
-          </select>
-        </label>
+            [options]="sheetOptions()"
+            [allowClear]="false"
+            [value]="load()?.sheet ?? null"
+            (valueChange)="onSheet($event)"
+          ></smt-select>
+        </smt-control>
       </div>
     }
 
@@ -101,34 +96,30 @@
             {{ 'sbp.upload.header_not_found' | t }}
           </smt-alert>
         }
-        <div class="sbp-toolbar sbp-toolbar--end">
-          <label class="sbp-field">
-            <span class="sbp-field__label">{{ 'sbp.upload.first_cell' | t }}</span>
-            <input
-              class="sbp-input sbp-input--num"
-              type="text"
-              maxlength="12"
-              data-testid="sbp-upload-first-cell"
+        <div class="sbp-row sbp-row--end">
+          <smt-control class="form-group sbp-narrow" [smtLabel]="'sbp.upload.first_cell' | t">
+            <smt-input
+              smtFieldId="sbp-upload-first-cell"
+              smtTestId="sbp-upload-first-cell"
+              [maxLength]="12"
               [value]="firstCell()"
               [disabled]="!!busy()"
               (input)="setFirstCell($event)"
               (keydown.enter)="apply()"
             />
-          </label>
-          <label class="sbp-field">
-            <span class="sbp-field__label">{{ 'sbp.upload.last_row' | t }}</span>
-            <input
-              class="sbp-input sbp-input--num"
-              type="text"
+          </smt-control>
+          <smt-control class="form-group sbp-narrow" [smtLabel]="'sbp.upload.last_row' | t">
+            <smt-input
+              smtFieldId="sbp-upload-last-row"
+              smtTestId="sbp-upload-last-row"
               inputmode="numeric"
-              maxlength="7"
-              data-testid="sbp-upload-last-row"
+              [maxLength]="7"
               [value]="lastRow()"
               [disabled]="!!busy()"
               (input)="setLastRow($event)"
               (keydown.enter)="apply()"
             />
-          </label>
+          </smt-control>
           <button
             smt-button
             type="button"
@@ -141,9 +132,8 @@
             {{ 'sbp.upload.apply' | t }}
           </button>
           @if (sheet.header; as header) {
-            <div class="sbp-field">
-              <span class="sbp-field__label">{{ 'sbp.upload.data' | t }}</span>
-              <span data-testid="sbp-upload-data-info">
+            <smt-control class="form-group" [smtLabel]="'sbp.upload.data' | t">
+              <span class="sbp-static" data-testid="sbp-upload-data-info">
                 @if (sheet.dataRows > 0) {
                   {{
                     'sbp.upload.data_info' | t: { from: header.lastRow + 1, to: sheet.lastRow, rows: sheet.dataRows }
@@ -152,16 +142,18 @@
                   {{ 'sbp.upload.data_none' | t }}
                 }
               </span>
-            </div>
+            </smt-control>
           }
           @if (moved() && sheet.guess; as guess) {
-            <span class="sbp-muted" data-testid="sbp-upload-guess">
+            <span class="sbp-muted sbp-static" data-testid="sbp-upload-guess">
               {{ 'sbp.upload.guess_was' | t: { cell: guess.firstCell, last: guess.lastRow } }}
             </span>
           }
         </div>
 
-        <h2 class="sbp-dialog__h">{{ 'sbp.upload.grid_title' | t: { sheet: load()?.sheet ?? '' } }}</h2>
+        <h2 class="sbp-section__title" data-testid="sbp-upload-grid-title">
+          {{ 'sbp.upload.grid_title' | t: { sheet: load()?.sheet ?? '' } }}
+        </h2>
         <div class="sbp-grid" data-testid="sbp-upload-grid">
           <table>
             <thead>
@@ -200,81 +192,74 @@
         }
 
         @if (sheet.header) {
-          <h2 class="sbp-dialog__h" data-testid="sbp-upload-columns-title">
+          <h2 class="sbp-section__title" data-testid="sbp-upload-columns-title">
             {{ 'sbp.upload.columns_title' | t: { n: sheet.columns.length } }}
           </h2>
-          <div class="sbp-tablewrap sbp-tablewrap--scroll">
-            <table class="sbp-table" data-testid="sbp-upload-columns">
-              <thead>
-                <tr>
-                  <th scope="col">{{ 'sbp.upload.col.letters' | t }}</th>
-                  <th scope="col">{{ 'sbp.upload.col.name' | t }}</th>
-                  <th scope="col">{{ 'sbp.upload.col.examples' | t }}</th>
-                  <th scope="col" class="sbp-num">{{ 'sbp.upload.col.filled' | t }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (column of sheet.columns; track column.index) {
-                  <tr data-testid="sbp-upload-column">
-                    <td>{{ column.letters }}</td>
-                    <td>
-                      @if (column.name) {
-                        {{ column.name }}
-                      } @else {
-                        <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
-                      }
-                    </td>
-                    <td class="sbp-muted">{{ column.examples.join(' · ') }}</td>
-                    <td class="sbp-num">{{ column.filled }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          <ui-local-table data-testid="sbp-upload-columns" [rows]="sheet.columns" [config]="columnsConfig()" />
         }
       }
     }
 
     @if (step() === 3 && load(); as current) {
-      <app-sbp-upload-columns [loadId]="current.id" (ready)="columnsReady.set($event)" />
+      <app-sbp-upload-columns class="sbp-stack" [loadId]="current.id" (ready)="columnsReady.set($event)" />
     }
 
     @if (isLoaded() && load(); as current) {
-      <app-sbp-load-card [loadId]="current.id" (removed)="onRemoved()" />
+      <app-sbp-load-card class="sbp-stack" [loadId]="current.id" (removed)="onRemoved()" />
     }
 
     @if (step() === checkStep && load(); as current) {
-      <app-sbp-upload-check [loadId]="current.id" (ready)="checkReady.set($event)" (done)="onLoaded()" />
+      <app-sbp-upload-check
+        class="sbp-stack"
+        [loadId]="current.id"
+        (ready)="checkReady.set($event)"
+        (done)="onLoaded()"
+      />
     }
-
-    <div class="sbp-dialog__foot">
-      <span class="sbp-muted sbp-foot-start" data-testid="sbp-upload-step-of">
-        {{ 'sbp.upload.step_of' | t: { n: step(), total: steps.length } }}
-      </span>
-      @if (step() === 2 && !headerSet()) {
-        <span class="sbp-muted" data-testid="sbp-upload-header-unset">{{ 'sbp.upload.header_unset' | t }}</span>
-      }
-      @if (step() > 1 && !isLoaded()) {
-        <button smt-button type="button" smtVariant="secondary" data-testid="sbp-upload-back" (click)="back()">
-          {{ 'sbp.upload.back' | t }}
-        </button>
-      }
-      @if (isLoaded()) {
-        <a smt-button smtVariant="primary" routerLink="/sbp/data" data-testid="sbp-upload-to-list">
-          {{ 'sbp.check.to_list' | t }}
-        </a>
-      } @else {
-        <button
-          smt-button
-          type="button"
-          smtVariant="primary"
-          data-testid="sbp-upload-next"
-          [disabled]="nextDisabled()"
-          (click)="next()"
-        >
-          {{ (step() === checkStep ? 'sbp.check.load' : 'sbp.upload.next') | t }}
-        </button>
-      }
-    </div>
   </section>
+
+  <div class="sbp-wizard__actions" data-testid="sbp-upload-actions">
+    @if (isLoaded()) {
+      <a smt-button smtVariant="primary" routerLink="/sbp/data" data-testid="sbp-upload-to-list">
+        {{ 'sbp.check.to_list' | t }}
+      </a>
+    } @else {
+      <button
+        smt-button
+        type="button"
+        smtVariant="primary"
+        data-testid="sbp-upload-next"
+        [disabled]="nextDisabled()"
+        (click)="next()"
+      >
+        {{ (step() === checkStep ? 'sbp.check.load' : 'sbp.upload.next') | t }}
+      </button>
+    }
+    @if (step() > 1 && !isLoaded()) {
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="arrow_back"
+        data-testid="sbp-upload-back"
+        (click)="back()"
+      >
+        {{ 'sbp.upload.back' | t }}
+      </button>
+    }
+  </div>
 </div>
+
+<ng-template #columnLettersCell let-column>
+  <span data-testid="sbp-upload-column">{{ column.letters }}</span>
+</ng-template>
+<ng-template #columnNameCell let-column>
+  @if (column.name) {
+    {{ column.name }}
+  } @else {
+    <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
+  }
+</ng-template>
+<ng-template #columnExamplesCell let-column>
+  <span class="sbp-muted">{{ column.examples.join(' · ') }}</span>
+</ng-template>

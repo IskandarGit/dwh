@@ -1,9 +1,8 @@
 <input
   #picker
-  class="sbp-sr"
+  hidden
   type="file"
   accept=".xlsx"
-  tabindex="-1"
   data-testid="sbp-import-file"
   [attr.aria-label]="'sbp.import.choose_file' | t"
   (change)="onFile($event)"
@@ -22,26 +21,23 @@
 
 <smt-dialog smtSize="lg" [open]="open()" [smtTitle]="('sbp.import.title' | t) + ' ' + ref().name" (closed)="close()">
   <ng-template smtDialogContent>
-    <div class="sbp-dialog" data-testid="sbp-import">
+    <div body class="sbp-dialog" data-testid="sbp-import">
       <div class="sbp-fields">
-        <div class="sbp-field">
-          <span class="sbp-field__label">{{ 'sbp.import.file' | t }}</span>
-          <span data-testid="sbp-import-name">{{ fileName() }}</span>
-        </div>
+        <smt-control class="form-group" [smtLabel]="'sbp.import.file' | t">
+          <smt-tag data-testid="sbp-import-name" [label]="fileName()" />
+        </smt-control>
         @if (preview(); as sheet) {
-          <label class="sbp-field">
-            <span class="sbp-field__label">{{ 'sbp.import.sheet' | t }}</span>
-            <select
-              class="sbp-input"
+          <smt-control class="form-group" [smtLabel]="'sbp.import.sheet' | t">
+            <smt-select
+              smtTriggerId="sbp-import-sheet-field"
               data-testid="sbp-import-sheet"
               [disabled]="!!busy() || !!result()"
-              (change)="onSheet($event)"
-            >
-              @for (name of sheet.sheets; track name) {
-                <option [value]="name" [selected]="name === sheet.sheet">{{ name }}</option>
-              }
-            </select>
-          </label>
+              [options]="sheetOptions()"
+              [allowClear]="false"
+              [value]="sheet.sheet"
+              (valueChange)="onSheet($event ?? sheet.sheet)"
+            ></smt-select>
+          </smt-control>
         }
       </div>
 
@@ -51,33 +47,13 @@
 
       @if (preview(); as sheet) {
         @if (result(); as done) {
-          <p
-            class="sbp-import-done"
-            role="status"
-            data-testid="sbp-import-done"
-            [class.sbp-import-done--warn]="done.refusedCount > 0"
-          >
+          <smt-alert [smtTone]="done.refusedCount > 0 ? 'warning' : 'success'" data-testid="sbp-import-done">
             {{ 'sbp.import.done' | t: { sheet: done.sheet, added: done.added, refused: done.refusedCount } }}
-          </p>
+          </smt-alert>
           @if (done.refusedCount > 0) {
-            <h3 class="sbp-dialog__h">{{ 'sbp.import.refused_title' | t }}</h3>
-            <div class="sbp-tablewrap sbp-tablewrap--scroll">
-              <table class="sbp-table" data-testid="sbp-import-refused">
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'sbp.import.col.row' | t }}</th>
-                    <th scope="col">{{ 'sbp.import.col.reason' | t }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (line of refused(); track line.rowNo) {
-                    <tr data-testid="sbp-import-refused-row">
-                      <td class="sbp-num">{{ line.rowNo }}</td>
-                      <td>{{ line.text }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+            <h3 class="sbp-section__title">{{ 'sbp.import.refused_title' | t }}</h3>
+            <div class="sbp-scroll">
+              <ui-local-table data-testid="sbp-import-refused" [rows]="refused()" [config]="refusedConfig()" />
             </div>
             @if (done.refusedCount > refused().length) {
               <p class="sbp-muted" data-testid="sbp-import-refused-more">
@@ -89,101 +65,79 @@
           <p class="sbp-muted" data-testid="sbp-import-info">
             {{ 'sbp.import.sheet_info' | t: { row: sheet.headerRow, rows: sheet.rowCount } }}
           </p>
-          <h3 class="sbp-dialog__h">{{ 'sbp.import.map_title' | t }}</h3>
-          <div class="sbp-tablewrap sbp-tablewrap--scroll">
-            <table class="sbp-table" data-testid="sbp-import-columns">
-              <thead>
-                <tr>
-                  <th scope="col">{{ 'sbp.import.col.sheet' | t }}</th>
-                  <th scope="col">{{ 'sbp.import.col.samples' | t }}</th>
-                  <th scope="col">{{ 'sbp.import.col.target' | t }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (column of sheet.columns; track column.index) {
-                  <tr data-testid="sbp-import-column">
-                    <td>{{ column.name }}</td>
-                    <td class="sbp-muted">{{ column.samples.join(' · ') }}</td>
-                    <td>
-                      <select
-                        class="sbp-input"
-                        [attr.data-testid]="'sbp-import-target-' + column.index"
-                        [attr.aria-label]="column.name"
-                        [disabled]="!!busy()"
-                        (change)="setTarget(column.index, $event)"
-                      >
-                        <option value="code" [selected]="target(column.index) === 'code'">
-                          {{ 'sbp.import.target.code' | t }}
-                        </option>
-                        <option value="name" [selected]="target(column.index) === 'name'">
-                          {{ 'sbp.import.target.name' | t }}
-                        </option>
-                        @for (own of ownColumns(); track own.id) {
-                          <option [value]="'col:' + own.id" [selected]="target(column.index) === 'col:' + own.id">
-                            {{ 'sbp.import.target.column' | t: { name: own.name } }}
-                          </option>
-                        }
-                        <option value="new" [selected]="target(column.index) === 'new'">
-                          {{ 'sbp.import.target.new' | t }}
-                        </option>
-                        <option value="skip" [selected]="target(column.index) === 'skip'">
-                          {{ 'sbp.import.target.skip' | t }}
-                        </option>
-                      </select>
-                    </td>
+          <h3 class="sbp-section__title">{{ 'sbp.import.map_title' | t }}</h3>
+          <div class="table-card">
+            <div class="table-scroll sbp-scroll">
+              <table data-testid="sbp-import-columns" [attr.aria-label]="'sbp.import.map_title' | t">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'sbp.import.col.sheet' | t }}</th>
+                    <th scope="col">{{ 'sbp.import.col.samples' | t }}</th>
+                    <th scope="col">{{ 'sbp.import.col.target' | t }}</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (column of sheet.columns; track column.index) {
+                    <tr data-testid="sbp-import-column">
+                      <td>{{ column.name }}</td>
+                      <td class="sbp-muted">{{ column.samples.join(' · ') }}</td>
+                      <td>
+                        <smt-select
+                          [attr.data-testid]="'sbp-import-target-' + column.index"
+                          [ariaLabel]="column.name"
+                          [disabled]="!!busy()"
+                          [options]="targetOptions()"
+                          [allowClear]="false"
+                          [value]="target(column.index)"
+                          (valueChange)="setTarget(column.index, $event ?? target(column.index))"
+                        ></smt-select>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           </div>
         }
       }
 
       @if (errors().length) {
-        <div class="sbp-errors" role="alert" data-testid="sbp-import-errors">
-          <ul>
+        <smt-alert smtTone="danger" data-testid="sbp-import-errors">
+          <ul class="sbp-alert-list">
             @for (line of errors(); track line) {
               <li>{{ line }}</li>
             }
           </ul>
-        </div>
+        </smt-alert>
       }
-
-      <div class="sbp-dialog__foot">
-        <button
-          smt-button
-          type="button"
-          smtVariant="ghost"
-          class="sbp-foot-start"
-          data-testid="sbp-import-other"
-          [disabled]="!!busy()"
-          (click)="picker.click()"
-        >
-          {{ 'sbp.import.other_file' | t }}
-        </button>
-        <button
-          smt-button
-          type="button"
-          smtVariant="secondary"
-          data-testid="sbp-import-close"
-          [disabled]="busy() === 'running'"
-          (click)="close()"
-        >
-          {{ (result() ? 'common.close' : 'common.cancel') | t }}
-        </button>
-        @if (preview() && !result()) {
-          <button
-            smt-button
-            type="button"
-            smtVariant="primary"
-            data-testid="sbp-import-run"
-            [smtLoading]="busy() === 'running'"
-            (click)="run()"
-          >
-            {{ (busy() === 'running' ? 'sbp.import.running' : 'sbp.import.run') | t }}
-          </button>
-        }
-      </div>
     </div>
+
+    <ui-form-actions
+      footer
+      data-testid="sbp-import-actions"
+      [showCancel]="!result()"
+      [submitLabel]="(result() ? 'common.close' : busy() === 'running' ? 'sbp.import.running' : 'sbp.import.run') | t"
+      [submitting]="busy() === 'running'"
+      [submitDisabled]="!preview()"
+      (submitted)="result() ? close() : run()"
+      (cancelled)="close()"
+    >
+      <button
+        uiFormActionsStart
+        smt-button
+        type="button"
+        smtVariant="ghost"
+        smtIcon="upload"
+        data-testid="sbp-import-other"
+        [disabled]="!!busy()"
+        (click)="picker.click()"
+      >
+        {{ 'sbp.import.other_file' | t }}
+      </button>
+    </ui-form-actions>
   </ng-template>
 </smt-dialog>
+
+<ng-template #refusedRowCell let-line>
+  <span data-testid="sbp-import-refused-row">{{ line.rowNo }}</span>
+</ng-template>

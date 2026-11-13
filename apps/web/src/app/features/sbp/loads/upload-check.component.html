@@ -1,11 +1,11 @@
 @if (errors().length) {
-  <div class="sbp-errors" role="alert" data-testid="sbp-check-errors">
-    <ul>
+  <smt-alert smtTone="danger" data-testid="sbp-check-errors">
+    <ul class="sbp-alert-list">
       @for (line of errors(); track line) {
         <li>{{ line }}</li>
       }
     </ul>
-  </div>
+  </smt-alert>
 }
 
 @if (view(); as check) {
@@ -28,69 +28,64 @@
       </smt-alert>
     }
 
-    <div class="sbp-tiles" data-testid="sbp-check-tiles">
-      <div class="sbp-tile">
-        <div class="sbp-tile__label">{{ 'sbp.check.tile.read' | t }}</div>
-        <div class="sbp-tile__value" data-testid="sbp-check-read">{{ check.read }}</div>
-      </div>
-      <div class="sbp-tile">
-        <div class="sbp-tile__label">{{ (pre() ? 'sbp.check.tile.to_load' : 'sbp.check.tile.loaded') | t }}</div>
-        <div class="sbp-tile__value sbp-tile__value--ok" data-testid="sbp-check-loaded">{{ check.loaded }}</div>
-      </div>
-      <div class="sbp-tile">
-        <div class="sbp-tile__label">{{ (pre() ? 'sbp.check.tile.will_not' : 'sbp.check.tile.not_loaded') | t }}</div>
-        <div
-          class="sbp-tile__value"
-          [class.sbp-tile__value--warn]="check.rejectedCount > 0"
-          data-testid="sbp-check-rejected-count"
-        >
-          {{ check.rejectedCount }}
-        </div>
-      </div>
-      <div class="sbp-tile">
-        <div class="sbp-tile__label">{{ 'sbp.check.tile.total' | t }}</div>
-        <div
-          class="sbp-tile__value sbp-tile__value--sm"
-          [class.sbp-tile__value--ok]="total() === 'ok'"
-          [class.sbp-tile__value--err]="total() === 'bad'"
-          data-testid="sbp-check-total"
-        >
-          {{ 'sbp.check.total.' + total() | t }}
-        </div>
+    <div class="tiles sbp-tiles" data-testid="sbp-check-tiles">
+      <ui-kpi-card
+        icon="table_rows"
+        tone="primary"
+        data-testid="sbp-check-read"
+        [label]="'sbp.check.tile.read' | t"
+        [value]="check.read"
+      />
+      <ui-kpi-card
+        icon="task_alt"
+        tone="success"
+        data-testid="sbp-check-loaded"
+        [label]="(pre() ? 'sbp.check.tile.to_load' : 'sbp.check.tile.loaded') | t"
+        [value]="check.loaded"
+      />
+      <ui-kpi-card
+        data-testid="sbp-check-rejected-count"
+        [icon]="check.rejectedCount > 0 ? 'report' : 'verified'"
+        [tone]="check.rejectedCount > 0 ? 'warning' : 'success'"
+        [label]="(pre() ? 'sbp.check.tile.will_not' : 'sbp.check.tile.not_loaded') | t"
+        [value]="check.rejectedCount"
+      />
+      <ui-kpi-card
+        data-testid="sbp-check-total"
+        [icon]="total() === 'bad' ? 'error' : 'functions'"
+        [tone]="total() === 'ok' ? 'success' : total() === 'bad' ? 'danger' : 'neutral'"
+        [alert]="total() === 'bad'"
+        [label]="'sbp.check.tile.total' | t"
+        [value]="'sbp.check.total.' + total() | t"
+      >
         @if (check.totalCheck; as file) {
           @if (file.cols.length) {
-            <div class="sbp-muted">
-              @if (file.bad) {
-                {{ 'sbp.check.total.bad_note' | t: { bad: file.bad, total: file.cols.length } }}
-              } @else {
-                {{ 'sbp.check.total.ok_note' | t: { total: file.cols.length } }}
-              }
-            </div>
+            @if (file.bad) {
+              {{ 'sbp.check.total.bad_note' | t: { bad: file.bad, total: file.cols.length } }}
+            } @else {
+              {{ 'sbp.check.total.ok_note' | t: { total: file.cols.length } }}
+            }
           }
         }
-      </div>
+      </ui-kpi-card>
     </div>
 
     <smt-alert [smtTone]="check.rejectedCount ? 'warning' : 'success'" data-testid="sbp-check-summary">
       {{ summary() }}
     </smt-alert>
 
-    <div class="sbp-toolbar sbp-toolbar--end">
-      <label class="sbp-field">
-        <span class="sbp-field__label">{{ 'sbp.check.period.label' | t }}</span>
-        <select
-          class="sbp-input sbp-input--auto"
+    <div class="sbp-row sbp-row--end">
+      <smt-control class="form-group sbp-period" [smtLabel]="'sbp.check.period.label' | t">
+        <smt-select
+          smtTriggerId="sbp-check-period-field"
           data-testid="sbp-check-period"
           [disabled]="busy() || !canEdit()"
-          (change)="onPeriod($event)"
-        >
-          @for (option of check.period.options; track option.source) {
-            <option [value]="option.source" [selected]="option.source === check.period.selected">
-              {{ periodText(option) }}
-            </option>
-          }
-        </select>
-      </label>
+          [options]="periodOptions()"
+          [allowClear]="false"
+          [value]="check.period.selected"
+          (valueChange)="onPeriod($event)"
+        ></smt-select>
+      </smt-control>
       <span class="sbp-spacer"></span>
       <button
         smt-button
@@ -105,81 +100,26 @@
       </button>
     </div>
 
-    <h3 class="sbp-dialog__h">{{ 'sbp.check.not_loading.title' | t }}</h3>
+    <h3 class="sbp-section__title">{{ 'sbp.check.not_loading.title' | t }}</h3>
     @if (!lines().length) {
       <p class="sbp-muted" data-testid="sbp-check-clean">{{ 'sbp.check.not_loading.none' | t }}</p>
     } @else {
-      <div class="sbp-tablewrap">
-        <table class="sbp-table" data-testid="sbp-check-lines">
-          <thead>
-            <tr>
-              <th scope="col">{{ 'sbp.check.th.column' | t }}</th>
-              <th scope="col">{{ 'sbp.check.th.what' | t }}</th>
-              <th scope="col" class="sbp-num">{{ 'sbp.check.th.rows' | t }}</th>
-              <th scope="col">{{ 'sbp.check.th.action' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (line of lines(); track $index) {
-              <tr data-testid="sbp-check-line">
-                <td>{{ line.col }}</td>
-                <td>{{ what(line) }}</td>
-                <td class="sbp-num">{{ line.rows ?? '' }}</td>
-                <td class="sbp-actions">
-                  @if (line.action; as action) {
-                    @if (action.kind === 'column' && canEdit()) {
-                      <button
-                        type="button"
-                        class="sbp-link"
-                        data-testid="sbp-check-to-text"
-                        [disabled]="busy()"
-                        (click)="toText(action.letters)"
-                      >
-                        {{ 'sbp.check.action.to_text' | t }}
-                      </button>
-                      <button
-                        type="button"
-                        class="sbp-link"
-                        data-testid="sbp-check-skip-column"
-                        [disabled]="busy()"
-                        (click)="skipColumn(action.letters)"
-                      >
-                        {{ 'sbp.check.action.skip_column' | t }}
-                      </button>
-                    }
-                    @if (action.kind === 'add' && canAdd()) {
-                      <a
-                        class="sbp-link"
-                        data-testid="sbp-check-add"
-                        [routerLink]="['/sbp/refs', action.bookId]"
-                        [queryParams]="{ addRow: 1, code: action.code, fromLoad: check.loadId }"
-                      >
-                        {{ 'sbp.check.action.add_to_book' | t }}
-                      </a>
-                    }
-                  }
-                  @if (line.note; as note) {
-                    <span class="sbp-muted">{{ text(note) }}</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <ui-local-table data-testid="sbp-check-lines" [rows]="lines()" [config]="linesConfig()" />
     }
 
     @if (check.rejectedCount) {
-      <div class="sbp-card__head">
-        <h3 class="sbp-dialog__h">
+      <div class="sbp-section__head">
+        <h3 class="sbp-section__title">
           {{
             (pre() ? 'sbp.check.rejected.title_pre' : 'sbp.check.rejected.title_post') | t: { n: check.rejectedCount }
           }}
         </h3>
+        <span class="sbp-spacer"></span>
         <button
           smt-button
           type="button"
           smtVariant="secondary"
+          smtSize="sm"
           smtIcon="download"
           data-testid="sbp-check-download"
           [disabled]="busy()"
@@ -188,42 +128,90 @@
           {{ 'sbp.check.rejected.download' | t }}
         </button>
       </div>
-      <div class="sbp-tablewrap">
-        <table class="sbp-table" data-testid="sbp-check-rejected">
-          <thead>
-            <tr>
-              <th scope="col" class="sbp-num">{{ 'sbp.check.rejected.th.row' | t }}</th>
-              <th scope="col">{{ 'sbp.check.rejected.th.values' | t }}</th>
-              <th scope="col">{{ 'sbp.check.rejected.th.why' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of check.rejected; track row.rowNo) {
-              <tr data-testid="sbp-check-rejected-row">
-                <td class="sbp-num">{{ row.rowNo }}</td>
-                <td class="sbp-muted">{{ keysText(row.keys) }}</td>
-                <td>{{ row.text }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <ui-local-table data-testid="sbp-check-rejected" [rows]="check.rejected" [config]="rejectedConfig()" />
       @if (check.rejected.length < check.rejectedCount) {
-        <p class="sbp-muted">
-          {{ 'sbp.check.rejected.first' | t: { n: check.rejected.length } }} ·
+        <div class="sbp-row sbp-muted">
+          {{ 'sbp.check.rejected.first' | t: { n: check.rejected.length } }}
           <button
+            smt-button
             type="button"
-            class="sbp-link"
+            smtVariant="ghost"
+            smtSize="sm"
+            smtIcon="expand_more"
             data-testid="sbp-check-show-all"
             [disabled]="busy()"
             (click)="allRejected()"
           >
             {{ 'sbp.check.rejected.show_all' | t: { n: check.rejectedCount } }}
           </button>
-        </p>
+        </div>
       }
     }
   }
 } @else if (busy()) {
   <p class="sbp-muted" role="status" data-testid="sbp-check-reading">{{ 'sbp.upload.reading' | t }}</p>
 }
+
+<ng-template #lineColCell let-line>
+  <span data-testid="sbp-check-line">{{ line.col }}</span>
+</ng-template>
+<ng-template #lineWhatCell let-line>
+  <span class="sbp-wrap">{{ what(line) }}</span>
+</ng-template>
+<ng-template #lineActionCell let-line>
+  <div class="sbp-inline">
+    @if (line.action; as action) {
+      @if (action.kind === 'column' && canEdit()) {
+        <button
+          smt-button
+          type="button"
+          smtVariant="secondary"
+          smtSize="sm"
+          smtIcon="notes"
+          data-testid="sbp-check-to-text"
+          [disabled]="busy()"
+          (click)="toText(action.letters)"
+        >
+          {{ 'sbp.check.action.to_text' | t }}
+        </button>
+        <button
+          smt-button
+          type="button"
+          smtVariant="secondary"
+          smtSize="sm"
+          smtIcon="visibility_off"
+          data-testid="sbp-check-skip-column"
+          [disabled]="busy()"
+          (click)="skipColumn(action.letters)"
+        >
+          {{ 'sbp.check.action.skip_column' | t }}
+        </button>
+      }
+      @if (action.kind === 'add' && canAdd()) {
+        <a
+          smt-button
+          smtVariant="secondary"
+          smtSize="sm"
+          smtIcon="add"
+          data-testid="sbp-check-add"
+          [routerLink]="['/sbp/refs', action.bookId]"
+          [queryParams]="{ addRow: 1, code: action.code, fromLoad: loadId() }"
+        >
+          {{ 'sbp.check.action.add_to_book' | t }}
+        </a>
+      }
+    }
+    @if (line.note; as note) {
+      <span class="sbp-muted">{{ text(note) }}</span>
+    }
+  </div>
+</ng-template>
+<ng-template #rejectedRowCell let-row>
+  <span data-testid="sbp-check-rejected-row">{{ row.rowNo }}</span>
+</ng-template>
+<ng-template #rejectedKeysCell let-row>
+  <span class="sbp-muted">{{ keysText(row.keys) }}</span>
+</ng-template>
+<ng-template #rejectedWhyCell let-row>
+  <span class="sbp-wrap">{{ row.text }}</span>
+</ng-template>

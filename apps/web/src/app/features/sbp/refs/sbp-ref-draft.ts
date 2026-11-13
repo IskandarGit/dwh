@@ -54,6 +54,31 @@ export interface SbpLinkOption {
   name: string;
 }
 
+/** The row as it is edited: an existing one, or an empty new one. */
+export function rowEditOf(row: SbpRow | null): SbpRowEdit {
+  return {
+    rowId: row?.id ?? null,
+    code: row?.code ?? '',
+    name: row?.name ?? '',
+    vals: { ...(row?.vals ?? {}) },
+    errors: [],
+    fields: new Set(),
+  };
+}
+
+/** What is sent to save the row: an unticked box is "no"; an empty cell of another kind is not sent. */
+export function rowRequest(
+  edit: SbpRowEdit,
+  columns: SbpColumn[],
+): { code: string; name: string; vals: Record<string, SbpCellValue> } {
+  const vals: Record<string, SbpCellValue> = {};
+  for (const column of columns) {
+    const value = edit.vals[String(column.id)];
+    vals[String(column.id)] = column.type === 'bool' ? value === true : (value ?? null);
+  }
+  return { code: edit.code, name: edit.name, vals };
+}
+
 export function emptyStructureDraft(): SbpStructureDraft {
   return { name: '', descr: '', codeLen: '10', codePad: false, nameLen: '200', columns: [] };
 }
