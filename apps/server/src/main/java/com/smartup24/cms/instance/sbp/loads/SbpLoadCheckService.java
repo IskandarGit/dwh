@@ -10,10 +10,13 @@ import com.smartup24.cms.instance.sbp.loads.SbpCheck.Refused;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Reject;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Result;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.TotalCheck;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Formula;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.Conflict;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Finish;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
@@ -64,6 +67,7 @@ public class SbpLoadCheckService {
     private final SbpLoadRowRepository rows;
     private final SbpLoadService files;
     private final SbpLoadColumnsService columns;
+    private final SbpLoadForms forms;
     private final MdI18nService i18n;
     private final AuditActorContext actors;
     private final TransactionTemplate tx;
@@ -73,6 +77,7 @@ public class SbpLoadCheckService {
             SbpLoadRowRepository rows,
             SbpLoadService files,
             SbpLoadColumnsService columns,
+            SbpLoadForms forms,
             MdI18nService i18n,
             AuditActorContext actors,
             TransactionTemplate tx) {
@@ -80,6 +85,7 @@ public class SbpLoadCheckService {
         this.rows = rows;
         this.files = files;
         this.columns = columns;
+        this.forms = forms;
         this.i18n = i18n;
         this.actors = actors;
         this.tx = tx;
@@ -173,7 +179,8 @@ public class SbpLoadCheckService {
     public record Download(String fileName, byte[] content) {}
 
     /** What a load is checked by: its columns, its rows, its cut and cuts. */
-    private record Subject(Load load, List<Column> columns, List<Row> data, List<Cut> cuts, int cut, SbpBooks books) {
+    private record Subject(
+            Load load, List<Column> columns, List<Row> data, List<Cut> cuts, int cut, SbpBooks books, List<Above> above) {
 
         Result check() {
             return SbpCheck.check(columns, data, cut, load.periodSource(), books);
@@ -187,13 +194,30 @@ public class SbpLoadCheckService {
      * @param all every row that is not loaded, not the first ones only
      */
     public CheckView check(long id, @Nullable String lang, boolean all) {
-        Subject subject = subject(files.require(id));
+        Subject subject = subject(files.require(id), columns.books());
         return view(subject, subject.check(), texts(lang), all);
+    }
+
+    /** The counts of the rows of a loaded load against these books, as the list of loads shows them. */
+    Counts counts(Load load, SbpBooks books) {
+        Result result = subject(load, books).check();
+        TotalCheck total = result.totalCheck();
+        String state = "none";
+        if (total != null) {
+            state = total.cols().isEmpty() ? "empty" : total.bad() > 0 ? "bad" : "ok";
+        }
+        return new Counts(
+                result.read(),
+                result.loaded(),
+                result.refused().size(),
+                state,
+                total == null ? 0 : total.cols().size(),
+                total == null ? 0 : total.bad());
     }
 
     /** Sets where the period of the rows comes from: "header", "load" or the letters of a date column. */
     public CheckView setPeriod(long id, @Nullable String source, @Nullable String lang, long userId) {
-        Subject subject = subject(files.require(id));
+        Subject subject = subject(files.require(id), columns.books());
         String wanted = source == null ? "" : source.strip();
         Period period = SbpCheck.period(SbpCheck.loaded(subject.columns()), null);
         if (period.options().stream().noneMatch(option -> option.source().equals(wanted))) {
@@ -201,7 +225,13 @@ public class SbpLoadCheckService {
         }
         inTransaction(userId, actor -> loads.period(id, wanted, actor.name()));
         Subject changed = new Subject(
-                files.require(id), subject.columns(), subject.data(), subject.cuts(), subject.cut(), subject.books());
+                files.require(id),
+                subject.columns(),
+                subject.data(),
+                subject.cuts(),
+                subject.cut(),
+                subject.books(),
+                subject.above());
         return view(changed, changed.check(), texts(lang), false);
     }
 
@@ -211,7 +241,7 @@ public class SbpLoadCheckService {
      */
     public CheckView load(long id, @Nullable String lang, long userId) {
         Load load = files.requireDraft(id);
-        Subject subject = subject(load);
+        Subject subject = subject(load, columns.books());
         Result result = subject.check();
         if (result.columns().isEmpty()) {
             throw SbpLoadErrors.nothingToLoad();
@@ -221,11 +251,33 @@ public class SbpLoadCheckService {
             throw SbpLoadErrors.rolesConflict(String.join(", ", conflicts.getFirst().letters()));
         }
         Integer cut = subject.cut() == 0 ? null : subject.cut();
+        Period period = result.period();
         inTransaction(userId, actor -> {
-            if (loads.finish(id, subject.columns(), cut, subject.cuts(), result.period().selected(), actor.name()) == 0) {
+            Load origin = forms.origin(load);
+            // The source of the period a person chose in the wizard stays; else the one chosen for the load this
+            // file is brought for, when the new columns still have it; else the one the program chooses.
+            boolean chosen = load.periodSource() != null && !period.selected().equals(period.byDefault());
+            String source = period.selected();
+            String inherited = origin != null && origin.periodChosen() ? origin.periodSource() : null;
+            if (!chosen
+                    && inherited != null
+                    && period.options().stream().anyMatch(option -> option.source().equals(inherited))) {
+                source = inherited;
+                chosen = true;
+            }
+            Finish finish = new Finish(
+                    subject.columns(),
+                    cut,
+                    subject.cuts(),
+                    source,
+                    chosen,
+                    origin == null ? null : origin.formNo(),
+                    subject.above());
+            if (loads.finish(id, finish, actor.name()) == 0) {
                 throw SbpLoadErrors.alreadyLoaded();
             }
             rows.insert(id, subject.data());
+            forms.loaded(load, subject.columns(), subject.above(), origin, subject.books(), actor.name());
         });
         files.dropFile(load, userId);
         return check(id, lang, false);
@@ -233,7 +285,7 @@ public class SbpLoadCheckService {
 
     /** The rows that are not loaded as an Excel file: the number of the row, the reason, the loaded columns. */
     public Download rejected(long id, @Nullable String lang) {
-        Subject subject = subject(files.require(id));
+        Subject subject = subject(files.require(id), columns.books());
         Result result = subject.check();
         if (result.refused().isEmpty()) {
             throw SbpLoadErrors.noRejected();
@@ -281,23 +333,22 @@ public class SbpLoadCheckService {
         return new Download(texts.fill("sbp.check.xlsx.file", Map.of("file", name)) + XLSX_TAIL, out.toByteArray());
     }
 
-    private Subject subject(Load load) {
-        SbpBooks books = columns.books();
+    private Subject subject(Load load, SbpBooks books) {
         if (!load.draft()) {
             List<Column> stored = load.columns() == null ? List.of() : load.columns();
             List<Cut> cuts = load.cuts() == null ? List.of() : load.cuts();
             int cut = load.cut() == null ? 0 : load.cut();
-            return new Subject(load, stored, rows.rows(load.id()), cuts, cut, books);
+            List<Above> above = load.above() == null ? List.of() : load.above();
+            return new Subject(load, stored, rows.rows(load.id()), cuts, cut, books, above);
         }
         return files.withFile(load, file -> {
             Sheet sheet = columns.sheet(load, file);
-            List<Column> stored = load.columns();
-            List<Column> known = stored == null ? SbpColumns.guess(sheet, books) : stored;
+            List<Column> known = columns.known(load, sheet, books);
             Prepared prepared = SbpTotals.prepare(known, sheet);
             int cuts = prepared.cuts().size();
             int chosen = load.cut() == null ? 1 : load.cut();
             int cut = cuts == 0 ? 0 : Math.min(Math.max(1, chosen), cuts);
-            return new Subject(load, known, prepared.data(), prepared.cuts(), cut, books);
+            return new Subject(load, known, prepared.data(), prepared.cuts(), cut, books, sheet.above());
         });
     }
 

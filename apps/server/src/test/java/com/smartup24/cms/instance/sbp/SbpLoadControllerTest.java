@@ -405,7 +405,7 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
                 post(REFS + "/" + bookId + "/rows"),
                 Map.of("code", "F1", "name", "TEST филиал 1", "vals", Map.of()));
         assertThat(first.getStatus()).as(first.getContentAsString()).isEqualTo(201);
-        long id = ((Number) read(upload(admin, "TEST свод.xlsx", workbook()), "$.id")).longValue();
+        long id = ((Number) read(upload(admin, "TEST свод.xlsx", workbook("План " + suffix)), "$.id")).longValue();
         String url = BASE + "/" + id;
         var asLink = send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of(
                 "letters", "B", "role", "ref:" + bookId, "by", "name"))));
@@ -516,7 +516,7 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
     @DisplayName("загрузка: файл, который нужен ещё кому-то, остаётся в хранилище, а загрузка проходит")
     void sharedFileStaysInStorage() throws Exception {
         Session admin = login(adminLogin);
-        byte[] file = workbook();
+        byte[] file = workbook("План " + UUID.randomUUID().toString().substring(0, 8));
         long first = ((Number) read(upload(admin, "TEST общий 1.xlsx", file), "$.id")).longValue();
         long second = ((Number) read(upload(admin, "TEST общий 2.xlsx", file), "$.id")).longValue();
         UUID fileId = fileOf(first);
@@ -549,6 +549,212 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat(send(admin, delete(BASE + "/" + second), null).getStatus()).isEqualTo(204);
     }
 
+    @Test
+    @DisplayName("список и карточка: счётчики строк, пересчёт после правки справочника, «весь файл относится к» сам и руками")
+    void listCountsCardAndKeys() throws Exception {
+        Session admin = login(adminLogin);
+        Session reader = login(readerLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        long branches = book(admin, "Подразделение (TEST " + suffix + ")");
+        row(admin, branches, "F1", "TEST филиал 1");
+        long zones = book(admin, "Зона (TEST " + suffix + ")");
+        row(admin, zones, "KX" + suffix, "TEST зона первая " + suffix);
+        row(admin, zones, "WWWW" + suffix, "TEST зона вторая " + suffix);
+
+        long id = ((Number) read(upload(admin, "TEST выгрузка KX" + suffix + ".xlsx", workbook("План " + suffix)), "$.id")).longValue();
+        String url = BASE + "/" + id;
+        assertRefused(mvcGet(admin, url + "/card"), "error.sbp.load_not_loaded");
+        var asLink = send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of(
+                "letters", "B", "role", "ref:" + branches, "by", "name"))));
+        assertThat(asLink.getStatus()).as(asLink.getContentAsString()).isEqualTo(200);
+        String mine = "$.items[?(@.id == " + id + ")]";
+        assertThat((List<Object>) read(sendGet(admin, BASE), mine + ".counts"))
+                .as("a load whose rows are not in has no counts")
+                .isEmpty();
+        assertThat(send(admin, post(url + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+
+        var list = sendGet(admin, BASE);
+        assertThat((List<Integer>) read(list, mine + ".counts.read")).containsExactly(3);
+        assertThat((List<Integer>) read(list, mine + ".counts.loaded")).containsExactly(1);
+        assertThat((List<Integer>) read(list, mine + ".counts.rejected")).containsExactly(1);
+        assertThat((List<String>) read(list, mine + ".counts.totalState")).containsExactly("ok");
+        assertThat((List<Integer>) read(list, mine + ".counts.totalCols")).containsExactly(2);
+        assertThat((List<String>) read(list, mine + ".periodSource")).containsExactly("E");
+        assertThat((List<String>) read(list, mine + ".periodName")).containsExactly("Сана");
+        assertThat((List<Integer>) read(list, mine + ".formLoads")).containsExactly(1);
+        assertThat((List<String>) read(list, mine + ".loadedAt")).hasSize(1);
+        assertThat((List<String>) read(list, mine + ".keys[*].code"))
+                .as("the file is named after one row of a book it has no column for: the key is set by itself")
+                .containsExactly("KX" + suffix);
+        assertThat((List<String>) read(list, mine + ".keys[0].auto[*]")).containsExactly("file");
+        assertThat((List<String>) read(list, mine + ".keys[*].name")).containsExactly("TEST зона первая " + suffix);
+
+        row(admin, branches, "F2", "TEST филиал 2");
+        var recounted = sendGet(admin, BASE);
+        assertThat((List<Integer>) read(recounted, mine + ".counts.loaded"))
+                .as("a row added to the book lets its row in: the kept counts are worked out anew")
+                .containsExactly(2);
+        assertThat((List<Integer>) read(recounted, mine + ".counts.rejected")).containsExactly(0);
+        assertThat(jdbc.sql("select loaded_rows from sbp_load_counts where load_id = :id")
+                        .param("id", id)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(2);
+
+        var card = sendGet(admin, url + "/card");
+        assertThat((String) read(card, "$.fileName")).isEqualTo("TEST выгрузка KX" + suffix + ".xlsx");
+        assertThat((String) read(card, "$.headerFirstCell")).isEqualTo("A3");
+        assertThat((Integer) read(card, "$.headerLastRow")).isEqualTo(4);
+        assertThat((List<String>) read(card, "$.columns[*].letters")).containsExactly("A", "B", "C", "D", "E");
+        assertThat((String) read(card, "$.columns[1].bookName")).isEqualTo("Подразделение (TEST " + suffix + ")");
+        assertThat((List<Integer>) read(card, "$.books[*].id")).contains((int) branches, (int) zones);
+        assertThat((List<String>) read(card, "$.keys[*].code")).containsExactly("KX" + suffix);
+        assertThat((List<Integer>) read(card, "$.hints[*].bookId"))
+                .as("the book of the key and the book the file has a column for give no hint")
+                .doesNotContain((int) zones, (int) branches);
+
+        var options = sendGet(admin, url + "/keys/" + zones + "/options");
+        assertThat((List<String>) read(options, "$.rows[*].code")).containsExactly("KX" + suffix, "WWWW" + suffix);
+        assertThat((Boolean) read(options, "$.more")).isFalse();
+        assertThat(send(reader, put(url + "/keys/" + zones), Map.of("code", "WWWW" + suffix)).getStatus())
+                .as("a reader does not set keys")
+                .isEqualTo(403);
+        assertThat(sendGet(reader, url + "/card").getStatus()).isEqualTo(200);
+
+        var cleared = send(admin, delete(url + "/keys/" + zones), null);
+        assertThat(cleared.getStatus()).as(cleared.getContentAsString()).isEqualTo(200);
+        assertThat((List<Object>) read(cleared, "$.keys")).isEmpty();
+        assertThat((List<Integer>) read(cleared, "$.hints[*].bookId"))
+                .as("a key taken away by hand is not offered again while only one row fits")
+                .doesNotContain((int) zones);
+        var set = send(admin, put(url + "/keys/" + zones), Map.of("code", "WWWW" + suffix));
+        assertThat(set.getStatus()).as(set.getContentAsString()).isEqualTo(200);
+        assertThat((List<String>) read(set, "$.keys[*].code")).containsExactly("WWWW" + suffix);
+        assertThat(set.getContentAsString()).as("a key set by hand has no place it was found in").doesNotContain("\"auto\"");
+        assertRefused(
+                send(admin, put(url + "/keys/" + zones), Map.of("code", "NO" + suffix)),
+                "error.sbp.load_key_row_missing");
+        assertRefused(
+                send(admin, put(url + "/keys/999999999"), Map.of("code", "WWWW" + suffix)),
+                "error.sbp.load_key_book_missing");
+
+        assertThat(send(admin, delete(url), null).getStatus()).isEqualTo(204);
+        assertThat(jdbc.sql("select (select count(*) from sbp_load_keys where load_id = :id)"
+                                + " + (select count(*) from sbp_load_counts where load_id = :id)")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single())
+                .as("the keys and the counts go with the load")
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("память колонок, новый период и замена: настройки переходят, старая загрузка остаётся или убирается")
+    void memoNewPeriodAndReplace() throws Exception {
+        Session admin = login(adminLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        long zones = book(admin, "Округ (TEST " + suffix + ")");
+        row(admin, zones, "QA" + suffix, "TEST округ первый " + suffix);
+        row(admin, zones, "QB" + suffix, "TEST округ второй " + suffix);
+        byte[] file = workbook("Показатель " + suffix);
+
+        long first = ((Number) read(upload(admin, "TEST форма.xlsx", file), "$.id")).longValue();
+        String firstUrl = BASE + "/" + first;
+        var edited = send(admin, put(firstUrl + "/columns"), Map.of("columns", List.of(
+                Map.of("letters", "C", "name", "Число планов " + suffix),
+                Map.of("letters", "D", "hidden", true))));
+        assertThat(edited.getStatus()).as(edited.getContentAsString()).isEqualTo(200);
+        assertThat(send(admin, put(firstUrl + "/period"), Map.of("source", "load")).getStatus()).isEqualTo(200);
+        assertThat(send(admin, post(firstUrl + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+        assertThat(send(admin, put(firstUrl + "/keys/" + zones), Map.of("code", "QA" + suffix)).getStatus())
+                .isEqualTo(200);
+
+        long plain = ((Number) read(upload(admin, "TEST форма другая.xlsx", file), "$.id")).longValue();
+        var remembered = sendGet(admin, BASE + "/" + plain + "/columns");
+        assertThat((Boolean) read(remembered, "$.changed")).as("nobody touched the columns of this load").isFalse();
+        assertThat((String) read(remembered, "$.columns[2].name"))
+                .as("a file with the same header gets the columns left the last time")
+                .isEqualTo("Число планов " + suffix);
+        assertThat((Boolean) read(remembered, "$.columns[3].hidden")).isTrue();
+        assertThat(send(admin, delete(BASE + "/" + plain), null).getStatus()).isEqualTo(204);
+
+        assertRefused(uploadFor(admin, "TEST форма 2.xlsx", file, "periodOf", 999999999L), "error.sbp.load_origin_missing");
+        var started = uploadFor(admin, "TEST форма 2.xlsx", file, "periodOf", first);
+        assertThat(started.getStatus()).as(started.getContentAsString()).isEqualTo(201);
+        long second = ((Number) read(started, "$.id")).longValue();
+        assertThat((String) read(started, "$.origin.kind")).isEqualTo("period");
+        assertThat((String) read(started, "$.origin.fileName")).isEqualTo("TEST форма.xlsx");
+        assertRefused(uploadFor(admin, "TEST форма 3.xlsx", file, "replaceOf", second), "error.sbp.load_origin_missing");
+        assertThat((List<String>) read(sendGet(admin, BASE), "$.items[?(@.id == " + second + ")].origin.kind"))
+                .containsExactly("period");
+        assertThat(send(admin, post(BASE + "/" + second + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+
+        var both = sendGet(admin, BASE);
+        assertThat((List<Integer>) read(both, "$.items[?(@.id == " + first + ")].formLoads"))
+                .as("the old load stays: the form has two loads")
+                .containsExactly(2);
+        assertThat((List<Integer>) read(both, "$.items[?(@.id == " + second + ")].formLoads")).containsExactly(2);
+        assertThat((List<String>) read(both, "$.items[?(@.id == " + second + ")].periodSource"))
+                .as("the source of the period a person chose for the old load is taken over")
+                .containsExactly("load");
+        assertThat((List<String>) read(both, "$.items[?(@.id == " + second + ")].keys[*].code"))
+                .as("what the whole file belongs to is taken over")
+                .containsExactly("QA" + suffix);
+
+        var replacing = uploadFor(admin, "TEST форма исправленная.xlsx", file, "replaceOf", second);
+        assertThat(replacing.getStatus()).as(replacing.getContentAsString()).isEqualTo(201);
+        long third = ((Number) read(replacing, "$.id")).longValue();
+        assertThat((String) read(replacing, "$.origin.kind")).isEqualTo("replace");
+        assertThat(sendGet(admin, BASE + "/" + second).getStatus())
+                .as("the load is replaced only when the new rows are in")
+                .isEqualTo(200);
+        assertThat(send(admin, post(BASE + "/" + third + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+        assertThat(mvcGet(admin, BASE + "/" + second).getStatus()).as("the replaced load is gone").isEqualTo(404);
+        var after = sendGet(admin, BASE);
+        assertThat((List<Integer>) read(after, "$.items[?(@.id == " + third + ")].formLoads"))
+                .as("the corrected file is of the same form")
+                .containsExactly(2);
+        assertThat((List<String>) read(after, "$.items[?(@.id == " + third + ")].keys[*].code"))
+                .containsExactly("QA" + suffix);
+        assertThat(jdbc.sql("select count(distinct form_no) from sbp_loads where id in (:first, :third)")
+                        .param("first", first)
+                        .param("third", third)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
+
+        assertThat(send(admin, delete(BASE + "/" + first), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + third), null).getStatus()).isEqualTo(204);
+    }
+
+    private long book(Session s, String name) throws Exception {
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", name);
+        book.put("descr", "TEST");
+        book.put("codeLen", 20);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("columns", List.of());
+        var made = send(s, post(REFS), book);
+        assertThat(made.getStatus()).as(made.getContentAsString()).isEqualTo(201);
+        return ((Number) read(made, "$.id")).longValue();
+    }
+
+    private void row(Session s, long bookId, String code, String name) throws Exception {
+        var made = send(s, post(REFS + "/" + bookId + "/rows"), Map.of("code", code, "name", name, "vals", Map.of()));
+        assertThat(made.getStatus()).as(made.getContentAsString()).isEqualTo(201);
+    }
+
+    private MockHttpServletResponse uploadFor(Session s, String name, byte[] file, String param, long origin)
+            throws Exception {
+        var request = multipart(BASE).file(new MockMultipartFile("file", name, XLSX, file));
+        request.param(param, Long.toString(origin));
+        request.cookie(s.session(), s.csrf()).header("X-XSRF-TOKEN", s.csrf().getValue());
+        var response = mvc.perform(request).andReturn().getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isNotEqualTo(500);
+        return response;
+    }
+
     private UUID fileOf(long loadId) {
         return jdbc.sql("select file_id from sbp_loads where id = :id")
                 .param("id", loadId)
@@ -568,6 +774,11 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
     }
 
     private static byte[] workbook() throws Exception {
+        return workbook("План");
+    }
+
+    /** The TEST workbook; {@code measure} names the two number columns, so a test may have a header of its own. */
+    private static byte[] workbook(String measure) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Workbook book = new Workbook(out, "sbp-test", "1.0");
         Worksheet main = book.newWorksheet(MAIN);
@@ -575,7 +786,7 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         main.value(1, 4, "01.05.2026 ҳолатига");
         main.value(2, 0, "Т/р");
         main.value(2, 1, "Филиал");
-        main.value(2, 2, "План");
+        main.value(2, 2, measure);
         main.value(2, 4, "Сана");
         main.value(3, 2, "сони");
         main.value(3, 3, "суммаси");

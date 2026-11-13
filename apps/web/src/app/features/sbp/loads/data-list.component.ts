@@ -10,11 +10,23 @@ import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { problemLines } from '../refs/sbp-ref-draft';
-import { SbpLoadItem, SbpLoadsApiService } from '../sbp-loads.api';
+import { SbpLoadItem, SbpLoadsApiService, SbpOriginKind } from '../sbp-loads.api';
+import {
+  SbpDataBadge,
+  SbpDataText,
+  dataBadges,
+  dataTiles,
+  keyText,
+  originQuery,
+  periodText,
+  whenLoaded,
+} from './sbp-data';
 
 /**
- * The "data" screen: the loads of data files and the button that brings a new file. Until the step that loads
- * the rows is built, there are no finished loads; the files brought so far are listed as unfinished.
+ * The "data" screen: the loads of data files with the counts of their rows — read, loaded, not loaded — what the
+ * whole file belongs to, where its period comes from and how its sums stand against the total of the file. From
+ * here a load is opened, removed, replaced by a corrected file or continued by a file for a new period. The files
+ * whose rows are not loaded yet are listed apart, as unfinished.
  */
 @Component({
   selector: 'app-sbp-data-list',
@@ -41,20 +53,60 @@ export class SbpDataListComponent {
   protected readonly items = signal<SbpLoadItem[]>([]);
   protected readonly loaded = signal(false);
   protected readonly errors = signal<string[]>([]);
-  /** The unfinished load a person asked to remove: the question is on the screen. */
+  /** The load a person asked to remove: the question is on the screen. */
   protected readonly removing = signal<SbpLoadItem | null>(null);
 
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly drafts = computed(() => this.items().filter((item) => item.status === 'draft'));
   protected readonly loads = computed(() => this.items().filter((item) => item.status !== 'draft'));
+  protected readonly tiles = computed(() => dataTiles(this.loads()));
 
   protected readonly removeQuestion = computed(() => {
     const item = this.removing();
-    return item ? this.i18n.translate('sbp.data.delete_confirm', { name: item.fileName }) : '';
+    if (!item) return '';
+    return item.status === 'draft'
+      ? this.i18n.translate('sbp.data.delete_confirm', { name: item.fileName })
+      : this.i18n.translate('sbp.data.delete_loaded_confirm', { name: item.fileName, sheet: item.sheet ?? '' });
   });
 
   constructor() {
     this.reload();
+  }
+
+  protected when(item: SbpLoadItem): string {
+    return whenLoaded(item);
+  }
+
+  protected keys(item: SbpLoadItem): string[] {
+    return (item.keys ?? []).map((key) => this.text(keyText(key)));
+  }
+
+  protected period(item: SbpLoadItem): string {
+    const text = periodText(item.periodSource, item.periodName);
+    return text ? this.text(text) : '';
+  }
+
+  protected badges(item: SbpLoadItem): SbpDataBadge[] {
+    return dataBadges(item);
+  }
+
+  protected text(part: SbpDataText): string {
+    return this.i18n.translate(part.key, part.args);
+  }
+
+  /** A count as the language of the reader writes it: "1 883". */
+  protected num(value: number): string {
+    return new Intl.NumberFormat(this.i18n.currentLang()).format(value);
+  }
+
+  /** The address of the wizard that brings a file for this load. */
+  protected bring(kind: SbpOriginKind, item: SbpLoadItem): Record<string, number> {
+    return originQuery(kind, item.id);
+  }
+
+  protected originText(item: SbpLoadItem): string {
+    const origin = item.origin;
+    return origin ? this.i18n.translate(`sbp.data.origin.${origin.kind}`, { name: origin.fileName }) : '';
   }
 
   protected askRemove(item: SbpLoadItem): void {

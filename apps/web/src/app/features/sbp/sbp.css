@@ -584,3 +584,51 @@ ui-page-header {
 .sbp-tile__value--err {
   color: var(--danger);
 }
+
+/* --- the list of loads and the card of a load */
+.sbp-badge {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.sbp-badge--ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.sbp-badge--warn {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.sbp-badge--err {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.sbp-loadcard {
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.sbp-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.sbp-kv dt {
+  color: var(--text-muted);
+}
+
+.sbp-kv dd {
+  margin: 0;
+  min-width: 0;
+}

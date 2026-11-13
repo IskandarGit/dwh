@@ -17,13 +17,61 @@
     <smt-alert smtTone="danger" data-testid="sbp-data-error">{{ errors().join('; ') }}</smt-alert>
   }
 
+  @if (loads().length) {
+    <div class="sbp-tiles" data-testid="sbp-data-tiles">
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ 'sbp.data.tile.files' | t }}</div>
+        <div class="sbp-tile__value" data-testid="sbp-data-tile-files">{{ tiles().files }}</div>
+        <div class="sbp-muted">{{ 'sbp.data.tile.read_note' | t: { n: num(tiles().read) } }}</div>
+      </div>
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ 'sbp.data.tile.loaded' | t }}</div>
+        <div class="sbp-tile__value sbp-tile__value--ok" data-testid="sbp-data-tile-loaded">
+          {{ num(tiles().loaded) }}
+        </div>
+      </div>
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ 'sbp.data.tile.rejected' | t }}</div>
+        <div
+          class="sbp-tile__value"
+          [class.sbp-tile__value--warn]="tiles().rejected > 0"
+          data-testid="sbp-data-tile-rejected"
+        >
+          {{ num(tiles().rejected) }}
+        </div>
+        <div class="sbp-muted">
+          @if (tiles().withRemarks) {
+            {{ 'sbp.data.tile.rejected_note' | t: { n: tiles().withRemarks } }}
+          } @else {
+            {{ 'sbp.data.tile.no_remarks' | t }}
+          }
+        </div>
+      </div>
+      @if (tiles().last; as last) {
+        <div class="sbp-tile">
+          <div class="sbp-tile__label">{{ 'sbp.data.tile.last' | t }}</div>
+          <div class="sbp-tile__value sbp-tile__value--sm" data-testid="sbp-data-tile-last">
+            {{ when(last) | date: 'dd.MM.yyyy HH:mm' }}
+          </div>
+          <div class="sbp-muted">{{ last.fileName }} · {{ 'sbp.data.sheet_of' | t: { sheet: last.sheet ?? '' } }}</div>
+        </div>
+      }
+    </div>
+  }
+
   <section class="sbp-card" [attr.aria-label]="'sbp.nav.data' | t">
     <div class="sbp-tablewrap">
       <table class="sbp-table" data-testid="sbp-data-loads">
         <thead>
           <tr>
             <th scope="col">{{ 'sbp.data.col.file' | t }}</th>
-            <th scope="col">{{ 'sbp.data.col.changed' | t }}</th>
+            <th scope="col">{{ 'sbp.data.col.belongs' | t }}</th>
+            <th scope="col">{{ 'sbp.data.col.rows' | t }}</th>
+            <th scope="col">{{ 'sbp.data.col.period' | t }}</th>
+            <th scope="col">{{ 'sbp.data.col.check' | t }}</th>
+            <th scope="col">
+              <span class="sbp-sr">{{ 'sbp.struct.col.actions' | t }}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -33,13 +81,81 @@
                 <a class="sbp-link" data-testid="sbp-data-open" [routerLink]="['/sbp/data/upload', item.id]">
                   {{ item.fileName }}
                 </a>
-                <div class="sbp-muted">{{ 'sbp.data.sheet_of' | t: { sheet: item.sheet ?? '' } }}</div>
+                <div class="sbp-muted">
+                  {{ 'sbp.data.sheet_of' | t: { sheet: item.sheet ?? '' } }} ·
+                  {{ when(item) | date: 'dd.MM.yyyy HH:mm' }}
+                </div>
+                @if ((item.formLoads ?? 1) > 1) {
+                  <div class="sbp-muted" data-testid="sbp-data-form">
+                    {{ 'sbp.data.form_loads' | t: { n: item.formLoads ?? 1 } }}
+                  </div>
+                }
               </td>
-              <td class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+              <td data-testid="sbp-data-keys">
+                @for (key of keys(item); track key) {
+                  <div>{{ key }}</div>
+                } @empty {
+                  <span class="sbp-muted">{{ 'sbp.data.no_keys' | t }}</span>
+                }
+              </td>
+              <td data-testid="sbp-data-rows">
+                @if (item.counts; as counts) {
+                  <div data-testid="sbp-data-read">{{ 'sbp.data.rows.read' | t: { n: num(counts.read) } }}</div>
+                  <div data-testid="sbp-data-loaded">{{ 'sbp.data.rows.loaded' | t: { n: num(counts.loaded) } }}</div>
+                  <div data-testid="sbp-data-rejected" [class.sbp-warn-text]="counts.rejected > 0">
+                    {{ 'sbp.data.rows.rejected' | t: { n: num(counts.rejected) } }}
+                  </div>
+                } @else {
+                  <span class="sbp-muted">{{ 'sbp.data.no_keys' | t }}</span>
+                }
+              </td>
+              <td data-testid="sbp-data-period">{{ period(item) }}</td>
+              <td>
+                <div class="sbp-inline">
+                  @for (badge of badges(item); track badge.key) {
+                    <span [class]="'sbp-badge sbp-badge--' + badge.tone" data-testid="sbp-data-badge">
+                      {{ text(badge) }}
+                    </span>
+                  }
+                </div>
+              </td>
+              <td class="sbp-actions">
+                <a class="sbp-link" data-testid="sbp-data-card" [routerLink]="['/sbp/data/upload', item.id]">
+                  {{ 'sbp.data.open' | t }}
+                </a>
+                @if (canEdit()) {
+                  <a
+                    class="sbp-link"
+                    routerLink="/sbp/data/upload"
+                    data-testid="sbp-data-new-period"
+                    [queryParams]="bring('period', item)"
+                    [attr.title]="'sbp.data.new_period_hint' | t"
+                  >
+                    {{ 'sbp.data.new_period' | t }}
+                  </a>
+                  <a
+                    class="sbp-link"
+                    routerLink="/sbp/data/upload"
+                    data-testid="sbp-data-replace"
+                    [queryParams]="bring('replace', item)"
+                    [attr.title]="'sbp.data.replace_hint' | t"
+                  >
+                    {{ 'sbp.data.replace' | t }}
+                  </a>
+                  <button
+                    type="button"
+                    class="sbp-link sbp-link--danger"
+                    data-testid="sbp-data-remove-loaded"
+                    (click)="askRemove(item)"
+                  >
+                    {{ 'common.delete' | t }}
+                  </button>
+                }
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="2" class="sbp-muted" data-testid="sbp-data-empty">
+              <td colspan="6" class="sbp-muted" data-testid="sbp-data-empty">
                 {{ (loaded() ? 'sbp.data.empty' : 'sbp.data.loading') | t }}
               </td>
             </tr>
@@ -77,6 +193,9 @@
                       {{ 'sbp.data.sheet_none' | t }}
                     }
                   </div>
+                  @if (item.origin) {
+                    <div class="sbp-muted" data-testid="sbp-data-draft-origin">{{ originText(item) }}</div>
+                  }
                 </td>
                 <td class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
                 <td class="sbp-actions">

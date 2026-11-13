@@ -19,6 +19,9 @@ generic=код,коды,коди,code,знаков,знака,название,�
 family.generic=код,коды,коди,знака,знаков,название,спр
 # Words of a name that say what kind of place it is: left out when a name is looked for loosely (regular expression).
 type.words=(^|\s)(тумани|туман|шаҳри|шахри|шаҳар|шахар|вилояти|вилоят|район|р-н|город|г\.)(?=\s|$)
+# Words of the name of a row of a book that are left out when the name is looked for in the name of a file, of a
+# sheet, in a header or above it.
+key.stop=ва,и,по,на,в,для,буйича,асосида
 # Names of the columns of a book that take part in the full name of its row and in the search by code.
 book.alt.codes=^други[ех]\s+код
 book.report.branch=^филиал\s+отч[её]та

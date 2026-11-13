@@ -6,16 +6,21 @@ import com.smartup24.cms.instance.common.web.Created;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.ColumnsRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.HeaderRequest;
+import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.KeyRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadItem;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadResponse;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.PeriodRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.SheetRequest;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.CardView;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.KeyOptions;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.CheckView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.Download;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnsView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.Upload;
 import io.swagger.v3.oas.annotations.Operation;
 import java.nio.charset.StandardCharsets;
@@ -51,33 +56,53 @@ public class SbpLoadController {
 
     private final SbpLoadColumnsService columns;
     private final SbpLoadCheckService checks;
+    private final SbpLoadCardService cards;
 
-    public SbpLoadController(SbpLoadService service, SbpLoadColumnsService columns, SbpLoadCheckService checks) {
+    public SbpLoadController(
+            SbpLoadService service,
+            SbpLoadColumnsService columns,
+            SbpLoadCheckService checks,
+            SbpLoadCardService cards) {
         this.service = service;
         this.columns = columns;
         this.checks = checks;
+        this.cards = cards;
     }
 
-    @Operation(summary = "List data loads", description = "The loads of data files, the newest first, a page at a time.")
+    private LoadResponse response(LoadView view) {
+        return LoadResponse.of(view, cards.origin(view));
+    }
+
+    @Operation(
+            summary = "List data loads",
+            description = "The loads of data files, the newest first, a page at a time. A loaded one comes with the "
+                    + "counts of its rows — read, loaded, not loaded — as they stand against the reference books "
+                    + "now, with what the whole file belongs to and with where its period comes from.")
     @GetMapping
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<KeysetPage<LoadItem>> list(
             @RequestParam(required = false) Integer limit, @RequestParam(required = false) String cursor) {
-        return ResponseEntity.ok(service.page(limit, cursor).map(LoadItem::of));
+        return ResponseEntity.ok(cards.page(limit, cursor).map(LoadItem::of));
     }
 
     @Operation(
             summary = "Bring a data file",
             description = "Takes an xlsx file and starts a load with it. The file is kept as it came. The first "
-                    + "sheet is chosen at once when it holds anything, and its header is looked for.")
+                    + "sheet is chosen at once when it holds anything, and its header is looked for. The file may be "
+                    + "brought for a loaded load: to take its place (that load is removed once the new rows are in) "
+                    + "or as its new period (that load stays); either way the new load is of the same form and takes "
+                    + "over what the whole file belongs to and the source of the period.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<LoadResponse> create(@RequestParam(name = "file", required = false) MultipartFile file) {
+    public ResponseEntity<LoadResponse> create(
+            @RequestParam(name = "file", required = false) MultipartFile file,
+            @RequestParam(required = false) @Nullable Long replaceOf,
+            @RequestParam(required = false) @Nullable Long periodOf) {
         Upload upload = file == null || file.isEmpty()
-                ? new Upload(false, null, () -> java.io.InputStream.nullInputStream())
-                : new Upload(true, file.getOriginalFilename(), file);
-        LoadResponse created = LoadResponse.of(service.create(upload, SbpRefController.userId()));
+                ? new Upload(false, null, () -> java.io.InputStream.nullInputStream(), replaceOf, periodOf)
+                : new Upload(true, file.getOriginalFilename(), file, replaceOf, periodOf);
+        LoadResponse created = response(service.create(upload, SbpRefController.userId()));
         return Created.at("/api/v1/sbp/loads/{id}", created.id(), created);
     }
 
@@ -88,7 +113,7 @@ public class SbpLoadController {
     @GetMapping("/{id}")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<LoadResponse> get(@PathVariable long id) {
-        return ResponseEntity.ok(LoadResponse.of(service.get(id)));
+        return ResponseEntity.ok(response(service.get(id)));
     }
 
     @Operation(
@@ -98,8 +123,7 @@ public class SbpLoadController {
     @PutMapping("/{id}/sheet")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<LoadResponse> chooseSheet(@PathVariable long id, @RequestBody SheetRequest request) {
-        return ResponseEntity.ok(
-                LoadResponse.of(service.chooseSheet(id, request.sheet(), SbpRefController.userId())));
+        return ResponseEntity.ok(response(service.chooseSheet(id, request.sheet(), SbpRefController.userId())));
     }
 
     @Operation(
@@ -109,8 +133,8 @@ public class SbpLoadController {
     @PutMapping("/{id}/header")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<LoadResponse> setHeader(@PathVariable long id, @RequestBody HeaderRequest request) {
-        return ResponseEntity.ok(LoadResponse.of(
-                service.setHeader(id, request.firstCell(), request.lastRow(), SbpRefController.userId())));
+        return ResponseEntity.ok(
+                response(service.setHeader(id, request.firstCell(), request.lastRow(), SbpRefController.userId())));
     }
 
     @Operation(
@@ -201,6 +225,47 @@ public class SbpLoadController {
                                 .toString())
                 .contentLength(file.content().length)
                 .body(file.content());
+    }
+
+    @Operation(
+            summary = "Get the card of a loaded data load",
+            description = "What a loaded load holds: its header, its columns, what the whole file belongs to, and "
+                    + "the rows of the reference books that fit it by the name of the file, of the sheet, by the "
+                    + "header and the cells above it.")
+    @GetMapping("/{id}/card")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<CardView> card(@PathVariable long id) {
+        return ResponseEntity.ok(cards.card(id));
+    }
+
+    @Operation(
+            summary = "List the rows of a reference book to choose a key of a data load from",
+            description = "The first rows of the book, each with its code and full name, and whether the book "
+                    + "has more rows than are offered.")
+    @GetMapping("/{id}/keys/{bookId}/options")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<KeyOptions> keyOptions(@PathVariable long id, @PathVariable long bookId) {
+        return ResponseEntity.ok(cards.keyOptions(id, bookId));
+    }
+
+    @Operation(
+            summary = "Set what the whole file of a data load belongs to",
+            description = "Says that every row of the load is of one row of a reference book the file has no column "
+                    + "for: the row with this code.")
+    @PutMapping("/{id}/keys/{bookId}")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<CardView> setKey(
+            @PathVariable long id, @PathVariable long bookId, @RequestBody KeyRequest request) {
+        return ResponseEntity.ok(cards.setKey(id, bookId, request.code(), SbpRefController.userId()));
+    }
+
+    @Operation(
+            summary = "Take away what the whole file of a data load belongs to",
+            description = "Takes the key of a reference book away. The program does not set it by itself again.")
+    @DeleteMapping("/{id}/keys/{bookId}")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<CardView> clearKey(@PathVariable long id, @PathVariable long bookId) {
+        return ResponseEntity.ok(cards.clearKey(id, bookId, SbpRefController.userId()));
     }
 
     @Operation(summary = "Remove a data load", description = "Removes a load with its rows and, while it is a draft, its file.")

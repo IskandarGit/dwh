@@ -51,6 +51,7 @@ public class SbpLoadColumnsService {
     private final SbpRefRepository refs;
     private final SbpRefRowRepository refRows;
     private final SbpRefRoleRepository refRoles;
+    private final SbpLoadForms forms;
     private final AuditActorContext actors;
     private final TransactionTemplate tx;
 
@@ -61,6 +62,7 @@ public class SbpLoadColumnsService {
             SbpRefRepository refs,
             SbpRefRowRepository refRows,
             SbpRefRoleRepository refRoles,
+            SbpLoadForms forms,
             AuditActorContext actors,
             TransactionTemplate tx) {
         this.loads = loads;
@@ -69,6 +71,7 @@ public class SbpLoadColumnsService {
         this.refs = refs;
         this.refRows = refRows;
         this.refRoles = refRoles;
+        this.forms = forms;
         this.actors = actors;
         this.tx = tx;
     }
@@ -128,7 +131,7 @@ public class SbpLoadColumnsService {
             Sheet sheet = sheet(load, file);
             SbpBooks books = books();
             List<Column> stored = load.columns();
-            List<Column> columns = stored == null ? SbpColumns.guess(sheet, books) : stored;
+            List<Column> columns = known(load, sheet, books);
             return view(load.id(), stored != null, columns, load.cut(), sheet, books);
         });
     }
@@ -139,8 +142,7 @@ public class SbpLoadColumnsService {
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
             SbpBooks books = books();
-            List<Column> stored = load.columns();
-            List<Col> cols = SbpColumns.working(stored == null ? SbpColumns.guess(sheet, books) : stored);
+            List<Col> cols = SbpColumns.working(known(load, sheet, books));
             for (ColumnEdit change : edit.columns() == null ? List.<ColumnEdit>of() : edit.columns()) {
                 apply(change, cols, books);
             }
@@ -161,6 +163,15 @@ public class SbpLoadColumnsService {
         files.requireDraft(id);
         inTransaction(userId, actor -> loads.markup(id, null, null, actor.name()));
         return get(id);
+    }
+
+    /**
+     * The columns of a load: as a person left them, else as they were left in a file with the same header, else as
+     * the program guesses them.
+     */
+    List<Column> known(Load load, Sheet sheet, SbpBooks books) {
+        List<Column> stored = load.columns();
+        return stored == null ? SbpColumns.guess(sheet, books, forms.memo(sheet)) : stored;
     }
 
     Sheet sheet(Load load, java.nio.file.Path file) {

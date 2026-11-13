@@ -26,6 +26,10 @@
       }
     </ol>
 
+    @if (originText()) {
+      <p class="sbp-muted" data-testid="sbp-upload-origin">{{ originText() }}</p>
+    }
+
     @if (errors().length) {
       <div class="sbp-errors" role="alert" data-testid="sbp-upload-errors">
         <ul>
@@ -233,6 +237,10 @@
 
     @if (step() === 3 && load(); as current) {
       <app-sbp-upload-columns [loadId]="current.id" (ready)="columnsReady.set($event)" />
+    }
+
+    @if (isLoaded() && load(); as current) {
+      <app-sbp-load-card [loadId]="current.id" (removed)="onRemoved()" />
     }
 
     @if (step() === checkStep && load(); as current) {

@@ -116,6 +116,22 @@ public final class SbpLoadErrors {
         return ApiException.validation("error.sbp.load_period_invalid", Map.of(), List.of());
     }
 
+    public static ApiException originMissing() {
+        return ApiException.validation("error.sbp.load_origin_missing", Map.of(), List.of());
+    }
+
+    public static ApiException notLoaded() {
+        return ApiException.validation("error.sbp.load_not_loaded", Map.of(), List.of());
+    }
+
+    public static ApiException keyBookMissing() {
+        return ApiException.validation("error.sbp.load_key_book_missing", Map.of(), List.of());
+    }
+
+    public static ApiException keyRowMissing(String code) {
+        return ApiException.validation("error.sbp.load_key_row_missing", Map.of("code", code), List.of());
+    }
+
     public static ApiException noRejected() {
         return ApiException.validation("error.sbp.load_no_rejected", Map.of(), List.of());
     }

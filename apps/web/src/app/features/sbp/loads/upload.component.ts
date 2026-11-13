@@ -13,12 +13,14 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
-import { TranslatePipe } from '@core/services/i18n.service';
+import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { problemLines } from '../refs/sbp-ref-draft';
-import { SbpLoad, SbpLoadsApiService, SbpSheetView } from '../sbp-loads.api';
+import { SbpLoad, SbpLoadOrigin, SbpLoadsApiService, SbpSheetView } from '../sbp-loads.api';
+import { SbpLoadCardComponent } from './load-card.component';
+import { originOfQuery } from './sbp-data';
 import { SbpUploadCheckComponent } from './upload-check.component';
 import { SbpUploadColumnsComponent } from './upload-columns.component';
 import {
@@ -41,7 +43,9 @@ type Busy = 'file' | 'sheet' | 'header' | 'open';
  * The wizard that loads a data file: the file with its sheet, where the header and the data are, what every column
  * holds, and the check with the loading itself. The server keeps the file as it came, the chosen sheet, the place
  * of the header and the columns, so the wizard can be left and opened again. Once the rows are loaded, only the
- * check stays open: the load cannot be set up anew.
+ * check stays open, with the card of the load above it: the load cannot be set up anew. The wizard may be opened
+ * for a loaded load — to bring a corrected file in its place or a file for a new period: the new file is then set up
+ * as the old one was.
  */
 @Component({
   selector: 'app-sbp-upload',
@@ -54,6 +58,7 @@ type Busy = 'file' | 'sheet' | 'header' | 'open';
     SMTButtonComponent,
     SbpUploadColumnsComponent,
     SbpUploadCheckComponent,
+    SbpLoadCardComponent,
   ],
   templateUrl: './upload.component.html',
   styleUrl: '../sbp.css',
@@ -61,6 +66,7 @@ type Busy = 'file' | 'sheet' | 'header' | 'open';
 export class SbpUploadComponent {
   private readonly api = inject(SbpLoadsApiService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly check = viewChild(SbpUploadCheckComponent);
@@ -76,6 +82,8 @@ export class SbpUploadComponent {
   protected readonly columnsReady = signal(false);
   /** The step of the check says whether the rows can be loaded. */
   protected readonly checkReady = signal(false);
+  /** The load the address asks to bring a file for, with its file name once the server told it. */
+  private readonly asked = signal<SbpLoadOrigin | null>(null);
   protected readonly isLoaded = computed(() => this.load()?.status === 'loaded');
 
   protected readonly view = computed<SbpSheetView | null>(() => this.load()?.sheetView ?? null);
@@ -88,6 +96,14 @@ export class SbpUploadComponent {
   protected readonly canApply = computed(
     () => !this.busy() && placeChanged(this.view()?.header ?? null, this.firstCell(), this.lastRow()),
   );
+
+  /** What the file is brought for, in words; empty — a file of its own, or its rows are already loaded. */
+  protected readonly originText = computed(() => {
+    const load = this.load();
+    if (load?.status === 'loaded') return '';
+    const origin = load ? (load.origin ?? null) : this.asked();
+    return origin ? this.i18n.translate(`sbp.data.origin.${origin.kind}`, { name: origin.fileName }) : '';
+  });
 
   protected readonly steps = SBP_UPLOAD_STEPS;
   protected readonly checkStep = SBP_UPLOAD_CHECK;
@@ -107,6 +123,18 @@ export class SbpUploadComponent {
   );
 
   constructor() {
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const wanted = originOfQuery(query.get('replace'), query.get('period'));
+    if (wanted) {
+      // The name of the file of that load is asked for, so the screen says what the new file is brought for.
+      this.api
+        .get(wanted.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (origin) => this.asked.set({ id: origin.id, kind: wanted.kind, fileName: origin.fileName }),
+          error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
+        });
+    }
     // A load opened by its address (from the list of unfinished loads) is read from the server.
     effect(() => {
       const id = this.routeId();
@@ -123,7 +151,9 @@ export class SbpUploadComponent {
     input.value = '';
     if (!file || this.busy()) return;
     const previous = this.load();
-    this.run('file', this.api.create(file), (load) => {
+    // Another file picked in the wizard is brought for the same load as the one before it.
+    const origin = previous ? (previous.origin ?? null) : this.asked();
+    this.run('file', this.api.create(file, origin), (load) => {
       void this.router.navigate(['/sbp/data/upload', load.id], { replaceUrl: true });
       // The wizard holds one file: the one it held before is removed with its unfinished load.
       if (previous) this.removeReplaced(previous.id);
@@ -186,6 +216,11 @@ export class SbpUploadComponent {
     const load = this.load();
     if (load) this.load.set({ ...load, status: 'loaded', sheetView: null });
     this.checkReady.set(false);
+  }
+
+  /** The load is removed from its card: back to the list. */
+  protected onRemoved(): void {
+    void this.router.navigate(['/sbp/data']);
   }
 
   protected isLeft(column: number): boolean {

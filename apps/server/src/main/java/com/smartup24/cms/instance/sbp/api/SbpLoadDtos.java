@@ -1,7 +1,11 @@
 package com.smartup24.cms.instance.sbp.api;
 
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnEdit;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Item;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.KeyView;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Origin;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.Edit;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.Column;
@@ -18,13 +22,52 @@ public final class SbpLoadDtos {
 
     private SbpLoadDtos() {}
 
-    /** A load in the list. */
-    public record LoadItem(long id, String status, String fileName, @Nullable String sheet, Instant modifiedAt) {
+    /**
+     * A load in the list.
+     *
+     * @param loadedAt when the rows were loaded; null — not yet
+     * @param counts how many rows are read, loaded and not loaded, and how the sums stand against the total of the
+     *     file; null — the rows are not loaded yet
+     * @param keys what the whole file belongs to
+     * @param origin the load the file is brought for, while its rows are not loaded
+     * @param periodSource where the period comes from: "header", "load" or the letters of a date column
+     * @param periodName the name of that date column
+     * @param formLoads how many loads the form of this one has
+     */
+    public record LoadItem(
+            long id,
+            String status,
+            String fileName,
+            @Nullable String sheet,
+            Instant modifiedAt,
+            @Nullable Instant loadedAt,
+            @Nullable Counts counts,
+            List<KeyView> keys,
+            @Nullable Origin origin,
+            @Nullable String periodSource,
+            @Nullable String periodName,
+            int formLoads) {
 
-        public static LoadItem of(Load load) {
-            return new LoadItem(load.id(), load.status(), load.fileName(), load.sheet(), load.modifiedAt());
+        public static LoadItem of(Item item) {
+            Load load = item.load();
+            return new LoadItem(
+                    load.id(),
+                    load.status(),
+                    load.fileName(),
+                    load.sheet(),
+                    load.modifiedAt(),
+                    load.loadedAt(),
+                    item.counts(),
+                    item.keys(),
+                    item.origin(),
+                    load.draft() ? null : load.periodSource(),
+                    item.periodName(),
+                    item.formLoads());
         }
     }
+
+    /** The row of a reference book the whole file belongs to: its code. */
+    public record KeyRequest(@Nullable String code) {}
 
     /** Where the period of the rows comes from: "header", "load" or the letters of a date column. */
     public record PeriodRequest(@Nullable String source) {}
@@ -139,6 +182,7 @@ public final class SbpLoadDtos {
      *
      * @param sheets the names of the sheets of the file, in its order
      * @param sheet the chosen sheet; null — none chosen yet
+     * @param origin the load the file is brought for: to take its place or as its new period
      */
     public record LoadResponse(
             long id,
@@ -147,9 +191,10 @@ public final class SbpLoadDtos {
             long fileSize,
             List<String> sheets,
             @Nullable String sheet,
-            @Nullable SheetResponse sheetView) {
+            @Nullable SheetResponse sheetView,
+            @Nullable Origin origin) {
 
-        public static LoadResponse of(LoadView view) {
+        public static LoadResponse of(LoadView view, @Nullable Origin origin) {
             Load load = view.load();
             return new LoadResponse(
                     load.id(),
@@ -158,7 +203,8 @@ public final class SbpLoadDtos {
                     load.fileSize(),
                     load.sheets(),
                     load.sheet(),
-                    SheetResponse.of(view.sheetView()));
+                    SheetResponse.of(view.sheetView()),
+                    origin);
         }
     }
 }

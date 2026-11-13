@@ -13769,7 +13769,7 @@
     },
     "/api/v1/sbp/loads" : {
       "get" : {
-        "description" : "The loads of data files, the newest first, a page at a time.",
+        "description" : "The loads of data files, the newest first, a page at a time. A loaded one comes with the counts of its rows — read, loaded, not loaded — as they stand against the reference books now, with what the whole file belongs to and with where its period comes from.",
         "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
@@ -13813,8 +13813,25 @@
         "tags" : [ "sbp-load-controller" ]
       },
       "post" : {
-        "description" : "Takes an xlsx file and starts a load with it. The file is kept as it came. The first sheet is chosen at once when it holds anything, and its header is looked for.",
+        "description" : "Takes an xlsx file and starts a load with it. The file is kept as it came. The first sheet is chosen at once when it holds anything, and its header is looked for. The file may be brought for a loaded load: to take its place (that load is removed once the new rows are in) or as its new period (that load stays); either way the new load is of the same form and takes over what the whole file belongs to and the source of the period.",
         "operationId" : "create_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "replaceOf",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "periodOf",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "multipart/form-data" : {
@@ -13939,6 +13956,45 @@
           }
         },
         "summary" : "Get a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/card" : {
+      "get" : {
+        "description" : "What a loaded load holds: its header, its columns, what the whole file belongs to, and the rows of the reference books that fit it by the name of the file, of the sheet, by the header and the cells above it.",
+        "operationId" : "card",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CardView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Get the card of a loaded data load",
         "tags" : [ "sbp-load-controller" ]
       }
     },
@@ -14192,6 +14248,173 @@
           }
         },
         "summary" : "Set the header of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/keys/{bookId}" : {
+      "delete" : {
+        "description" : "Takes the key of a reference book away. The program does not set it by itself again.",
+        "operationId" : "clearKey",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bookId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CardView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Take away what the whole file of a data load belongs to",
+        "tags" : [ "sbp-load-controller" ]
+      },
+      "put" : {
+        "description" : "Says that every row of the load is of one row of a reference book the file has no column for: the row with this code.",
+        "operationId" : "setKey",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bookId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KeyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CardView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Set what the whole file of a data load belongs to",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/keys/{bookId}/options" : {
+      "get" : {
+        "description" : "The first rows of the book, each with its code and full name, and whether the book has more rows than are offered.",
+        "operationId" : "keyOptions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bookId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KeyOptions"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "List the rows of a reference book to choose a key of a data load from",
         "tags" : [ "sbp-load-controller" ]
       }
     },
@@ -19755,6 +19978,18 @@
           }
         }
       },
+      "BookRef" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "Budgets" : {
         "type" : "object",
         "properties" : {
@@ -19851,6 +20086,84 @@
             "type" : "string"
           },
           "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Candidate" : {
+        "type" : "object",
+        "properties" : {
+          "bookId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "CardView" : {
+        "type" : "object",
+        "properties" : {
+          "books" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BookRef"
+            }
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColumnLine"
+            }
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "formLoads" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "headerFirstCell" : {
+            "type" : "string"
+          },
+          "headerLastRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hints" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Hint"
+            }
+          },
+          "keys" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeyView"
+            }
+          },
+          "loadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "loadedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/Origin"
+          },
+          "sheet" : {
             "type" : "string"
           }
         }
@@ -20121,6 +20434,26 @@
         },
         "required" : [ "dataType", "nameInFile", "targetField" ]
       },
+      "ColumnLine" : {
+        "type" : "object",
+        "properties" : {
+          "bookName" : {
+            "type" : "string"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "roleName" : {
+            "type" : "string"
+          }
+        }
+      },
       "ColumnRequest" : {
         "type" : "object",
         "properties" : {
@@ -20357,6 +20690,34 @@
             "items" : {
               "type" : "string"
             }
+          }
+        }
+      },
+      "Counts" : {
+        "type" : "object",
+        "properties" : {
+          "loaded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "read" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rejected" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalBad" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCols" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalState" : {
+            "type" : "string"
           }
         }
       },
@@ -22716,6 +23077,24 @@
           }
         }
       },
+      "Hint" : {
+        "type" : "object",
+        "properties" : {
+          "bookId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bookName" : {
+            "type" : "string"
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Candidate"
+            }
+          }
+        }
+      },
       "HistoryEntry" : {
         "type" : "object",
         "properties" : {
@@ -22988,6 +23367,39 @@
           }
         }
       },
+      "KeyOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KeyOptions" : {
+        "type" : "object",
+        "properties" : {
+          "more" : {
+            "type" : "boolean"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeyOption"
+            }
+          }
+        }
+      },
+      "KeyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          }
+        }
+      },
       "KeyValue" : {
         "type" : "object",
         "properties" : {
@@ -22995,6 +23407,30 @@
             "type" : "string"
           },
           "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KeyView" : {
+        "type" : "object",
+        "properties" : {
+          "auto" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "bookId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bookName" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
             "type" : "string"
           }
         }
@@ -23718,16 +24154,42 @@
       "LoadItem" : {
         "type" : "object",
         "properties" : {
+          "counts" : {
+            "$ref" : "#/components/schemas/Counts"
+          },
           "fileName" : {
             "type" : "string"
+          },
+          "formLoads" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "id" : {
             "type" : "integer",
             "format" : "int64"
           },
+          "keys" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeyView"
+            }
+          },
+          "loadedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "modifiedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/Origin"
+          },
+          "periodName" : {
+            "type" : "string"
+          },
+          "periodSource" : {
+            "type" : "string"
           },
           "sheet" : {
             "type" : "string"
@@ -23750,6 +24212,9 @@
           "id" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/Origin"
           },
           "sheet" : {
             "type" : "string"
@@ -25386,6 +25851,24 @@
             "type" : "string"
           },
           "resourceProfile" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Origin" : {
+        "type" : "object",
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "sheet" : {
             "type" : "string"
           }
         }

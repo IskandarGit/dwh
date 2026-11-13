@@ -152,7 +152,7 @@ class SbpCheckFolderProbeTest {
         return one;
     }
 
-    private static SbpBooks books(JsonNode list) {
+    static SbpBooks books(JsonNode list) {
         List<Book> books = new ArrayList<>();
         for (JsonNode ref : list) {
             List<BookCol> cols = new ArrayList<>();
@@ -183,7 +183,7 @@ class SbpCheckFolderProbeTest {
         return new SbpBooks(books);
     }
 
-    private static boolean isWorkbook(Path file) {
+    static boolean isWorkbook(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         return Files.isRegularFile(file) && name.endsWith(".xlsx") && !name.startsWith("~$");
     }

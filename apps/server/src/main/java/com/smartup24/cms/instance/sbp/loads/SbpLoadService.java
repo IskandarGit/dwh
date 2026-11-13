@@ -71,8 +71,18 @@ public class SbpLoadService {
         this.apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
-    /** A file as it came from the form. */
-    public record Upload(boolean present, @Nullable String fileName, InputStreamSource content) {}
+    /**
+     * A file as it came from the form.
+     *
+     * @param replaceOf the loaded load the file takes the place of; null — of none
+     * @param periodOf the loaded load the file is a new period of; null — of none
+     */
+    public record Upload(
+            boolean present,
+            @Nullable String fileName,
+            InputStreamSource content,
+            @Nullable Long replaceOf,
+            @Nullable Long periodOf) {}
 
     /**
      * A load as its screen shows it.
@@ -118,6 +128,14 @@ public class SbpLoadService {
         if (name.length() > SbpPref.FILE_NAME_MAX) {
             throw SbpLoadErrors.fileNameTooLong(SbpPref.FILE_NAME_MAX);
         }
+        Long originId = upload.replaceOf() != null ? upload.replaceOf() : upload.periodOf();
+        String originKind = originId == null
+                ? null
+                : upload.replaceOf() != null ? SbpLoadRepository.ORIGIN_REPLACE : SbpLoadRepository.ORIGIN_PERIOD;
+        // A file is brought only for a load whose rows are in: there is nothing to take over from a draft.
+        if (originId != null && loads.find(originId).filter(origin -> !origin.draft()).isEmpty()) {
+            throw SbpLoadErrors.originMissing();
+        }
         try (Spooled file = spool(upload.content())) {
             List<String> sheets = sheets(file.path());
             String first = sheets.getFirst();
@@ -127,7 +145,9 @@ public class SbpLoadService {
             long id = inTransaction(
                     userId,
                     actor -> loads.insert(
-                            new NewLoad(stored.id(), name, stored.sha256(), stored.sizeBytes(), sheets), actor.name()));
+                            new NewLoad(
+                                    stored.id(), name, stored.sha256(), stored.sizeBytes(), sheets, originId, originKind),
+                            actor.name()));
             if (scan.lastRow() > 0) {
                 Header guess = SbpHeaderGuess.guess(SbpLoadViews.head(scan), scan.merges());
                 inTransaction(userId, actor -> loads.place(id, first, guess, actor.name()));

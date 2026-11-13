@@ -59,6 +59,10 @@ public final class SbpColumns {
     private static final Pattern ID = SbpText.pattern("id", false);
     private static final Pattern ROLE_OF_BOOK = Pattern.compile("ref:(\\d+)(?::(\\d+))?");
 
+    private static final Set<String> PLAIN_ROLES = Set.of(ROLE_NUM, ROLE_DATE, ROLE_ID, ROLE_TEXT);
+    private static final char SIGNATURE_COLUMNS = (char) 1;
+    private static final char SIGNATURE_NAME = (char) 2;
+
     private static final double JUNK_SHARE = 0.02;
     private static final double FORMULA_SHARE = 0.5;
     private static final double FREE_TEXT_SHARE = 0.5;
@@ -144,6 +148,9 @@ public final class SbpColumns {
         }
     }
 
+    /** A text cell above the header: {@code cell} is its address as Excel names it, "B2". */
+    public record Above(String cell, String text) {}
+
     /** A sheet with merged cells spread over their areas, and its header. */
     public static final class Sheet {
 
@@ -152,13 +159,26 @@ public final class SbpColumns {
         final Header header;
         final List<String> names;
         final Map<Integer, FormulaStat> formulas;
+        final List<Above> above;
 
-        private Sheet(@Nullable Cell[][] cells, int width, Header header, List<String> names, Map<Integer, FormulaStat> f) {
+        private Sheet(
+                @Nullable Cell[][] cells,
+                int width,
+                Header header,
+                List<String> names,
+                Map<Integer, FormulaStat> f,
+                List<Above> above) {
             this.cells = cells;
             this.width = width;
             this.header = header;
             this.names = names;
             this.formulas = f;
+            this.above = above;
+        }
+
+        /** The texts of the cells above the header, as the sheet has them before merged cells are spread. */
+        public List<Above> above() {
+            return above;
         }
 
         public static Sheet of(Full full, Header header) {
@@ -186,7 +206,23 @@ public final class SbpColumns {
             }
             List<List<@Nullable Cell>> head =
                     rows.subList(0, Math.min(rows.size(), com.smartup24.cms.instance.sbp.SbpPref.HEADER_WINDOW_ROWS));
-            return new Sheet(cells, width, header, SbpHeaderGuess.names(head, full.merges(), header), full.formulas());
+            List<Above> above = new ArrayList<>();
+            for (int row = 0; row < Math.min(header.top(), rows.size()); row++) {
+                List<@Nullable Cell> source = rows.get(row);
+                for (int column = 0; column < source.size(); column++) {
+                    Cell cell = source.get(column);
+                    if (cell != null && !cell.number() && !SbpText.blank(cell.text())) {
+                        above.add(new Above(SbpSheet.columnLetters(column) + (row + 1), cell.text()));
+                    }
+                }
+            }
+            return new Sheet(
+                    cells,
+                    width,
+                    header,
+                    SbpHeaderGuess.names(head, full.merges(), header),
+                    full.formulas(),
+                    List.copyOf(above));
         }
 
         /** The first row under the header. */
@@ -286,20 +322,119 @@ public final class SbpColumns {
 
     /** The columns of the sheet as the program guesses them. */
     public static List<Column> guess(Sheet sheet, SbpBooks books) {
+        return guess(sheet, books, null);
+    }
+
+    /**
+     * The columns of the sheet as the program guesses them, or as a person left them in a file with the same
+     * header: {@code memo} is what was kept for the signature of this sheet. The memory is taken only whole: every
+     * role in it must still be known and every named column of the sheet must be in it by its letters. A column
+     * the header has no name for and the memory does not know is guessed by words.
+     */
+    public static List<Column> guess(Sheet sheet, SbpBooks books, @Nullable List<Column> memo) {
         List<Col> cols = found(sheet);
-        for (Col col : cols) {
-            col.role = roleByWords(col.name, books);
+        boolean remembered = memo != null && remember(cols, memo, books);
+        if (!remembered) {
+            for (Col col : cols) {
+                col.role = roleByWords(col.name, books);
+            }
+            demoteFreeText(cols, sheet, books);
+            SbpCalc.detect(cols, sheet);
+            demoteFormulas(cols, sheet);
         }
-        demoteFreeText(cols, sheet, books);
-        SbpCalc.detect(cols, sheet);
-        demoteFormulas(cols, sheet);
         guessBy(cols, sheet, books);
-        guessSibling(cols, sheet, books);
-        demoteNameWhenCode(cols, sheet, books);
-        demoteUnfound(cols, sheet, books);
+        if (!remembered) {
+            guessSibling(cols, sheet, books);
+            demoteNameWhenCode(cols, sheet, books);
+            demoteUnfound(cols, sheet, books);
+        }
         guessReq(cols, sheet);
-        guessBackup(cols, sheet, books);
+        if (!remembered) {
+            guessBackup(cols, sheet, books);
+        }
         return cols.stream().map(Col::column).toList();
+    }
+
+    /**
+     * The signature of a header: the letters and the names of its named columns. A column the header has no name
+     * for is left out: in a file of the same form for another period it may hold values or hold none.
+     */
+    public static String signature(List<Column> columns) {
+        StringBuilder signature = new StringBuilder();
+        for (Column column : columns) {
+            if (column.junk() != null) {
+                continue;
+            }
+            if (!signature.isEmpty()) {
+                signature.append(SIGNATURE_COLUMNS);
+            }
+            signature.append(column.letters()).append(SIGNATURE_NAME).append(column.fileName());
+        }
+        return signature.toString();
+    }
+
+    /** The signature of the header of a sheet, see {@link #signature(List)}. */
+    public static String signature(Sheet sheet) {
+        return signature(found(sheet).stream().map(Col::column).toList());
+    }
+
+    /** Whether a role may stand at a column: a plain one, "calc" with its formula, or a live book with its role. */
+    static boolean roleKnown(String role, @Nullable Formula formula, SbpBooks books) {
+        Target target = Target.of(role);
+        if (target == null) {
+            return role.equals(ROLE_CALC) ? formula != null : PLAIN_ROLES.contains(role);
+        }
+        Book book = books.book(target.bookId());
+        if (book == null) {
+            return false;
+        }
+        if (target.roleId() == 0) {
+            return true;
+        }
+        for (Book member : books.family(book)) {
+            for (SbpBooks.BookRole known : member.roles()) {
+                if (known.id() == target.roleId()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Puts what the memory holds into the columns of the sheet; false — the memory does not fit and nothing is put. */
+    private static boolean remember(List<Col> cols, List<Column> memo, SbpBooks books) {
+        Map<String, Column> byLetters = new HashMap<>();
+        for (Column kept : memo) {
+            if (!roleKnown(kept.role(), kept.formula(), books)) {
+                return false;
+            }
+            byLetters.put(kept.letters(), kept);
+        }
+        for (Col col : cols) {
+            if (col.junk == null && !byLetters.containsKey(col.letters)) {
+                return false;
+            }
+        }
+        for (Col col : cols) {
+            Column kept = byLetters.get(col.letters);
+            if (kept == null) {
+                col.role = roleByWords(col.name, books);
+                continue;
+            }
+            col.role = kept.role();
+            col.name = kept.name();
+            col.hidden = kept.hidden();
+            col.formula = kept.formula();
+            col.unit = kept.unit();
+            col.fb = kept.fb();
+            col.fbAuto = kept.fbAuto();
+            col.fbSet = kept.fbSet();
+            col.by = kept.by();
+            col.req = kept.reqSet() ? kept.req() : null;
+            col.reqSet = kept.reqSet();
+            col.sibling = kept.sibling();
+        }
+        return true;
     }
 
     /**

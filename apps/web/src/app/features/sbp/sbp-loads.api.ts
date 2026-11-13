@@ -6,6 +6,45 @@ import { ApiService } from '@core/services/api.service';
 /** `draft` — the file is brought, the rows are not loaded yet; `loaded` — they are. */
 export type SbpLoadStatus = 'draft' | 'loaded';
 
+/** How the sums of the rows stand against the total of the file. */
+export type SbpTotalState = 'none' | 'empty' | 'ok' | 'bad';
+
+/** The counts of the rows of a loaded load, as they stand against the reference books now. */
+export interface SbpLoadCounts {
+  read: number;
+  loaded: number;
+  rejected: number;
+  totalState: SbpTotalState;
+  /** How many numbers of the total are compared, and how many of them differ. */
+  totalCols: number;
+  totalBad: number;
+}
+
+/**
+ * What the whole file of a load belongs to in one reference book: the file has no column for the book, yet all its
+ * rows are of one row of it.
+ */
+export interface SbpLoadKey {
+  bookId: number;
+  bookName: string;
+  code: string;
+  /** The full name of the row; empty — the book has no row with this code any more. */
+  name: string;
+  /** Where the program found the key (see `SbpKeyWhere`); absent — a person set it. */
+  auto?: string[] | null;
+}
+
+/** `replace` — the file takes the place of an older load; `period` — it is a new period of it. */
+export type SbpOriginKind = 'replace' | 'period';
+
+/** The load a file is brought for. */
+export interface SbpLoadOrigin {
+  id: number;
+  kind: SbpOriginKind;
+  fileName: string;
+  sheet?: string | null;
+}
+
 /** A load of a data file in the list. */
 export interface SbpLoadItem {
   id: number;
@@ -13,6 +52,60 @@ export interface SbpLoadItem {
   fileName: string;
   sheet: string | null;
   modifiedAt: string;
+  /** When the rows were loaded; absent — not yet. */
+  loadedAt?: string | null;
+  /** Absent — the rows are not loaded yet. */
+  counts?: SbpLoadCounts | null;
+  keys?: SbpLoadKey[];
+  /** The load the file is brought for, while its rows are not loaded. */
+  origin?: SbpLoadOrigin | null;
+  /** Where the period comes from: "header", "load" or the letters of a date column. */
+  periodSource?: string | null;
+  /** The name of that date column. */
+  periodName?: string | null;
+  /** How many loads the form of this one has. */
+  formLoads?: number;
+}
+
+/** A row of a reference book that fits a load by the name of its file, of its sheet, by its header or above it. */
+export interface SbpKeyCandidate {
+  bookId: number;
+  code: string;
+  name: string;
+  /** "file", "sheet", "floor" or "above:<cell>". */
+  where: string[];
+}
+
+/** A loaded column on the card of a load; `bookName` and `roleName` — of a link. */
+export interface SbpCardColumn {
+  letters: string;
+  name: string;
+  role: string;
+  bookName?: string | null;
+  roleName?: string | null;
+}
+
+/** The card of a loaded load: what it holds and what the whole file belongs to. */
+export interface SbpLoadCard {
+  loadId: number;
+  fileName: string;
+  sheet: string | null;
+  loadedAt?: string | null;
+  headerFirstCell?: string | null;
+  headerLastRow?: number | null;
+  columns: SbpCardColumn[];
+  keys: SbpLoadKey[];
+  /** The books a row of which fits the load while it has no key there: one row — set by itself later; more — choose. */
+  hints: { bookId: number; bookName: string; candidates: SbpKeyCandidate[] }[];
+  /** The books a key may be set in. */
+  books: { id: number; name: string }[];
+  formLoads: number;
+}
+
+/** A row of a reference book to choose as a key. */
+export interface SbpKeyOption {
+  code: string;
+  name: string;
 }
 
 /** The place of a header in the terms of Excel. */
@@ -73,6 +166,8 @@ export interface SbpLoad {
   fileName: string;
   fileSize: number;
   sheets: string[];
+  /** The load the file is brought for: to take its place or as its new period. */
+  origin?: SbpLoadOrigin | null;
   sheet: string | null;
   sheetView: SbpSheetView | null;
 }
@@ -287,11 +382,37 @@ export class SbpLoadsApiService {
     return this.api.get<SbpLoad>(`${LOADS}/${id}`, undefined, { notifyError: false });
   }
 
-  /** Brings a file: the server keeps it as it came and starts a load with it. */
-  create(file: File): Observable<SbpLoad> {
+  /**
+   * Brings a file: the server keeps it as it came and starts a load with it. With `origin` the file is brought for a
+   * loaded load — to take its place or as its new period.
+   */
+  create(file: File, origin?: { id: number; kind: SbpOriginKind } | null): Observable<SbpLoad> {
     const form = new FormData();
     form.append('file', file);
+    if (origin) form.append(origin.kind === 'replace' ? 'replaceOf' : 'periodOf', String(origin.id));
     return this.api.post<SbpLoad>(LOADS, form, { notifyError: false });
+  }
+
+  /** The card of a loaded load. */
+  card(id: number): Observable<SbpLoadCard> {
+    return this.api.get<SbpLoadCard>(`${LOADS}/${id}/card`, undefined, { notifyError: false });
+  }
+
+  /** The first rows of a book to choose a key from. */
+  keyOptions(id: number, bookId: number): Observable<SbpKeyOption[]> {
+    return this.api
+      .get<{ rows: SbpKeyOption[] }>(`${LOADS}/${id}/keys/${bookId}/options`, undefined, { notifyError: false })
+      .pipe(map((page) => page.rows));
+  }
+
+  /** Says that the whole file belongs to the row of the book with this code. */
+  setKey(id: number, bookId: number, code: string): Observable<SbpLoadCard> {
+    return this.api.put<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { code }, { notifyError: false });
+  }
+
+  /** Takes the key of a book away; the program does not set it by itself again. */
+  clearKey(id: number, bookId: number): Observable<SbpLoadCard> {
+    return this.api.delete<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { notifyError: false });
   }
 
   chooseSheet(id: number, sheet: string): Observable<SbpLoad> {
