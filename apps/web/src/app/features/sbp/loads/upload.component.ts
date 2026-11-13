@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
+import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
@@ -33,6 +34,7 @@ import {
   headerMoved,
   lastRowOf,
   leftOfHeader,
+  mayOpenLoad,
   placeChanged,
 } from './sbp-upload';
 
@@ -68,6 +70,7 @@ export class SbpUploadComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionService);
 
   private readonly check = viewChild(SbpUploadCheckComponent);
 
@@ -230,6 +233,10 @@ export class SbpUploadComponent {
 
   private open(id: number): void {
     this.run('open', this.api.get(id), (load) => {
+      if (!mayOpenLoad(load, this.permissions.hasPermission('sbp.loads', 'edit'))) {
+        void this.router.navigate(['/sbp/data'], { replaceUrl: true });
+        return;
+      }
       if (load.status === 'loaded' || (this.wantsCheck && headerIsSet(load))) this.step.set(SBP_UPLOAD_CHECK);
       else if (canOpenHeaderStep(load)) this.step.set(2);
     });

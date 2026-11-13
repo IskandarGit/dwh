@@ -47,7 +47,8 @@ export const SBP_ROUTES: Routes = [
   {
     path: 'sbp/data/upload/:id',
     pathMatch: 'full',
-    canActivate: canEditLoads,
+    // A person who may only look opens a loaded load: its card and its check; the wizard itself sends a draft back.
+    canActivate: canViewLoads,
     loadComponent: () => import('./loads/upload.component').then((m) => m.SbpUploadComponent),
   },
   {

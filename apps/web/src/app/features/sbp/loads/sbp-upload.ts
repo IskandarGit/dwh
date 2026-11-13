@@ -19,6 +19,14 @@ export function canOpenStep(load: SbpLoad | null, step: number): boolean {
   return (step === 3 || step === SBP_UPLOAD_CHECK) && headerIsSet(load);
 }
 
+/**
+ * Whether a person may open a load by its address: a loaded one is open to everyone who sees the list, a draft only
+ * to those who may bring files.
+ */
+export function mayOpenLoad(load: SbpLoad, canEdit: boolean): boolean {
+  return canEdit || load.status === 'loaded';
+}
+
 /** Whether a person moved the header from where the program found it. */
 export function headerMoved(view: SbpSheetView): boolean {
   const { header, guess } = view;

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SbpHeaderPlace, SbpLoad, SbpSheetView } from '../sbp-loads.api';
-import { canOpenHeaderStep, headerIsSet, headerMoved, lastRowOf, leftOfHeader, placeChanged } from './sbp-upload';
+import {
+  canOpenHeaderStep,
+  headerIsSet,
+  headerMoved,
+  lastRowOf,
+  leftOfHeader,
+  mayOpenLoad,
+  placeChanged,
+} from './sbp-upload';
 
 const place = (firstCell: string, firstRow: number, lastRow: number, firstColumn: number): SbpHeaderPlace => ({
   firstCell,
@@ -35,6 +43,15 @@ describe('sbp upload wizard', () => {
     expect(headerMoved(view(place('A3', 3, 5, 0), place('A3', 3, 4, 0)))).toBe(true);
     expect(headerMoved(view(place('A3', 3, 4, 0), null))).toBe(false);
     expect(headerMoved(view(null, null))).toBe(false);
+  });
+
+  it('opens a loaded load to a person who may only look, and a draft only to one who may bring files', () => {
+    const draft = load('TEST', null);
+    const loaded: SbpLoad = { ...draft, status: 'loaded' };
+    expect(mayOpenLoad(loaded, false)).toBe(true);
+    expect(mayOpenLoad(draft, false)).toBe(false);
+    expect(mayOpenLoad(draft, true)).toBe(true);
+    expect(mayOpenLoad(loaded, true)).toBe(true);
   });
 
   it('opens the header step once a sheet is chosen, and the next one once the header is set', () => {

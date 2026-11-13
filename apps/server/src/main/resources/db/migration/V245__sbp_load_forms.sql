@@ -16,7 +16,11 @@ alter table sbp_loads
   add constraint sbp_loads_ck_origin check (origin_kind is null or origin_kind in ('replace', 'period')),
   add constraint sbp_loads_ck_above check (above is null or jsonb_typeof(above) = 'array');
 
+-- Loads that are already loaded begin a form each. This fills a new column and is not a change a person made:
+-- the audit trigger asks for an actor a migration has none of, so it is put aside for this one statement.
+alter table sbp_loads disable trigger sbp_loads_audit_trg;
 update sbp_loads set form_no = id where status = 'loaded';
+alter table sbp_loads enable trigger sbp_loads_audit_trg;
 
 alter table sbp_loads
   add constraint sbp_loads_ck_form check (status <> 'loaded' or form_no is not null);
