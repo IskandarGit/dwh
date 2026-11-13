@@ -507,6 +507,62 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
                 .isZero();
     }
 
+    /**
+     * The storage keeps one file per content, so the file of a load may belong to someone else as well: to another
+     * load that is not loaded yet, or to a record of another module. Loading must neither take the file away from
+     * them nor fail because the storage refuses to remove it.
+     */
+    @Test
+    @DisplayName("загрузка: файл, который нужен ещё кому-то, остаётся в хранилище, а загрузка проходит")
+    void sharedFileStaysInStorage() throws Exception {
+        Session admin = login(adminLogin);
+        byte[] file = workbook();
+        long first = ((Number) read(upload(admin, "TEST общий 1.xlsx", file), "$.id")).longValue();
+        long second = ((Number) read(upload(admin, "TEST общий 2.xlsx", file), "$.id")).longValue();
+        UUID fileId = fileOf(first);
+        assertThat(fileOf(second)).as("the storage keeps one file per content").isEqualTo(fileId);
+
+        var loaded = send(admin, post(BASE + "/" + first + "/load?lang=ru"), null);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
+        assertThat(filesStored(fileId)).as("the other load still reads the file").isEqualTo(1);
+        var other = sendGet(admin, BASE + "/" + second);
+        assertThat(other.getStatus()).as(other.getContentAsString()).isEqualTo(200);
+        assertThat(other.getContentAsString()).as("the sheet of the other load is still shown").contains("sheetView");
+
+        String holder = "sbp_test_file_holder_" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.sql("create table " + holder + " (file_id uuid not null references mf_files (id))").update();
+        try {
+            jdbc.sql("insert into " + holder + " (file_id) values (:file)").param("file", fileId).update();
+            var kept = send(admin, post(BASE + "/" + second + "/load?lang=ru"), null);
+            assertThat(kept.getStatus())
+                    .as("a file the storage does not let go is not a reason to refuse the load: "
+                            + kept.getContentAsString())
+                    .isEqualTo(200);
+            assertThat((String) read(kept, "$.status")).isEqualTo("loaded");
+            assertThat(filesStored(fileId)).as("the record of another module keeps its file").isEqualTo(1);
+            assertThat((String) read(sendGet(admin, BASE + "/" + second + "/check?lang=ru"), "$.status"))
+                    .isEqualTo("loaded");
+        } finally {
+            jdbc.sql("drop table if exists " + holder).update();
+        }
+        assertThat(send(admin, delete(BASE + "/" + first), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + second), null).getStatus()).isEqualTo(204);
+    }
+
+    private UUID fileOf(long loadId) {
+        return jdbc.sql("select file_id from sbp_loads where id = :id")
+                .param("id", loadId)
+                .query(UUID.class)
+                .single();
+    }
+
+    private long filesStored(UUID fileId) {
+        return jdbc.sql("select count(*) from mf_files where id = :id")
+                .param("id", fileId)
+                .query(Long.class)
+                .single();
+    }
+
     private MockHttpServletResponse mvcGet(Session s, String url) throws Exception {
         return mvc.perform(get(url).cookie(s.session(), s.csrf())).andReturn().getResponse();
     }

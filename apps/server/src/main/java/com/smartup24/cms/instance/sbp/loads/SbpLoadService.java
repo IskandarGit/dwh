@@ -30,6 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -53,6 +54,7 @@ public class SbpLoadService {
     private final MfFileService files;
     private final AuditActorContext actors;
     private final TransactionTemplate tx;
+    private final TransactionTemplate apart;
 
     public SbpLoadService(
             SbpLoadRepository loads,
@@ -65,6 +67,8 @@ public class SbpLoadService {
         this.files = files;
         this.actors = actors;
         this.tx = tx;
+        this.apart = new TransactionTemplate(Objects.requireNonNull(tx.getTransactionManager()));
+        this.apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
     /** A file as it came from the form. */
@@ -194,8 +198,14 @@ public class SbpLoadService {
             return;
         }
         long id = load.id();
+        // The storage keeps one file per content: another load that is not loaded yet may read the same file.
+        if (loads.fileInUse(fileId)) {
+            return;
+        }
         try {
-            files.deleteFile(fileId, userId, true);
+            // On its own savepoint: a file that a record of another module holds is refused by the database, and
+            // that refusal must not spoil the transaction the request may be running in.
+            apart.executeWithoutResult(status -> files.deleteFile(fileId, userId, true));
         } catch (RuntimeException leftBehind) {
             // The load is gone either way; a file the storage did not let this person remove costs disk, and the
             // log says which one.

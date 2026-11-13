@@ -89,6 +89,14 @@ public class SbpLoadRepository {
         return jdbc.sql("select count(*) from sbp_loads").query(Long.class).single();
     }
 
+    /** Whether some load still reads this file: the storage keeps one file per content, so loads may share it. */
+    public boolean fileInUse(UUID fileId) {
+        return jdbc.sql("select exists (select 1 from sbp_loads where file_id = :file)")
+                .param("file", fileId)
+                .query(Boolean.class)
+                .single();
+    }
+
     public Optional<Load> find(long id) {
         return jdbc.sql("select " + COLUMNS + " from sbp_loads where id = :id")
                 .param("id", id)
