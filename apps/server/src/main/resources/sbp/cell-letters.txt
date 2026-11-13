@@ -1,0 +1,13 @@
+# Letters a person may type in a cell address from another keyboard layout: they look like the Latin letters of
+# Excel columns. One pair per line: <typed letter>=<Latin letter>.
+А=A
+В=B
+С=C
+Е=E
+Н=H
+К=K
+М=M
+О=O
+Р=P
+Т=T
+Х=X

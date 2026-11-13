@@ -129,6 +129,8 @@
   }, {
     "name" : "report-mailing-controller"
   }, {
+    "name" : "sbp-load-controller"
+  }, {
     "name" : "sbp-ref-controller"
   }, {
     "name" : "sbp-ref-import-controller"
@@ -315,7 +317,7 @@
     "/api/v1/announcements" : {
       "post" : {
         "description" : "Adds an announcement.",
-        "operationId" : "create_7",
+        "operationId" : "create_8",
         "parameters" : [ {
           "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
           "in" : "header",
@@ -1985,7 +1987,7 @@
     "/api/v1/dashboards" : {
       "get" : {
         "description" : "Returns owned and active-role-shared dashboard summaries. The default limit is 20 and maximum 100; all access is checked for the current reader.",
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "limit",
@@ -2029,7 +2031,7 @@
       },
       "post" : {
         "description" : "Creates an owned dashboard containing up to 12 distinct accessible saved reports. Names are unique per owner; each owner may create at most 20 dashboards. Returns Location and ETag.",
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8411,7 +8413,7 @@
     "/api/v1/form-meta/{code}" : {
       "get" : {
         "description" : "The fields, layout and rules of an entity form, built from its declaration; the entity's own right is checked.",
-        "operationId" : "get_7",
+        "operationId" : "get_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "code",
@@ -9414,7 +9416,7 @@
     "/api/v1/iam/org-units" : {
       "get" : {
         "description" : "The organisation structure as a flat list of units.",
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "responses" : {
           "200" : {
             "content" : {
@@ -9445,7 +9447,7 @@
       },
       "post" : {
         "description" : "Adds a unit to the organisation structure.",
-        "operationId" : "create_5",
+        "operationId" : "create_6",
         "parameters" : [ {
           "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
           "in" : "header",
@@ -11304,7 +11306,7 @@
     "/api/v1/list-views/{listCode}" : {
       "get" : {
         "description" : "The owner's saved views of a list: table views by default, or requested reports and widgets. Stored report state is revalidated for the current viewer before it is returned.",
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "listCode",
@@ -11354,7 +11356,7 @@
       },
       "post" : {
         "description" : "Saves a named view after validating its state and current field access. Returns Location and ETag.",
-        "operationId" : "create_4",
+        "operationId" : "create_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "listCode",
@@ -12662,7 +12664,7 @@
     "/api/v1/query-meta/{code}" : {
       "get" : {
         "description" : "The fields, filters, sorts and defaults of a registry list, including custom fields; the list's own right is checked.",
-        "operationId" : "get_6",
+        "operationId" : "get_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "code",
@@ -13587,7 +13589,7 @@
     "/api/v1/report-views" : {
       "get" : {
         "description" : "Returns owned and role-shared reports with current visible fields: the reports catalog. Narrowed by list, a part of the name (any case), ownership (mine or shared) and kind. The default limit is 20, maximum 100. An incomplete or empty page can still have a next cursor when inaccessible definitions are omitted.",
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "listCode",
@@ -13703,7 +13705,7 @@
     "/api/v1/report-widgets" : {
       "get" : {
         "description" : "The viewer's widgets for the dashboard, at most 12, over the entities the viewer may see.",
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "responses" : {
           "200" : {
             "content" : {
@@ -13763,6 +13765,297 @@
         },
         "summary" : "Export tasks",
         "tags" : [ "report-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads" : {
+      "get" : {
+        "description" : "The loads of data files, the newest first, a page at a time.",
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KeysetPageLoadItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "List data loads",
+        "tags" : [ "sbp-load-controller" ]
+      },
+      "post" : {
+        "description" : "Takes an xlsx file and starts a load with it. The file is kept as it came. The first sheet is chosen at once when it holds anything, and its header is looked for.",
+        "operationId" : "create_4",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadResponse"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Bring a data file",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}" : {
+      "delete" : {
+        "description" : "Removes a load that is not finished, with its file.",
+        "operationId" : "delete_5",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Remove a data load",
+        "tags" : [ "sbp-load-controller" ]
+      },
+      "get" : {
+        "description" : "The load with the sheets of its file and, when a sheet is chosen, the top of the sheet, the place of the header and the columns by it.",
+        "operationId" : "get_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Get a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/header" : {
+      "put" : {
+        "description" : "Sets where the header of the chosen sheet is: its first cell and its last row. The rows above and the columns to the left do not go into the load.",
+        "operationId" : "setHeader",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HeaderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Set the header of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/sheet" : {
+      "put" : {
+        "description" : "Chooses a sheet of the file and looks for its header. A sheet that holds nothing is refused.",
+        "operationId" : "chooseSheet",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SheetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Choose the sheet of a data load",
+        "tags" : [ "sbp-load-controller" ]
       }
     },
     "/api/v1/sbp/refs" : {
@@ -18297,7 +18590,7 @@
     "/api/v1/upl/units" : {
       "get" : {
         "description" : "The units of measure.",
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "responses" : {
           "200" : {
             "content" : {
@@ -19201,6 +19494,31 @@
           "userId" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "Column" : {
+        "type" : "object",
+        "properties" : {
+          "examples" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "filled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -21651,6 +21969,81 @@
           }
         }
       },
+      "Grid" : {
+        "type" : "object",
+        "properties" : {
+          "letters" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "moreColumns" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "moreRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GridRow"
+            }
+          }
+        }
+      },
+      "GridRow" : {
+        "type" : "object",
+        "properties" : {
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "rowNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "HeaderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "firstCell" : {
+            "type" : "string"
+          },
+          "lastRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "HeaderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "firstCell" : {
+            "type" : "string"
+          },
+          "firstColumn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "HistoryEntry" : {
         "type" : "object",
         "properties" : {
@@ -22029,6 +22422,30 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/HistoryEntry"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "totalEstimated" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalExact" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "KeysetPageLoadItem" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoadItem"
             }
           },
           "nextCursor" : {
@@ -22562,6 +22979,59 @@
           "maxLimit" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "LoadItem" : {
+        "type" : "object",
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "modifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LoadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "fileSize" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "sheetView" : {
+            "$ref" : "#/components/schemas/SheetResponse"
+          },
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "status" : {
+            "type" : "string"
           }
         }
       },
@@ -25824,6 +26294,42 @@
             "items" : {
               "type" : "string"
             }
+          }
+        }
+      },
+      "SheetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "sheet" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SheetResponse" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Column"
+            }
+          },
+          "dataRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "grid" : {
+            "$ref" : "#/components/schemas/Grid"
+          },
+          "guess" : {
+            "$ref" : "#/components/schemas/HeaderResponse"
+          },
+          "header" : {
+            "$ref" : "#/components/schemas/HeaderResponse"
+          },
+          "lastRow" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

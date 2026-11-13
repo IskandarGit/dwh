@@ -461,3 +461,55 @@ ui-page-header {
 .sbp-import-done--warn {
   border-color: var(--warning);
 }
+
+/* --- loading a data file: the top of the sheet as Excel shows it */
+.sbp-toolbar--end {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.sbp-grid {
+  max-height: 26rem;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.sbp-grid table {
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.sbp-grid th,
+.sbp-grid td {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.sbp-grid th {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-weight: 400;
+  text-align: center;
+}
+
+.sbp-grid thead th {
+  position: sticky;
+  top: 0;
+}
+
+.sbp-grid__header td {
+  background: var(--bg-active);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.sbp-grid__skip td,
+.sbp-grid td.sbp-grid__left {
+  background: var(--bg-surface);
+  color: var(--text-light);
+  font-weight: 400;
+}

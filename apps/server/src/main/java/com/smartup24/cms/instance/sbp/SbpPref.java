@@ -9,6 +9,32 @@ public final class SbpPref {
     public static final String ACTION_EDIT = "edit";
     public static final String ACTION_ARCHIVE = "archive";
 
+    /** The rights of data loads: "view" and "edit" of {@link #FORM_LOADS}. */
+    public static final String FORM_LOADS = "sbp.loads";
+
+    /** The header of a sheet is looked for, and may be set, within this many first rows. */
+    public static final int HEADER_WINDOW_ROWS = 500;
+
+    /** A header is at most this many rows tall. */
+    public static final int HEADER_MAX_ROWS = 20;
+
+    /** How many rows under the header the screen of the header shows. */
+    public static final int GRID_DATA_ROWS = 5;
+
+    /** How many rows the screen shows while no header is set. */
+    public static final int GRID_ROWS_NO_HEADER = 30;
+
+    /** How many columns of a sheet the screen of the header shows at most. */
+    public static final int GRID_MAX_COLUMNS = 200;
+
+    /** A cell text longer than this is cut on the screen of the header. */
+    public static final int GRID_CELL_CHARS = 40;
+
+    /** How many different values of a column are shown as its examples. */
+    public static final int COLUMN_EXAMPLES = 3;
+
+    public static final int FILE_NAME_MAX = 500;
+
     /** Limits of a reference book, the same as on its screen. */
     public static final int CODE_LEN_MAX = 50;
 

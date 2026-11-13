@@ -1,0 +1,81 @@
+package com.smartup24.cms.instance.sbp.loads;
+
+import com.smartup24.cms.core.error.ErrorCode;
+import com.smartup24.cms.instance.common.error.ApiException;
+import java.util.List;
+import java.util.Map;
+
+/** The errors of data loads: one catalog key {@code error.sbp.<name>} per reason, shown on the screen as it is. */
+public final class SbpLoadErrors {
+
+    private SbpLoadErrors() {}
+
+    public static ApiException notFound() {
+        return ApiException.notFound(ErrorCode.NOT_FOUND, "error.sbp.load_not_found");
+    }
+
+    public static ApiException fileRequired() {
+        return ApiException.validation("error.sbp.load_file_required", Map.of(), List.of());
+    }
+
+    public static ApiException notXlsx() {
+        return ApiException.validation("error.sbp.load_not_xlsx", Map.of(), List.of());
+    }
+
+    public static ApiException fileNameTooLong(int max) {
+        return ApiException.validation("error.sbp.load_file_name_too_long", Map.of("len", max), List.of());
+    }
+
+    public static ApiException unreadable() {
+        return ApiException.validation("error.sbp.load_unreadable", Map.of(), List.of());
+    }
+
+    public static ApiException noSheets() {
+        return ApiException.validation("error.sbp.load_no_sheets", Map.of(), List.of());
+    }
+
+    public static ApiException sheetMissing(String sheet) {
+        return ApiException.validation("error.sbp.load_sheet_missing", Map.of("sheet", sheet), List.of());
+    }
+
+    public static ApiException sheetEmpty(String sheet) {
+        return ApiException.validation("error.sbp.load_sheet_empty", Map.of("sheet", sheet), List.of());
+    }
+
+    public static ApiException sheetRequired() {
+        return ApiException.validation("error.sbp.load_sheet_required", Map.of(), List.of());
+    }
+
+    public static ApiException headerCellInvalid(String cell) {
+        return ApiException.validation("error.sbp.load_header_cell_invalid", Map.of("cell", cell), List.of());
+    }
+
+    public static ApiException headerLastRowInvalid(int first) {
+        return ApiException.validation("error.sbp.load_header_last_row_invalid", Map.of("first", first), List.of());
+    }
+
+    public static ApiException headerTooTall(int max) {
+        return ApiException.validation("error.sbp.load_header_too_tall", Map.of("max", max), List.of());
+    }
+
+    public static ApiException headerTooLow(int max) {
+        return ApiException.validation("error.sbp.load_header_too_low", Map.of("max", max), List.of());
+    }
+
+    public static ApiException headerOutside(String lastCell) {
+        return ApiException.validation("error.sbp.load_header_outside", Map.of("last", lastCell), List.of());
+    }
+
+    public static ApiException headerNoNames(String cell, int last) {
+        return ApiException.validation(
+                "error.sbp.load_header_no_names", Map.of("cell", cell, "last", last), List.of());
+    }
+
+    public static ApiException cursorInvalid() {
+        return ApiException.validation("error.sbp.cursor_invalid", Map.of(), List.of());
+    }
+
+    public static ApiException limitRange(int max) {
+        return ApiException.validation("error.sbp.limit_range", Map.of("max", max), List.of());
+    }
+}

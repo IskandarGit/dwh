@@ -10,8 +10,10 @@ export const sbpRefMatcher: UrlMatcher = (segments) => {
 };
 
 const canView = [moduleActiveGuard('sbp'), permissionGuard('sbp.refs', 'view')];
+const canViewLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'view')];
+const canEditLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'edit')];
 
-/** The screens of module sbp: reference books, and the places of "data" and "reports" that come next. */
+/** The screens of module sbp: reference books, data loads, and the place of "reports" that comes next. */
 export const SBP_ROUTES: Routes = [
   {
     path: 'sbp/refs',
@@ -33,9 +35,20 @@ export const SBP_ROUTES: Routes = [
   {
     path: 'sbp/data',
     pathMatch: 'full',
-    canActivate: canView,
-    data: { titleKey: 'sbp.nav.data', icon: 'upload_file' },
-    loadComponent: () => import('./sbp-stub.component').then((m) => m.SbpStubComponent),
+    canActivate: canViewLoads,
+    loadComponent: () => import('./data/data-list.component').then((m) => m.SbpDataListComponent),
+  },
+  {
+    path: 'sbp/data/upload',
+    pathMatch: 'full',
+    canActivate: canEditLoads,
+    loadComponent: () => import('./data/upload.component').then((m) => m.SbpUploadComponent),
+  },
+  {
+    path: 'sbp/data/upload/:id',
+    pathMatch: 'full',
+    canActivate: canEditLoads,
+    loadComponent: () => import('./data/upload.component').then((m) => m.SbpUploadComponent),
   },
   {
     path: 'sbp/reports',

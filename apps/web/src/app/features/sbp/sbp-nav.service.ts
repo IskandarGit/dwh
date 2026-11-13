@@ -49,7 +49,13 @@ export class SbpNavService {
       titleKey: 'sbp.nav.section',
       items: [
         { id: SBP_REFS_NAV_ID, labelKey: 'sbp.nav.refs', icon: 'menu_book', permission: this.canView, children },
-        { id: 'sbp-data', route: '/sbp/data', labelKey: 'sbp.nav.data', icon: 'upload_file', permission: this.canView },
+        {
+          id: 'sbp-data',
+          route: '/sbp/data',
+          labelKey: 'sbp.nav.data',
+          icon: 'upload_file',
+          permission: this.canViewLoads,
+        },
         {
           id: 'sbp-reports',
           route: '/sbp/reports',
@@ -63,6 +69,8 @@ export class SbpNavService {
 
   private readonly canView = (): boolean => this.permissions.canView('sbp.refs') && this.modules.isModuleActive('sbp');
   private readonly canCreate = (): boolean => this.canView() && this.permissions.canCreate('sbp.refs');
+  private readonly canViewLoads = (): boolean =>
+    this.permissions.canView('sbp.loads') && this.modules.isModuleActive('sbp');
 
   constructor() {
     // The submenu lists the books, so they are read as soon as the person is known to see them.
