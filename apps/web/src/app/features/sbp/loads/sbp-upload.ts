@@ -1,12 +1,23 @@
 import { SbpHeaderPlace, SbpLoad, SbpSheetView } from '../sbp-loads.api';
 
-/** The steps of the wizard that are built: the file with its sheet, the place of the header, the columns. */
-export type SbpUploadStep = 1 | 2 | 3;
+/** The steps of the wizard: the file with its sheet, the place of the header, the columns, the check and loading. */
+export type SbpUploadStep = 1 | 2 | 3 | 4;
 
-/** All the steps the wizard will have; the ones after {@link SBP_UPLOAD_BUILT} are shown but closed. */
 export const SBP_UPLOAD_STEPS = ['file', 'header', 'columns', 'check'] as const;
 
-export const SBP_UPLOAD_BUILT = 3;
+/** The step of the check: the only one a load keeps once its rows are loaded. */
+export const SBP_UPLOAD_CHECK: SbpUploadStep = 4;
+
+/**
+ * Whether a step can be opened. A load whose rows are loaded keeps only the check; a draft opens the header once a
+ * sheet is chosen, and the columns and the check once the header is set.
+ */
+export function canOpenStep(load: SbpLoad | null, step: number): boolean {
+  if (load?.status === 'loaded') return step === SBP_UPLOAD_CHECK;
+  if (step === 1) return true;
+  if (step === 2) return canOpenHeaderStep(load);
+  return (step === 3 || step === SBP_UPLOAD_CHECK) && headerIsSet(load);
+}
 
 /** Whether a person moved the header from where the program found it. */
 export function headerMoved(view: SbpSheetView): boolean {

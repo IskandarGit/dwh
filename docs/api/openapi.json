@@ -13866,7 +13866,7 @@
     },
     "/api/v1/sbp/loads/{id}" : {
       "delete" : {
-        "description" : "Removes a load that is not finished, with its file.",
+        "description" : "Removes a load with its rows and, while it is a draft, its file.",
         "operationId" : "delete_5",
         "parameters" : [ {
           "in" : "path",
@@ -13939,6 +13939,60 @@
           }
         },
         "summary" : "Get a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/check" : {
+      "get" : {
+        "description" : "How many rows are read, how many are loaded and which are not, each with its reason: a code that is not in its reference book, an empty code, a text in place of a number or a date, no date of the period. With it come the values to add to the books, the sums against the total of the file and the ways to tell the period. The answer is worked out anew every time.",
+        "operationId" : "check_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "all",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Check the rows of a data load",
         "tags" : [ "sbp-load-controller" ]
       }
     },
@@ -14138,6 +14192,173 @@
           }
         },
         "summary" : "Set the header of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/load" : {
+      "post" : {
+        "description" : "Keeps the rows of the chosen sheet by the columns that are loaded and lets the file go. After that the load cannot be set up anew; its check stays true to the reference books.",
+        "operationId" : "load",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Load the rows of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/period" : {
+      "put" : {
+        "description" : "Sets where the period of the rows comes from: the months of the header, a date column or the day of loading.",
+        "operationId" : "setPeriod",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PeriodRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Set the period source of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
+    "/api/v1/sbp/loads/{id}/rejected" : {
+      "get" : {
+        "description" : "An Excel file: the number of each row that is not loaded, the reason and its cells.",
+        "operationId" : "rejected",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Download the rows of a data load that are not loaded",
         "tags" : [ "sbp-load-controller" ]
       }
     },
@@ -19620,6 +19841,20 @@
           }
         }
       },
+      "CalcColumn" : {
+        "type" : "object",
+        "properties" : {
+          "formula" : {
+            "$ref" : "#/components/schemas/Formula"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "ChangePasswordDto" : {
         "type" : "object",
         "properties" : {
@@ -19666,6 +19901,101 @@
           "userId" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "CheckView" : {
+        "type" : "object",
+        "properties" : {
+          "blocked" : {
+            "type" : "string"
+          },
+          "calc" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CalcColumn"
+            }
+          },
+          "columnNames" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "conflicts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Conflict"
+            }
+          },
+          "cut" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cuts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Cut"
+            }
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LinkView"
+            }
+          },
+          "loadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "loaded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "otherCutRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "period" : {
+            "$ref" : "#/components/schemas/Period"
+          },
+          "problems" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          },
+          "read" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rejected" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RejectedRow"
+            }
+          },
+          "rejectedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "totalCheck" : {
+            "$ref" : "#/components/schemas/TotalCheck"
+          },
+          "totals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Total"
+            }
           }
         }
       },
@@ -22170,6 +22500,37 @@
           }
         }
       },
+      "Formula" : {
+        "type" : "object",
+        "properties" : {
+          "a" : {
+            "type" : "string"
+          },
+          "b" : {
+            "type" : "string"
+          },
+          "cols" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "ok" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pct" : {
+            "type" : "boolean"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "FormulaNode" : {
         "type" : "object",
         "additionalProperties" : false,
@@ -22624,6 +22985,17 @@
           },
           "verification" : {
             "$ref" : "#/components/schemas/VerificationSummary"
+          }
+        }
+      },
+      "KeyValue" : {
+        "type" : "object",
+        "properties" : {
+          "letters" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
           }
         }
       },
@@ -23260,6 +23632,56 @@
           }
         }
       },
+      "LinkView" : {
+        "type" : "object",
+        "properties" : {
+          "bookId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bookName" : {
+            "type" : "string"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "byName" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "col" : {
+            "type" : "string"
+          },
+          "empty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "found" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Missing"
+            }
+          },
+          "missingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "missingRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "noneFound" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ListMeta" : {
         "type" : "object",
         "properties" : {
@@ -23824,6 +24246,21 @@
           },
           "section" : {
             "type" : "string"
+          }
+        }
+      },
+      "Missing" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "lostZero" : {
+            "type" : "boolean"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -25105,6 +25542,42 @@
           }
         }
       },
+      "Period" : {
+        "type" : "object",
+        "properties" : {
+          "byDefault" : {
+            "type" : "string"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodOption"
+            }
+          },
+          "selected" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PeriodOption" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PeriodRequest" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string"
+          }
+        }
+      },
       "PermissionChoice" : {
         "type" : "object",
         "properties" : {
@@ -25140,6 +25613,34 @@
           },
           "result" : {
             "$ref" : "#/components/schemas/SearchResult"
+          }
+        }
+      },
+      "Problem" : {
+        "type" : "object",
+        "properties" : {
+          "col" : {
+            "type" : "string"
+          },
+          "fb" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rowNos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "why" : {
+            "type" : "string"
           }
         }
       },
@@ -25496,6 +25997,30 @@
           "sortOrder" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "RejectedRow" : {
+        "type" : "object",
+        "properties" : {
+          "col" : {
+            "type" : "string"
+          },
+          "keys" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KeyValue"
+            }
+          },
+          "rowNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
           }
         }
       },
@@ -29710,6 +30235,52 @@
           },
           "why" : {
             "$ref" : "#/components/schemas/Why"
+          }
+        }
+      },
+      "TotalCheck" : {
+        "type" : "object",
+        "properties" : {
+          "bad" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cols" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TotalCol"
+            }
+          },
+          "rowNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "TotalCol" : {
+        "type" : "object",
+        "properties" : {
+          "col" : {
+            "type" : "string"
+          },
+          "file" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "loaded" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ok" : {
+            "type" : "boolean"
+          },
+          "rejected" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "sum" : {
+            "type" : "number",
+            "format" : "double"
           }
         }
       },

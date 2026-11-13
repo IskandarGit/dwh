@@ -40,6 +40,18 @@
     @if (notice(); as message) {
       <smt-alert [smtTone]="message.tone" data-testid="sbp-ref-notice">{{ message.text }}</smt-alert>
     }
+    @if (fromLoad(); as loadId) {
+      <p>
+        <a
+          class="sbp-link"
+          data-testid="sbp-ref-back-to-load"
+          [routerLink]="['/sbp/data/upload', loadId]"
+          [queryParams]="{ step: 'check' }"
+        >
+          {{ 'sbp.check.back_to_load' | t }}
+        </a>
+      </p>
+    }
 
     <section class="sbp-card" [attr.aria-label]="'sbp.rows.title' | t">
       <div class="sbp-card__head">

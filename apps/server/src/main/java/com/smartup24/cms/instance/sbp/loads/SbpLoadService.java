@@ -91,7 +91,7 @@ public class SbpLoadService {
 
     public LoadView get(long id) {
         Load load = require(id);
-        if (load.sheet() == null) {
+        if (load.sheet() == null || !load.draft()) {
             return new LoadView(load, null);
         }
         try (Spooled file = stored(load)) {
@@ -134,7 +134,7 @@ public class SbpLoadService {
 
     /** Chooses the sheet and looks for its header; a sheet that holds nothing is refused. */
     public LoadView chooseSheet(long id, @Nullable String sheetName, long userId) {
-        Load load = require(id);
+        Load load = requireDraft(id);
         String sheet = sheetName == null ? "" : sheetName;
         if (!load.sheets().contains(sheet)) {
             throw SbpLoadErrors.sheetMissing(sheet);
@@ -155,7 +155,7 @@ public class SbpLoadService {
      * lie on the sheet, within the rows where a header is looked for, and hold a name for at least one column.
      */
     public LoadView setHeader(long id, @Nullable String firstCell, @Nullable Integer lastRow, long userId) {
-        Load load = require(id);
+        Load load = requireDraft(id);
         String sheet = load.sheet();
         if (sheet == null) {
             throw SbpLoadErrors.sheetRequired();
@@ -180,12 +180,22 @@ public class SbpLoadService {
         }
     }
 
-    /** Removes a draft together with its file in the storage. */
+    /** Removes a load with its rows; a draft — together with its file in the storage. */
     public void delete(long id, long userId) {
         Load load = require(id);
         inTransaction(userId, actor -> loads.delete(id));
+        dropFile(load, userId);
+    }
+
+    /** Lets the file of a load go from the storage. */
+    void dropFile(Load load, long userId) {
+        java.util.UUID fileId = load.fileId();
+        if (fileId == null) {
+            return;
+        }
+        long id = load.id();
         try {
-            files.deleteFile(load.fileId(), userId, true);
+            files.deleteFile(fileId, userId, true);
         } catch (RuntimeException leftBehind) {
             // The load is gone either way; a file the storage did not let this person remove costs disk, and the
             // log says which one.
@@ -195,6 +205,15 @@ public class SbpLoadService {
 
     Load require(long id) {
         return loads.find(id).orElseThrow(SbpLoadErrors::notFound);
+    }
+
+    /** A load whose rows are not loaded yet: only such a one can be set up. */
+    Load requireDraft(long id) {
+        Load load = require(id);
+        if (!load.draft()) {
+            throw SbpLoadErrors.alreadyLoaded();
+        }
+        return load;
     }
 
     /** Gives the file of a load to a reader as a file on disk, for as long as the reader works. */
@@ -295,7 +314,11 @@ public class SbpLoadService {
     }
 
     private Spooled stored(Load load) {
-        try (FileDownloadStream file = files.downloadFile(load.fileId())) {
+        java.util.UUID fileId = load.fileId();
+        if (fileId == null) {
+            throw SbpLoadErrors.alreadyLoaded();
+        }
+        try (FileDownloadStream file = files.downloadFile(fileId)) {
             return Spooled.of(file.inputStream());
         } catch (IOException failure) {
             throw new UncheckedIOException("The file of load " + load.id() + " cannot be read from the storage", failure);

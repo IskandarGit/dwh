@@ -123,7 +123,7 @@ public class SbpLoadColumnsService {
     public record Edit(@Nullable Integer cut, @Nullable List<ColumnEdit> columns) {}
 
     public ColumnsView get(long id) {
-        Load load = files.require(id);
+        Load load = files.requireDraft(id);
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
             SbpBooks books = books();
@@ -135,7 +135,7 @@ public class SbpLoadColumnsService {
 
     /** Applies what a person changed and keeps the columns. */
     public ColumnsView change(long id, Edit edit, long userId) {
-        Load load = files.require(id);
+        Load load = files.requireDraft(id);
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
             SbpBooks books = books();
@@ -158,12 +158,12 @@ public class SbpLoadColumnsService {
 
     /** Forgets what a person changed: back to the guess of the program. */
     public ColumnsView reset(long id, long userId) {
-        files.require(id);
+        files.requireDraft(id);
         inTransaction(userId, actor -> loads.markup(id, null, null, actor.name()));
         return get(id);
     }
 
-    private Sheet sheet(Load load, java.nio.file.Path file) {
+    Sheet sheet(Load load, java.nio.file.Path file) {
         String name = load.sheet();
         Header header = load.header();
         if (name == null || header == null) {
@@ -352,7 +352,7 @@ public class SbpLoadColumnsService {
                 options(books));
     }
 
-    private static List<Conflict> conflicts(List<Column> columns, SbpBooks books) {
+    static List<Conflict> conflicts(List<Column> columns, SbpBooks books) {
         Map<List<Long>, List<String>> groups = new LinkedHashMap<>();
         for (Column column : columns) {
             Target target = column.hidden() ? null : Target.of(column.role());

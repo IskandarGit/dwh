@@ -40,7 +40,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
-/** HTTP check of the first steps of a data load: the file, the sheet, the header, the columns. Only TEST data. */
+/**
+ * HTTP check of a data load: the file, the sheet, the header, the columns, the check of the rows and the loading.
+ * Only TEST data.
+ */
 class SbpLoadControllerTest extends EmbeddedPostgresTest {
 
     private static final String BASE = "/api/v1/sbp/loads";
@@ -381,6 +384,133 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
      * C3:D3, E3:E4), three rows of data, and a stray value in column G without a name. "TEST числа": numbers only.
      * "TEST пустой": nothing.
      */
+    @Test
+    @DisplayName("проверка и загрузка: отклонённая строка с причиной, период, Excel, загрузка, пересчёт после правки справочника")
+    void checkAndLoad() throws Exception {
+        Session admin = login(adminLogin);
+        Session reader = login(readerLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", "Отделение (TEST " + suffix + ")");
+        book.put("descr", "TEST");
+        book.put("codeLen", 5);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("columns", List.of());
+        var made = send(admin, post(REFS), book);
+        assertThat(made.getStatus()).as(made.getContentAsString()).isEqualTo(201);
+        long bookId = ((Number) read(made, "$.id")).longValue();
+        var first = send(
+                admin,
+                post(REFS + "/" + bookId + "/rows"),
+                Map.of("code", "F1", "name", "TEST филиал 1", "vals", Map.of()));
+        assertThat(first.getStatus()).as(first.getContentAsString()).isEqualTo(201);
+        long id = ((Number) read(upload(admin, "TEST свод.xlsx", workbook()), "$.id")).longValue();
+        String url = BASE + "/" + id;
+        var asLink = send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of(
+                "letters", "B", "role", "ref:" + bookId, "by", "name"))));
+        assertThat(asLink.getStatus()).as(asLink.getContentAsString()).isEqualTo(200);
+
+        var check = sendGet(admin, url + "/check?lang=ru");
+        assertThat((String) read(check, "$.status")).isEqualTo("draft");
+        assertThat((Integer) read(check, "$.read")).as("two rows of data and the row of totals").isEqualTo(3);
+        assertThat((Integer) read(check, "$.loaded")).isEqualTo(1);
+        assertThat((Integer) read(check, "$.rejectedCount")).isEqualTo(1);
+        assertThat((List<Integer>) read(check, "$.rejected[*].rowNo")).containsExactly(6);
+        assertThat((String) read(check, "$.rejected[0].why")).isEqualTo("not_found");
+        assertThat((String) read(check, "$.rejected[0].col")).isEqualTo("B");
+        assertThat((String) read(check, "$.rejected[0].text"))
+                .as("the reason in words names the value, the book and the column")
+                .contains("TEST филиал 2", "Отделение (TEST " + suffix + ")", "B «Филиал»");
+        assertThat((List<String>) read(check, "$.rejected[0].keys[*].letters")).containsExactly("B");
+        assertThat((List<String>) read(check, "$.links[0].missing[*].code")).containsExactly("TEST филиал 2");
+        assertThat((Integer) read(check, "$.links[0].missingRows")).isEqualTo(1);
+        assertThat((Integer) read(check, "$.links[0].found")).isEqualTo(1);
+        assertThat((List<Integer>) read(check, "$.totals[*].rowNo")).containsExactly(7);
+        assertThat((Integer) read(check, "$.totalCheck.rowNo")).isEqualTo(7);
+        assertThat((Integer) read(check, "$.totalCheck.bad"))
+                .as("the total of the file equals the sum of all the rows of data, loaded and not")
+                .isZero();
+        assertThat((List<String>) read(check, "$.totalCheck.cols[*].col")).containsExactly("C", "D");
+        assertThat((List<String>) read(check, "$.period.options[*].source"))
+                .as("the header names no month: the date column, then the day of loading")
+                .containsExactly("E", "load");
+        assertThat((String) read(check, "$.period.selected")).isEqualTo("E");
+
+        var period = send(admin, put(url + "/period"), Map.of("source", "load"));
+        assertThat(period.getStatus()).as(period.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(period, "$.period.selected")).isEqualTo("load");
+        assertRefused(send(admin, put(url + "/period"), Map.of("source", "C")), "error.sbp.load_period_invalid");
+
+        var excel = mvc.perform(get(url + "/rejected?lang=ru").cookie(admin.session(), admin.csrf()))
+                .andReturn()
+                .getResponse();
+        assertThat(excel.getStatus()).isEqualTo(200);
+        assertThat(excel.getContentType()).isEqualTo(XLSX);
+        assertThat(excel.getContentAsByteArray()).as("a zip of an xlsx file").startsWith((byte) 'P', (byte) 'K');
+
+        assertThat(send(reader, post(url + "/load"), null).getStatus())
+                .as("a reader checks but does not load")
+                .isEqualTo(403);
+        assertThat(sendGet(reader, url + "/check").getStatus()).isEqualTo(200);
+
+        var loaded = send(admin, post(url + "/load?lang=ru"), null);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(loaded, "$.status")).isEqualTo("loaded");
+        assertThat((Integer) read(loaded, "$.loaded")).isEqualTo(1);
+        assertThat((Integer) read(loaded, "$.rejectedCount")).isEqualTo(1);
+        assertThat((String) read(loaded, "$.period.selected")).isEqualTo("load");
+        assertThat(jdbc.sql("select count(*) from sbp_load_rows where load_id = :id")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single())
+                .as("every row under the header is kept, the row of totals too")
+                .isEqualTo(3);
+        assertThat(jdbc.sql("select count(*) from sbp_loads where id = :id and file_id is null and loaded_at is not null")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single())
+                .as("the file is let go once the rows are kept")
+                .isEqualTo(1);
+
+        assertRefused(send(admin, post(url + "/load"), null), "error.sbp.load_already_loaded");
+        assertRefused(
+                send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of("letters", "B", "role", "text")))),
+                "error.sbp.load_already_loaded");
+        var opened = sendGet(admin, url);
+        assertThat((String) read(opened, "$.status")).isEqualTo("loaded");
+        assertThat(opened.getContentAsString())
+                .as("the file is gone: the sheet is no longer shown")
+                .doesNotContain("sheetView");
+        assertThat((List<String>) read(sendGet(admin, BASE), "$.items[?(@.id == " + id + ")].status"))
+                .containsExactly("loaded");
+
+        var second = send(
+                admin,
+                post(REFS + "/" + bookId + "/rows"),
+                Map.of("code", "F2", "name", "TEST филиал 2", "vals", Map.of()));
+        assertThat(second.getStatus()).as(second.getContentAsString()).isEqualTo(201);
+        var again = sendGet(admin, url + "/check?lang=ru");
+        assertThat((Integer) read(again, "$.loaded"))
+                .as("the check is told anew: the code added to the book lets its row in")
+                .isEqualTo(2);
+        assertThat((Integer) read(again, "$.rejectedCount")).isZero();
+        assertThat((List<Object>) read(again, "$.links")).isEmpty();
+        assertRefused(
+                mvcGet(admin, url + "/rejected"), "error.sbp.load_no_rejected");
+
+        assertThat(send(admin, delete(url), null).getStatus()).isEqualTo(204);
+        assertThat(jdbc.sql("select count(*) from sbp_load_rows where load_id = :id")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+    }
+
+    private MockHttpServletResponse mvcGet(Session s, String url) throws Exception {
+        return mvc.perform(get(url).cookie(s.session(), s.csrf())).andReturn().getResponse();
+    }
+
     private static byte[] workbook() throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Workbook book = new Workbook(out, "sbp-test", "1.0");

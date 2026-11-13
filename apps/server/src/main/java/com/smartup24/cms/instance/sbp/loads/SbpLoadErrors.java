@@ -100,6 +100,26 @@ public final class SbpLoadErrors {
         return ApiException.validation("error.sbp.load_cut_invalid", Map.of("max", max), List.of());
     }
 
+    public static ApiException alreadyLoaded() {
+        return ApiException.validation("error.sbp.load_already_loaded", Map.of(), List.of());
+    }
+
+    public static ApiException nothingToLoad() {
+        return ApiException.validation("error.sbp.load_nothing_to_load", Map.of(), List.of());
+    }
+
+    public static ApiException rolesConflict(String letters) {
+        return ApiException.validation("error.sbp.load_roles_conflict", Map.of("cols", letters), List.of());
+    }
+
+    public static ApiException periodInvalid() {
+        return ApiException.validation("error.sbp.load_period_invalid", Map.of(), List.of());
+    }
+
+    public static ApiException noRejected() {
+        return ApiException.validation("error.sbp.load_no_rejected", Map.of(), List.of());
+    }
+
     public static ApiException cursorInvalid() {
         return ApiException.validation("error.sbp.cursor_invalid", Map.of(), List.of());
     }

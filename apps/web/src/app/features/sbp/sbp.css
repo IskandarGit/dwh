@@ -544,3 +544,43 @@ ui-page-header {
 .sbp-warn-text {
   color: var(--warning);
 }
+
+/* --- loading a data file: the check of the rows */
+.sbp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.sbp-tile {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.sbp-tile__label {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.sbp-tile__value {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.sbp-tile__value--sm {
+  font-size: 1.125rem;
+}
+
+.sbp-tile__value--ok {
+  color: var(--success);
+}
+
+.sbp-tile__value--warn {
+  color: var(--warning);
+}
+
+.sbp-tile__value--err {
+  color: var(--danger);
+}

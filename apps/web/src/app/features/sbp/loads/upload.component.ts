@@ -7,6 +7,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,12 +19,14 @@ import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { problemLines } from '../refs/sbp-ref-draft';
 import { SbpLoad, SbpLoadsApiService, SbpSheetView } from '../sbp-loads.api';
+import { SbpUploadCheckComponent } from './upload-check.component';
 import { SbpUploadColumnsComponent } from './upload-columns.component';
 import {
-  SBP_UPLOAD_BUILT,
+  SBP_UPLOAD_CHECK,
   SBP_UPLOAD_STEPS,
   SbpUploadStep,
   canOpenHeaderStep,
+  canOpenStep,
   headerIsSet,
   headerMoved,
   lastRowOf,
@@ -35,9 +38,10 @@ import {
 type Busy = 'file' | 'sheet' | 'header' | 'open';
 
 /**
- * The wizard that loads a data file, its first three steps: the file with its sheet, where the header and the
- * data are, and what every column holds. The server keeps the file as it came, the chosen sheet and the place of the header, so the wizard can
- * be left and opened again. The step after these is shown closed until it is built.
+ * The wizard that loads a data file: the file with its sheet, where the header and the data are, what every column
+ * holds, and the check with the loading itself. The server keeps the file as it came, the chosen sheet, the place
+ * of the header and the columns, so the wizard can be left and opened again. Once the rows are loaded, only the
+ * check stays open: the load cannot be set up anew.
  */
 @Component({
   selector: 'app-sbp-upload',
@@ -49,6 +53,7 @@ type Busy = 'file' | 'sheet' | 'header' | 'open';
     SMTAlertComponent,
     SMTButtonComponent,
     SbpUploadColumnsComponent,
+    SbpUploadCheckComponent,
   ],
   templateUrl: './upload.component.html',
   styleUrl: '../sbp.css',
@@ -58,6 +63,8 @@ export class SbpUploadComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly check = viewChild(SbpUploadCheckComponent);
+
   protected readonly load = signal<SbpLoad | null>(null);
   protected readonly step = signal<SbpUploadStep>(1);
   protected readonly busy = signal<Busy | null>(null);
@@ -65,10 +72,11 @@ export class SbpUploadComponent {
   /** The first cell and the last row of the header as typed; applied with the button. */
   protected readonly firstCell = signal('');
   protected readonly lastRow = signal('');
-  /** "Next" was pressed on the last built step: the screen says the next step is not built yet. */
-  protected readonly atEnd = signal(false);
   /** The step of the columns says whether a person may go on from it. */
   protected readonly columnsReady = signal(false);
+  /** The step of the check says whether the rows can be loaded. */
+  protected readonly checkReady = signal(false);
+  protected readonly isLoaded = computed(() => this.load()?.status === 'loaded');
 
   protected readonly view = computed<SbpSheetView | null>(() => this.load()?.sheetView ?? null);
   protected readonly canOpenHeader = computed(() => canOpenHeaderStep(this.load()));
@@ -82,7 +90,10 @@ export class SbpUploadComponent {
   );
 
   protected readonly steps = SBP_UPLOAD_STEPS;
-  protected readonly built = SBP_UPLOAD_BUILT;
+  protected readonly checkStep = SBP_UPLOAD_CHECK;
+
+  /** The address asks for the step of the check: a person comes back from a reference book. */
+  private readonly wantsCheck = inject(ActivatedRoute).snapshot.queryParamMap.get('step') === 'check';
 
   /** The id of the load in the address; null — a new file is being brought. */
   private readonly routeId = toSignal(
@@ -141,24 +152,21 @@ export class SbpUploadComponent {
   }
 
   protected canOpen(step: number): boolean {
-    return step === 1 || (step === 2 && this.canOpenHeader()) || (step === 3 && this.headerSet());
+    return canOpenStep(this.load(), step);
   }
 
   protected go(step: number): void {
     if (!this.canOpen(step) || this.busy()) return;
     this.step.set(step as SbpUploadStep);
-    this.atEnd.set(false);
     this.errors.set([]);
     this.showSavedPlace();
   }
 
   protected next(): void {
-    if (this.step() === 1) {
-      this.go(2);
-    } else if (this.step() === 2) {
-      this.go(3);
-    } else if (this.columnsReady()) {
-      this.atEnd.set(true);
+    if (this.step() === SBP_UPLOAD_CHECK) {
+      this.check()?.loadRows();
+    } else if (this.step() < 3 || this.columnsReady()) {
+      this.go(this.step() + 1);
     }
   }
 
@@ -169,7 +177,15 @@ export class SbpUploadComponent {
   protected nextDisabled(): boolean {
     if (this.busy()) return true;
     if (this.step() === 1) return !this.canOpenHeader();
-    return this.step() === 2 ? !this.headerSet() : !this.columnsReady();
+    if (this.step() === 2) return !this.headerSet();
+    return this.step() === 3 ? !this.columnsReady() : !this.checkReady();
+  }
+
+  /** The rows are loaded: the load is no longer a draft, and only the check stays open. */
+  protected onLoaded(): void {
+    const load = this.load();
+    if (load) this.load.set({ ...load, status: 'loaded', sheetView: null });
+    this.checkReady.set(false);
   }
 
   protected isLeft(column: number): boolean {
@@ -179,7 +195,8 @@ export class SbpUploadComponent {
 
   private open(id: number): void {
     this.run('open', this.api.get(id), (load) => {
-      if (canOpenHeaderStep(load)) this.step.set(2);
+      if (load.status === 'loaded' || (this.wantsCheck && headerIsSet(load))) this.step.set(SBP_UPLOAD_CHECK);
+      else if (canOpenHeaderStep(load)) this.step.set(2);
     });
   }
 
@@ -187,7 +204,6 @@ export class SbpUploadComponent {
   private run(kind: Busy, call: Observable<SbpLoad>, then?: (load: SbpLoad) => void): void {
     this.busy.set(kind);
     this.errors.set([]);
-    this.atEnd.set(false);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (load) => {
         this.busy.set(null);

@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
@@ -40,6 +40,7 @@ const OPTIONS_LIMIT = 1000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet,
+    RouterLink,
     TranslatePipe,
     UiPageHeaderComponent,
     SMTButtonComponent,
@@ -74,6 +75,9 @@ export class SbpRefPageComponent {
   /** The rows of the books the link columns point at, by column id. */
   protected readonly linkOptions = signal<Record<string, LinkOption[]>>({});
 
+  /** The load a person came from to add a code its file has: the way back to its check. */
+  protected readonly fromLoad = signal<number | null>(null);
+
   protected readonly setupOpen = signal(false);
   protected readonly setupDraft = signal<SbpStructureDraft>(emptyStructureDraft());
   protected readonly setupErrors = signal<string[]>([]);
@@ -102,7 +106,10 @@ export class SbpRefPageComponent {
     route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.refId = Number(params.get('id'));
       this.reset();
-      this.loadRef(route.snapshot.queryParamMap.get('addRow') === '1');
+      const query = route.snapshot.queryParamMap;
+      const load = Number(query.get('fromLoad'));
+      this.fromLoad.set(Number.isSafeInteger(load) && load > 0 ? load : null);
+      this.loadRef(query.get('addRow') === '1', (query.get('code') ?? '').trim());
     });
     this.store.ensureLoaded();
   }
@@ -330,7 +337,13 @@ export class SbpRefPageComponent {
     this.nextCursor = null;
   }
 
-  private loadRef(openNewRow: boolean): void {
+  /** A new row with the code a file has: the person fills in the rest. */
+  private addCode(code: string): void {
+    this.rowEdit.set({ rowId: null, code, name: '', vals: {}, errors: [], fields: new Set() });
+    this.notice.set({ tone: 'info', text: this.i18n.translate('sbp.check.add_hint', { code }) });
+  }
+
+  private loadRef(openNewRow: boolean, code = ''): void {
     this.api
       .get(this.refId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -339,6 +352,7 @@ export class SbpRefPageComponent {
           this.applyRef(ref);
           this.loadRows(true);
           if (openNewRow && this.canEdit()) this.addRow();
+          if (openNewRow && code && this.canEdit()) this.addCode(code);
         },
         error: (problem: ProblemDetail) => this.loadError.set(problemLines(problem).join('; ')),
       });

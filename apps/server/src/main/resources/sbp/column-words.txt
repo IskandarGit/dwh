@@ -41,3 +41,20 @@ look.alike=a:а,c:с,e:е,p:р,x:х,y:у,k:к,m:м,t:т,h:н,b:в
 # A word in Latin letters read as Cyrillic: pairs of letters first, then single letters.
 latin.pairs=sh:ш,ch:ч,ya:я,yu:ю,yo:ё,ts:ц
 latin.letters=a:а,b:б,d:д,e:е,f:ф,g:г,h:х,i:и,j:ж,k:к,l:л,m:м,n:н,o:о,p:п,q:к,r:р,s:с,t:т,u:у,v:в,x:х,y:й,z:з,c:ц,w:в
+
+# A floor of a header that names a month, January to December (regular expressions): the numbers under it are of that
+# month. A floor that names two months names none.
+month.1=январ|yanvar|(^|[^a-z])jan
+month.2=феврал|fevral|(^|[^a-z])feb
+month.3=(^|[^а-яё])март|(^|[^a-z])mart|(^|[^a-z])mar(?![a-z])
+month.4=апрел|aprel|(^|[^a-z])apr
+month.5=(^|[^а-яё])май(?![а-яё])|(^|[^a-z])may(?![a-z])
+month.6=(^|[^а-яё])июн|iyun|(^|[^a-z])jun
+month.7=(^|[^а-яё])июл|iyul|(^|[^a-z])jul
+month.8=август|avgust|(^|[^a-z])aug
+month.9=сентяб|sentabr|sentyabr|(^|[^a-z])sep
+month.10=октяб|oktabr|oktyabr|(^|[^a-z])oct
+month.11=нояб|noyabr|(^|[^a-z])nov
+month.12=декаб|dekabr|(^|[^a-z])dec
+# A floor of a header that names a quarter.
+quarter=(^|[^a-zа-яё0-9])(iv|i{1,3}|[1-4])[\s.\-]*(чорак|квартал|kvartal|chorak|q(?![a-zа-яё]))

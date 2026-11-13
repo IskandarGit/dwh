@@ -235,8 +235,8 @@
       <app-sbp-upload-columns [loadId]="current.id" (ready)="columnsReady.set($event)" />
     }
 
-    @if (atEnd()) {
-      <smt-alert smtTone="success" data-testid="sbp-upload-saved">{{ 'sbp.upload.next_later' | t }}</smt-alert>
+    @if (step() === checkStep && load(); as current) {
+      <app-sbp-upload-check [loadId]="current.id" (ready)="checkReady.set($event)" (done)="onLoaded()" />
     }
 
     <div class="sbp-dialog__foot">
@@ -246,14 +246,14 @@
       @if (step() === 2 && !headerSet()) {
         <span class="sbp-muted" data-testid="sbp-upload-header-unset">{{ 'sbp.upload.header_unset' | t }}</span>
       }
-      @if (step() > 1) {
+      @if (step() > 1 && !isLoaded()) {
         <button smt-button type="button" smtVariant="secondary" data-testid="sbp-upload-back" (click)="back()">
           {{ 'sbp.upload.back' | t }}
         </button>
       }
-      @if (atEnd()) {
+      @if (isLoaded()) {
         <a smt-button smtVariant="primary" routerLink="/sbp/data" data-testid="sbp-upload-to-list">
-          {{ 'sbp.upload.to_list' | t }}
+          {{ 'sbp.check.to_list' | t }}
         </a>
       } @else {
         <button
@@ -264,7 +264,7 @@
           [disabled]="nextDisabled()"
           (click)="next()"
         >
-          {{ 'sbp.upload.next' | t }}
+          {{ (step() === checkStep ? 'sbp.check.load' : 'sbp.upload.next') | t }}
         </button>
       }
     </div>

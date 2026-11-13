@@ -30,7 +30,9 @@
           @for (item of loads(); track item.id) {
             <tr data-testid="sbp-data-load">
               <td>
-                {{ item.fileName }}
+                <a class="sbp-link" data-testid="sbp-data-open" [routerLink]="['/sbp/data/upload', item.id]">
+                  {{ item.fileName }}
+                </a>
                 <div class="sbp-muted">{{ 'sbp.data.sheet_of' | t: { sheet: item.sheet ?? '' } }}</div>
               </td>
               <td class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</td>

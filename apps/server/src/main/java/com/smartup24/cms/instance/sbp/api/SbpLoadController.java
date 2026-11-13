@@ -8,12 +8,21 @@ import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.ColumnsRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.HeaderRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadItem;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadResponse;
+import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.PeriodRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.SheetRequest;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.CheckView;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.Download;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnsView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.Upload;
 import io.swagger.v3.oas.annotations.Operation;
+import java.nio.charset.StandardCharsets;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,11 +47,15 @@ import org.springframework.web.multipart.MultipartFile;
 public class SbpLoadController {
 
     private final SbpLoadService service;
-    private final SbpLoadColumnsService columns;
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    public SbpLoadController(SbpLoadService service, SbpLoadColumnsService columns) {
+    private final SbpLoadColumnsService columns;
+    private final SbpLoadCheckService checks;
+
+    public SbpLoadController(SbpLoadService service, SbpLoadColumnsService columns, SbpLoadCheckService checks) {
         this.service = service;
         this.columns = columns;
+        this.checks = checks;
     }
 
     @Operation(summary = "List data loads", description = "The loads of data files, the newest first, a page at a time.")
@@ -130,7 +143,67 @@ public class SbpLoadController {
         return ResponseEntity.ok(columns.reset(id, SbpRefController.userId()));
     }
 
-    @Operation(summary = "Remove a data load", description = "Removes a load that is not finished, with its file.")
+    @Operation(
+            summary = "Check the rows of a data load",
+            description = "How many rows are read, how many are loaded and which are not, each with its reason: a "
+                    + "code that is not in its reference book, an empty code, a text in place of a number or a date, "
+                    + "no date of the period. With it come the values to add to the books, the sums against the "
+                    + "total of the file and the ways to tell the period. The answer is worked out anew every time.")
+    @GetMapping("/{id}/check")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<CheckView> check(
+            @PathVariable long id,
+            @RequestParam(required = false) @Nullable String lang,
+            @RequestParam(defaultValue = "false") boolean all) {
+        return ResponseEntity.ok(checks.check(id, lang, all));
+    }
+
+    @Operation(
+            summary = "Set the period source of a data load",
+            description = "Sets where the period of the rows comes from: the months of the header, a date column or "
+                    + "the day of loading.")
+    @PutMapping("/{id}/period")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<CheckView> setPeriod(
+            @PathVariable long id,
+            @RequestBody PeriodRequest request,
+            @RequestParam(required = false) @Nullable String lang) {
+        return ResponseEntity.ok(checks.setPeriod(id, request.source(), lang, SbpRefController.userId()));
+    }
+
+    @Operation(
+            summary = "Load the rows of a data load",
+            description = "Keeps the rows of the chosen sheet by the columns that are loaded and lets the file go. "
+                    + "After that the load cannot be set up anew; its check stays true to the reference books.")
+    @PostMapping("/{id}/load")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<CheckView> load(
+            @PathVariable long id, @RequestParam(required = false) @Nullable String lang) {
+        return ResponseEntity.ok(checks.load(id, lang, SbpRefController.userId()));
+    }
+
+    @Operation(
+            summary = "Download the rows of a data load that are not loaded",
+            description = "An Excel file: the number of each row that is not loaded, the reason and its cells.")
+    @GetMapping(value = "/{id}/rejected", produces = XLSX)
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<byte[]> rejected(
+            @PathVariable long id, @RequestParam(required = false) @Nullable String lang) {
+        Download file = checks.rejected(id, lang);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(XLSX))
+                .cacheControl(CacheControl.noStore())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename(file.fileName(), StandardCharsets.UTF_8)
+                                .build()
+                                .toString())
+                .contentLength(file.content().length)
+                .body(file.content());
+    }
+
+    @Operation(summary = "Remove a data load", description = "Removes a load with its rows and, while it is a draft, its file.")
     @DeleteMapping("/{id}")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     @ResponseStatus(HttpStatus.NO_CONTENT)

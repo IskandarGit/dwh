@@ -26,6 +26,9 @@ public final class SbpLoadDtos {
         }
     }
 
+    /** Where the period of the rows comes from: "header", "load" or the letters of a date column. */
+    public record PeriodRequest(@Nullable String source) {}
+
     /** The sheet a person chose. */
     public record SheetRequest(@Nullable String sheet) {}
 

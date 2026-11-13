@@ -3,6 +3,7 @@ package com.smartup24.cms.instance.sbp.loads;
 import com.smartup24.cms.instance.common.json.JsonColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
+import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -20,10 +21,14 @@ import tools.jackson.databind.ObjectMapper;
 public class SbpLoadRepository {
 
     private static final String COLUMNS = "id, status, file_id, file_name, file_sha256, file_size, sheets, sheet,"
-            + " header_top, header_bottom, header_left, modified_at, columns, cut";
+            + " header_top, header_bottom, header_left, modified_at, columns, cut, period_source, cuts";
 
     private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {};
     private static final TypeReference<List<Column>> MARKUP = new TypeReference<>() {};
+    private static final TypeReference<List<Cut>> CUTS = new TypeReference<>() {};
+
+    public static final String STATUS_DRAFT = "draft";
+    public static final String STATUS_LOADED = "loaded";
 
     private final JdbcClient jdbc;
     private final JsonColumns json;
@@ -41,11 +46,15 @@ public class SbpLoadRepository {
      * @param header the place of the header on the chosen sheet; null — not set
      * @param columns what the columns hold as a person left it; null — nobody changed the guess of the program
      * @param cut the cut of the sheet that is loaded, from 1; null — not chosen
+     * @param fileId the file in the storage; null — the rows are loaded and the file is no longer kept
+     * @param periodSource where the period of the rows comes from: "header", "load" or the letters of a date
+     *     column; null — as the program chooses
+     * @param cuts the cuts of the sheet as they were when the rows were loaded; null — a draft
      */
     public record Load(
             long id,
             String status,
-            UUID fileId,
+            @Nullable UUID fileId,
             String fileName,
             String fileSha256,
             long fileSize,
@@ -54,7 +63,14 @@ public class SbpLoadRepository {
             @Nullable Header header,
             Instant modifiedAt,
             @Nullable List<Column> columns,
-            @Nullable Integer cut) {}
+            @Nullable Integer cut,
+            @Nullable String periodSource,
+            @Nullable List<Cut> cuts) {
+
+        public boolean draft() {
+            return STATUS_DRAFT.equals(status);
+        }
+    }
 
     /** A file as the storage keeps it and the sheets found in it. */
     public record NewLoad(UUID fileId, String fileName, String fileSha256, long fileSize, List<String> sheets) {}
@@ -104,7 +120,8 @@ public class SbpLoadRepository {
         return jdbc.sql("""
                         update sbp_loads
                         set sheet = :sheet, header_top = :top, header_bottom = :bottom, header_left = :left,
-                            columns = null, cut = null, modified_at = now(), modified_by = :actor
+                            columns = null, cut = null, period_source = null, modified_at = now(),
+                            modified_by = :actor
                         where id = :id
                         """)
                 .param("id", id)
@@ -130,6 +147,41 @@ public class SbpLoadRepository {
                 .update();
     }
 
+    /** Keeps where the period of the rows comes from; null — as the program chooses. */
+    public int period(long id, @Nullable String source, String actor) {
+        return jdbc.sql("""
+                        update sbp_loads
+                        set period_source = :source, modified_at = now(), modified_by = :actor
+                        where id = :id
+                        """)
+                .param("id", id)
+                .param("source", source)
+                .param("actor", actor)
+                .update();
+    }
+
+    /**
+     * The rows are loaded: the columns, the cut and the period are kept as they were at that moment, and the file is
+     * let go.
+     */
+    public int finish(
+            long id, List<Column> columns, @Nullable Integer cut, List<Cut> cuts, String periodSource, String actor) {
+        return jdbc.sql("""
+                        update sbp_loads
+                        set status = 'loaded', loaded_at = now(), file_id = null,
+                            columns = cast(:columns as jsonb), cut = :cut, cuts = cast(:cuts as jsonb),
+                            period_source = :source, modified_at = now(), modified_by = :actor
+                        where id = :id and status = 'draft'
+                        """)
+                .param("id", id)
+                .param("columns", json.write(columns))
+                .param("cut", cut)
+                .param("cuts", json.write(cuts))
+                .param("source", periodSource)
+                .param("actor", actor)
+                .update();
+    }
+
     public int delete(long id) {
         return jdbc.sql("delete from sbp_loads where id = :id").param("id", id).update();
     }
@@ -140,6 +192,7 @@ public class SbpLoadRepository {
         String markup = rs.getString("columns");
         int cut = rs.getInt("cut");
         boolean noCut = rs.wasNull();
+        String cuts = rs.getString("cuts");
         return new Load(
                 rs.getLong("id"),
                 rs.getString("status"),
@@ -152,6 +205,8 @@ public class SbpLoadRepository {
                 header,
                 rs.getTimestamp("modified_at").toInstant(),
                 markup == null ? null : json.read(markup, MARKUP),
-                noCut ? null : cut);
+                noCut ? null : cut,
+                rs.getString("period_source"),
+                cuts == null ? null : json.read(cuts, CUTS));
     }
 }

@@ -1,0 +1,229 @@
+@if (errors().length) {
+  <div class="sbp-errors" role="alert" data-testid="sbp-check-errors">
+    <ul>
+      @for (line of errors(); track line) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  </div>
+}
+
+@if (view(); as check) {
+  @if (justLoaded()) {
+    <smt-alert smtTone="success" data-testid="sbp-check-done">
+      {{ 'sbp.check.done' | t: { file: check.fileName, sheet: check.sheet ?? '', n: check.loaded } }}
+    </smt-alert>
+  } @else if (!pre()) {
+    <p class="sbp-muted" data-testid="sbp-check-loaded-note">{{ 'sbp.check.loaded_note' | t }}</p>
+  }
+
+  @if (check.blocked) {
+    <smt-alert smtTone="danger" data-testid="sbp-check-blocked">
+      {{ 'sbp.check.blocked.' + check.blocked | t }}
+    </smt-alert>
+  } @else {
+    @if (check.conflicts.length) {
+      <smt-alert smtTone="danger" data-testid="sbp-check-conflict">
+        {{ 'sbp.check.conflict' | t: { cols: conflictLetters() } }}
+      </smt-alert>
+    }
+
+    <div class="sbp-tiles" data-testid="sbp-check-tiles">
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ 'sbp.check.tile.read' | t }}</div>
+        <div class="sbp-tile__value" data-testid="sbp-check-read">{{ check.read }}</div>
+      </div>
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ (pre() ? 'sbp.check.tile.to_load' : 'sbp.check.tile.loaded') | t }}</div>
+        <div class="sbp-tile__value sbp-tile__value--ok" data-testid="sbp-check-loaded">{{ check.loaded }}</div>
+      </div>
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ (pre() ? 'sbp.check.tile.will_not' : 'sbp.check.tile.not_loaded') | t }}</div>
+        <div
+          class="sbp-tile__value"
+          [class.sbp-tile__value--warn]="check.rejectedCount > 0"
+          data-testid="sbp-check-rejected-count"
+        >
+          {{ check.rejectedCount }}
+        </div>
+      </div>
+      <div class="sbp-tile">
+        <div class="sbp-tile__label">{{ 'sbp.check.tile.total' | t }}</div>
+        <div
+          class="sbp-tile__value sbp-tile__value--sm"
+          [class.sbp-tile__value--ok]="total() === 'ok'"
+          [class.sbp-tile__value--err]="total() === 'bad'"
+          data-testid="sbp-check-total"
+        >
+          {{ 'sbp.check.total.' + total() | t }}
+        </div>
+        @if (check.totalCheck; as file) {
+          @if (file.cols.length) {
+            <div class="sbp-muted">
+              @if (file.bad) {
+                {{ 'sbp.check.total.bad_note' | t: { bad: file.bad, total: file.cols.length } }}
+              } @else {
+                {{ 'sbp.check.total.ok_note' | t: { total: file.cols.length } }}
+              }
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+    <smt-alert [smtTone]="check.rejectedCount ? 'warning' : 'success'" data-testid="sbp-check-summary">
+      {{ summary() }}
+    </smt-alert>
+
+    <div class="sbp-toolbar sbp-toolbar--end">
+      <label class="sbp-field">
+        <span class="sbp-field__label">{{ 'sbp.check.period.label' | t }}</span>
+        <select
+          class="sbp-input sbp-input--auto"
+          data-testid="sbp-check-period"
+          [disabled]="busy() || !canEdit()"
+          (change)="onPeriod($event)"
+        >
+          @for (option of check.period.options; track option.source) {
+            <option [value]="option.source" [selected]="option.source === check.period.selected">
+              {{ periodText(option) }}
+            </option>
+          }
+        </select>
+      </label>
+      <span class="sbp-spacer"></span>
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="refresh"
+        data-testid="sbp-check-recheck"
+        [disabled]="busy()"
+        (click)="recheck()"
+      >
+        {{ 'sbp.check.recheck' | t }}
+      </button>
+    </div>
+
+    <h3 class="sbp-dialog__h">{{ 'sbp.check.not_loading.title' | t }}</h3>
+    @if (!lines().length) {
+      <p class="sbp-muted" data-testid="sbp-check-clean">{{ 'sbp.check.not_loading.none' | t }}</p>
+    } @else {
+      <div class="sbp-tablewrap">
+        <table class="sbp-table" data-testid="sbp-check-lines">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'sbp.check.th.column' | t }}</th>
+              <th scope="col">{{ 'sbp.check.th.what' | t }}</th>
+              <th scope="col" class="sbp-num">{{ 'sbp.check.th.rows' | t }}</th>
+              <th scope="col">{{ 'sbp.check.th.action' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of lines(); track $index) {
+              <tr data-testid="sbp-check-line">
+                <td>{{ line.col }}</td>
+                <td>{{ what(line) }}</td>
+                <td class="sbp-num">{{ line.rows ?? '' }}</td>
+                <td class="sbp-actions">
+                  @if (line.action; as action) {
+                    @if (action.kind === 'column' && canEdit()) {
+                      <button
+                        type="button"
+                        class="sbp-link"
+                        data-testid="sbp-check-to-text"
+                        [disabled]="busy()"
+                        (click)="toText(action.letters)"
+                      >
+                        {{ 'sbp.check.action.to_text' | t }}
+                      </button>
+                      <button
+                        type="button"
+                        class="sbp-link"
+                        data-testid="sbp-check-skip-column"
+                        [disabled]="busy()"
+                        (click)="skipColumn(action.letters)"
+                      >
+                        {{ 'sbp.check.action.skip_column' | t }}
+                      </button>
+                    }
+                    @if (action.kind === 'add' && canAdd()) {
+                      <a
+                        class="sbp-link"
+                        data-testid="sbp-check-add"
+                        [routerLink]="['/sbp/refs', action.bookId]"
+                        [queryParams]="{ addRow: 1, code: action.code, fromLoad: check.loadId }"
+                      >
+                        {{ 'sbp.check.action.add_to_book' | t }}
+                      </a>
+                    }
+                  }
+                  @if (line.note; as note) {
+                    <span class="sbp-muted">{{ text(note) }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (check.rejectedCount) {
+      <div class="sbp-card__head">
+        <h3 class="sbp-dialog__h">
+          {{
+            (pre() ? 'sbp.check.rejected.title_pre' : 'sbp.check.rejected.title_post') | t: { n: check.rejectedCount }
+          }}
+        </h3>
+        <button
+          smt-button
+          type="button"
+          smtVariant="secondary"
+          smtIcon="download"
+          data-testid="sbp-check-download"
+          [disabled]="busy()"
+          (click)="download()"
+        >
+          {{ 'sbp.check.rejected.download' | t }}
+        </button>
+      </div>
+      <div class="sbp-tablewrap">
+        <table class="sbp-table" data-testid="sbp-check-rejected">
+          <thead>
+            <tr>
+              <th scope="col" class="sbp-num">{{ 'sbp.check.rejected.th.row' | t }}</th>
+              <th scope="col">{{ 'sbp.check.rejected.th.values' | t }}</th>
+              <th scope="col">{{ 'sbp.check.rejected.th.why' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of check.rejected; track row.rowNo) {
+              <tr data-testid="sbp-check-rejected-row">
+                <td class="sbp-num">{{ row.rowNo }}</td>
+                <td class="sbp-muted">{{ keysText(row.keys) }}</td>
+                <td>{{ row.text }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (check.rejected.length < check.rejectedCount) {
+        <p class="sbp-muted">
+          {{ 'sbp.check.rejected.first' | t: { n: check.rejected.length } }} ·
+          <button
+            type="button"
+            class="sbp-link"
+            data-testid="sbp-check-show-all"
+            [disabled]="busy()"
+            (click)="allRejected()"
+          >
+            {{ 'sbp.check.rejected.show_all' | t: { n: check.rejectedCount } }}
+          </button>
+        </p>
+      }
+    }
+  }
+} @else if (busy()) {
+  <p class="sbp-muted" role="status" data-testid="sbp-check-reading">{{ 'sbp.upload.reading' | t }}</p>
+}

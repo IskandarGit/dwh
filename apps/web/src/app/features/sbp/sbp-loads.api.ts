@@ -3,10 +3,13 @@ import { Observable, map } from 'rxjs';
 import { KeysetPage } from '@core/models/common.models';
 import { ApiService } from '@core/services/api.service';
 
-/** A load of a data file in the list. `draft` — the file is brought, the rows are not loaded yet. */
+/** `draft` — the file is brought, the rows are not loaded yet; `loaded` — they are. */
+export type SbpLoadStatus = 'draft' | 'loaded';
+
+/** A load of a data file in the list. */
 export interface SbpLoadItem {
   id: number;
-  status: 'draft';
+  status: SbpLoadStatus;
   fileName: string;
   sheet: string | null;
   modifiedAt: string;
@@ -66,7 +69,7 @@ export interface SbpSheetView {
 /** A load with its file and, when a sheet is chosen, the sheet. */
 export interface SbpLoad {
   id: number;
-  status: 'draft';
+  status: SbpLoadStatus;
   fileName: string;
   fileSize: number;
   sheets: string[];
@@ -172,6 +175,99 @@ export interface SbpColumnChange {
   unit?: number;
 }
 
+/** Why a row is not loaded. */
+export type SbpRejectWhy = 'empty_key' | 'not_found' | 'not_number' | 'not_date' | 'no_period';
+
+/** A row that is not loaded: the reason in words and the cells the row is told apart by. */
+export interface SbpRejectedRow {
+  rowNo: number;
+  why: SbpRejectWhy;
+  col: string;
+  text: string;
+  keys: { letters: string; value: string | null }[];
+}
+
+/** A value of a link column that is not in its book, and in how many rows it stands. */
+export interface SbpMissingCode {
+  code: string;
+  rows: number;
+  lostZero: boolean;
+}
+
+/** A link column some of whose values are not in its book. */
+export interface SbpCheckLink {
+  col: string;
+  name: string;
+  by: 'code' | 'name';
+  bookId: number | null;
+  bookName: string | null;
+  found: number;
+  byName: number;
+  empty: number;
+  /** How many different values are not in the book, and in how many rows they stand. */
+  missingCount: number;
+  missingRows: number;
+  /** Not one value is in the book, in many rows: the column is most likely not a link. */
+  noneFound: boolean;
+  /** The first of those values, the most frequent first. */
+  missing: SbpMissingCode[];
+}
+
+/** Rows that are not loaded for one reason in one column. */
+export interface SbpCheckProblem {
+  why: SbpRejectWhy;
+  col: string;
+  name: string;
+  /** The letters of the spare column of a link; empty — none. */
+  fb: string;
+  rows: number;
+  /** The numbers of the first of those rows. */
+  rowNos: number[];
+}
+
+/** A number column against the total of the file. */
+export interface SbpTotalCol {
+  col: string;
+  file: number;
+  sum: number;
+  loaded: number;
+  rejected: number;
+  ok: boolean;
+}
+
+/** A way to tell the period: "header", "load" or the letters of a date column with its name. */
+export interface SbpPeriodOption {
+  source: string;
+  name: string | null;
+}
+
+/** The check of the rows of a load: what is loaded, what is not and why. */
+export interface SbpCheckView {
+  loadId: number;
+  status: SbpLoadStatus;
+  fileName: string;
+  sheet: string | null;
+  /** Why there is nothing to load; null — there is. */
+  blocked: 'all_hidden' | 'all_calc' | null;
+  read: number;
+  loaded: number;
+  rejectedCount: number;
+  /** The first rows that are not loaded, or all of them when asked. */
+  rejected: SbpRejectedRow[];
+  links: SbpCheckLink[];
+  problems: SbpCheckProblem[];
+  totals: SbpTotalRow[];
+  calc: { letters: string; name: string; formula: SbpColumnFormula | null }[];
+  cuts: SbpCut[];
+  cut: number;
+  otherCutRows: number;
+  totalCheck: { rowNo: number; cols: SbpTotalCol[]; bad: number } | null;
+  period: { options: SbpPeriodOption[]; selected: string; byDefault: string };
+  conflicts: { books: number[]; letters: string[] }[];
+  /** The names of the columns that are loaded, by their letters. */
+  columnNames: Record<string, string>;
+}
+
 const LOADS = '/sbp/loads';
 const LIST_LIMIT = 1000;
 
@@ -218,6 +314,33 @@ export class SbpLoadsApiService {
   /** Forgets what a person changed: back to the guess of the program. */
   resetColumns(id: number): Observable<SbpColumnsView> {
     return this.api.delete<SbpColumnsView>(`${LOADS}/${id}/columns`, { notifyError: false });
+  }
+
+  /** The check of the rows; `all` — with every row that is not loaded, not the first ones only. */
+  check(id: number, lang: string, all = false): Observable<SbpCheckView> {
+    return this.api.get<SbpCheckView>(`${LOADS}/${id}/check`, { lang, all }, { notifyError: false });
+  }
+
+  setPeriod(id: number, source: string, lang: string): Observable<SbpCheckView> {
+    return this.api.put<SbpCheckView>(
+      `${LOADS}/${id}/period?lang=${encodeURIComponent(lang)}`,
+      { source },
+      { notifyError: false },
+    );
+  }
+
+  /** Loads the rows: after that the load cannot be set up anew. */
+  loadRows(id: number, lang: string): Observable<SbpCheckView> {
+    return this.api.post<SbpCheckView>(
+      `${LOADS}/${id}/load?lang=${encodeURIComponent(lang)}`,
+      {},
+      { notifyError: false },
+    );
+  }
+
+  /** The rows that are not loaded as an Excel file. */
+  rejected(id: number, lang: string): Observable<Blob> {
+    return this.api.getBlob(`${LOADS}/${id}/rejected`, { lang }, { notifyError: false });
   }
 
   delete(id: number): Observable<void> {

@@ -196,6 +196,14 @@ public final class SbpBooks {
         return index.lookup(value, by);
     }
 
+    /** The value is a code written without the zeros in front that the book has it with ("394" for "00394"). */
+    boolean lostZero(Book book, String value) {
+        if (!DIGITS.matcher(value).matches()) {
+            return false;
+        }
+        return indexes.computeIfAbsent(book.id(), id -> new Index(book)).lostZero(value);
+    }
+
     /**
      * The name of a row as reports and lists show it: its own name, the suffix (joined as the column "join" says),
      * the purpose, the type and the note in parentheses.
@@ -309,6 +317,7 @@ public final class SbpBooks {
     private final class Index {
 
         private final Set<String> codes = new HashSet<>();
+        private final Set<Integer> lengths = new HashSet<>();
         private final Map<String, String> names = new HashMap<>();
         private final Map<String, String> loose = new HashMap<>();
         private final Map<String, String> alt = new HashMap<>();
@@ -317,6 +326,7 @@ public final class SbpBooks {
         Index(Book book) {
             for (BookRow row : book.rows()) {
                 codes.add(row.code());
+                lengths.add(row.code().length());
             }
             List<BookCol> parents = new ArrayList<>();
             for (BookCol col : book.cols()) {
@@ -430,6 +440,15 @@ public final class SbpBooks {
                 }
             }
             return null;
+        }
+
+        boolean lostZero(String digits) {
+            for (int length : lengths) {
+                if (length > digits.length() && codes.contains("0".repeat(length - digits.length()) + digits)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** An office counts in the row of the branch its "report branch" column points at. */

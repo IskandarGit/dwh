@@ -37,7 +37,7 @@ export interface SbpRowEdit {
 
 /** A line shown above the table after an action. */
 export interface SbpNotice {
-  tone: 'success' | 'warning' | 'danger';
+  tone: 'success' | 'warning' | 'danger' | 'info';
   text: string;
 }
 
