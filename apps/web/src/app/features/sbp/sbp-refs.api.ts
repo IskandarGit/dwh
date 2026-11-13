@@ -51,6 +51,64 @@ export interface SbpRef {
   modifiedAt: string;
   columns: SbpColumn[];
   usedBy: SbpRefUsage[];
+  /** Whether the notion of a role is switched on for the book. */
+  rolesOn: boolean;
+  /** The roles of the book; the first one is the main role (id 0, its name may be empty). */
+  roles: SbpRole[];
+}
+
+export interface SbpRole {
+  id: number;
+  name: string;
+  main: boolean;
+}
+
+/** A column of a sheet of an Excel file: its index, its header and the first values under it. */
+export interface SbpSheetColumn {
+  index: number;
+  name: string;
+  samples: string[];
+}
+
+/** What a sheet holds, before anything is loaded. */
+export interface SbpSheetPreview {
+  sheets: string[];
+  sheet: string;
+  headerRow: number;
+  columns: SbpSheetColumn[];
+  rowCount: number;
+}
+
+/** Where the values of a load come from, as the server takes it. */
+export interface SbpSheetMapping {
+  sheet: string;
+  codeColumn: number;
+  nameColumn: number;
+  /** Pairs "own column id:sheet column index" through a comma. */
+  columns: string;
+  /** Indexes of the sheet columns that become new text columns, through a comma. */
+  newColumns: string;
+}
+
+/** A reason a row of a sheet was refused: the key of its text and the values of the placeholders. */
+export interface SbpRefusedReason {
+  field: string;
+  messageKey: string;
+  params: Record<string, string | number>;
+}
+
+export interface SbpRefusedRow {
+  rowNo: number;
+  reasons: SbpRefusedReason[];
+}
+
+/** The outcome of loading a sheet: `refused` lists the first refused rows, `refusedCount` counts them all. */
+export interface SbpSheetImport {
+  sheet: string;
+  added: number;
+  refusedCount: number;
+  refused: SbpRefusedRow[];
+  ref: SbpRef;
 }
 
 /** A column as the screen sends it: without `id` it is a new one. */
@@ -143,5 +201,41 @@ export class SbpRefsApiService {
 
   deleteRow(refId: number, rowId: number): Observable<void> {
     return this.api.delete<void>(`${REFS}/${refId}/rows/${rowId}`, { notifyError: false });
+  }
+
+  addRole(refId: number, name: string): Observable<SbpRef> {
+    return this.api.post<SbpRef>(`${REFS}/${refId}/roles`, { name }, { notifyError: false });
+  }
+
+  /** Role 0 is the main one: its name may be empty. */
+  renameRole(refId: number, roleId: number, name: string): Observable<SbpRef> {
+    return this.api.put<SbpRef>(`${REFS}/${refId}/roles/${roleId}`, { name }, { notifyError: false });
+  }
+
+  deleteRole(refId: number, roleId: number): Observable<SbpRef> {
+    return this.api.delete<SbpRef>(`${REFS}/${refId}/roles/${roleId}`, { notifyError: false });
+  }
+
+  setRolesOn(refId: number, enabled: boolean): Observable<SbpRef> {
+    return this.api.put<SbpRef>(`${REFS}/${refId}/roles`, { enabled }, { notifyError: false });
+  }
+
+  /** Looks into a sheet of the file (the first one when `sheet` is empty); nothing is loaded. */
+  previewSheet(refId: number, file: File, sheet: string): Observable<SbpSheetPreview> {
+    const form = new FormData();
+    form.append('file', file);
+    if (sheet) form.append('sheet', sheet);
+    return this.api.post<SbpSheetPreview>(`${REFS}/${refId}/import/preview`, form, { notifyError: false });
+  }
+
+  importSheet(refId: number, file: File, mapping: SbpSheetMapping): Observable<SbpSheetImport> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('sheet', mapping.sheet);
+    form.append('codeColumn', String(mapping.codeColumn));
+    form.append('nameColumn', String(mapping.nameColumn));
+    form.append('columns', mapping.columns);
+    form.append('newColumns', mapping.newColumns);
+    return this.api.post<SbpSheetImport>(`${REFS}/${refId}/import`, form, { notifyError: false });
   }
 }

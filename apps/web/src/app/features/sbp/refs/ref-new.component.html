@@ -56,7 +56,11 @@
         }
         @case (3) {
           <p data-testid="sbp-new-saved">{{ 'sbp.new.saved' | t: { name: saved()?.name ?? '' } }}</p>
+          <p class="sbp-muted">{{ 'sbp.new.rows_hint' | t }}</p>
           <div class="sbp-toolbar">
+            @if (saved(); as book) {
+              <app-sbp-ref-import [ref]="book" (loaded)="onLoaded($event)" />
+            }
             <button
               smt-button
               type="button"
@@ -67,7 +71,9 @@
             >
               {{ 'sbp.rows.add' | t }}
             </button>
-            <span class="sbp-muted">{{ 'sbp.new.excel_later' | t }}</span>
+            <span class="sbp-muted" data-testid="sbp-new-rows">
+              {{ 'sbp.rows.count_label' | t }}: {{ saved()?.rowCount ?? 0 }}
+            </span>
           </div>
         }
       }

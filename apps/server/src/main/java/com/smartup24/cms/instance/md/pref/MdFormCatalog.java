@@ -284,6 +284,16 @@ public final class MdFormCatalog {
                         ordered(
                                 "view", "md.navigation.rights.view",
                                 "manage", "md.navigation.rights.manage")));
+
+        forms.put(
+                "sbp.refs",
+                new FormMeta(
+                        "sbp.refs.rights.form",
+                        ordered(
+                                "view", "sbp.refs.rights.view",
+                                "create", "sbp.refs.rights.create",
+                                "edit", "sbp.refs.rights.edit",
+                                "archive", "sbp.refs.rights.archive")));
     }
 
     private static Map<String, String> ordered(String... keyValues) {

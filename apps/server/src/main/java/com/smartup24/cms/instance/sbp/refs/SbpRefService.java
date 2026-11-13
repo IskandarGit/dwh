@@ -6,6 +6,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RefSummary;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Role;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Usage;
@@ -29,16 +30,19 @@ public class SbpRefService {
 
     private final SbpRefRepository refs;
     private final SbpRefRowRepository rows;
+    private final SbpRefRoleRepository roles;
     private final SbpRefStructureValidator validator;
     private final AuditActorContext actors;
 
     public SbpRefService(
             SbpRefRepository refs,
             SbpRefRowRepository rows,
+            SbpRefRoleRepository roles,
             SbpRefStructureValidator validator,
             AuditActorContext actors) {
         this.refs = refs;
         this.rows = rows;
+        this.roles = roles;
         this.validator = validator;
         this.actors = actors;
     }
@@ -50,7 +54,12 @@ public class SbpRefService {
      * @param usedBy columns of other books that point at this one: while there are any, it may not be archived
      */
     public record RefView(
-            Ref ref, List<Column> columns, long rowCount, Set<Long> columnsWithData, List<Usage> usedBy) {}
+            Ref ref,
+            List<Column> columns,
+            long rowCount,
+            Set<Long> columnsWithData,
+            List<Usage> usedBy,
+            List<Role> roles) {}
 
     @Transactional(readOnly = true)
     public KeysetPage<RefSummary> page(boolean archived, @Nullable Integer limit, @Nullable String cursor) {
@@ -153,7 +162,8 @@ public class SbpRefService {
                 withData.add(c.id());
             }
         }
-        return new RefView(ref, columns, rows.count(ref.id(), null), withData, refs.usedBy(ref.id()));
+        return new RefView(
+                ref, columns, rows.count(ref.id(), null), withData, refs.usedBy(ref.id()), roles.list(ref.id()));
     }
 
     /** Columns a request left out are hidden, never dropped: their values stay in the rows. */

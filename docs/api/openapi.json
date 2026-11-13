@@ -131,6 +131,10 @@
   }, {
     "name" : "sbp-ref-controller"
   }, {
+    "name" : "sbp-ref-import-controller"
+  }, {
+    "name" : "sbp-ref-role-controller"
+  }, {
     "name" : "sbp-ref-row-controller"
   }, {
     "name" : "search-controller"
@@ -2079,7 +2083,7 @@
     "/api/v1/dashboards/{id}" : {
       "delete" : {
         "description" : "Only the owner may delete the layout with its current If-Match revision. Referenced reports remain intact. Missing revision returns 428 and stale revision 409.",
-        "operationId" : "delete_2",
+        "operationId" : "delete_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -8938,7 +8942,7 @@
     "/api/v1/form-studio/preview" : {
       "post" : {
         "description" : "Validates a presentation-only declaration against current authorized metadata, without persistence or publication.",
-        "operationId" : "preview_1",
+        "operationId" : "preview_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9839,7 +9843,7 @@
     "/api/v1/iam/org-units/{id}" : {
       "delete" : {
         "description" : "Removes a unit of the organisation structure.",
-        "operationId" : "delete_3",
+        "operationId" : "delete_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -11412,7 +11416,7 @@
     "/api/v1/list-views/{listCode}/{id}" : {
       "delete" : {
         "description" : "Only the owner removes a saved view with its current If-Match revision. Missing revision returns 428 and stale revision 409. Dashboard references become unavailable placeholders.",
-        "operationId" : "delete_1",
+        "operationId" : "delete_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "listCode",
@@ -14073,6 +14077,390 @@
         },
         "summary" : "Restore a reference book",
         "tags" : [ "sbp-ref-controller" ]
+      }
+    },
+    "/api/v1/sbp/refs/{refId}/import" : {
+      "post" : {
+        "description" : "Adds every row of the sheet that passes the checks of a row; the others come back with their reasons. codeColumn and nameColumn are indexes of sheet columns; columns is pairs 'own column id:sheet column index' through a comma; newColumns is the indexes of the sheet columns that become new text columns.",
+        "operationId" : "run",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sheet",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "codeColumn",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "nameColumn",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "columns",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "newColumns",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SheetImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Load a sheet into a reference book",
+        "tags" : [ "sbp-ref-import-controller" ]
+      }
+    },
+    "/api/v1/sbp/refs/{refId}/import/preview" : {
+      "post" : {
+        "description" : "The sheets of the file, the header of the chosen sheet (the first one when none is named) and how many rows lie under it. Nothing is loaded.",
+        "operationId" : "preview_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sheet",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SheetPreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Look into a sheet for a reference book",
+        "tags" : [ "sbp-ref-import-controller" ]
+      }
+    },
+    "/api/v1/sbp/refs/{refId}/roles" : {
+      "post" : {
+        "description" : "Adds a role with a name unique in the book and switches the roles of the book on.",
+        "operationId" : "add",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Add a role to a reference book",
+        "tags" : [ "sbp-ref-role-controller" ]
+      },
+      "put" : {
+        "description" : "Switches the roles of a book on or off; the roles themselves stay.",
+        "operationId" : "setRolesOn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RolesOnRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Switch the roles of a reference book",
+        "tags" : [ "sbp-ref-role-controller" ]
+      }
+    },
+    "/api/v1/sbp/refs/{refId}/roles/{roleId}" : {
+      "delete" : {
+        "description" : "Removes an added role; the main role is never removed.",
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "roleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Remove a role of a reference book",
+        "tags" : [ "sbp-ref-role-controller" ]
+      },
+      "put" : {
+        "description" : "Renames a role; role 0 is the main one, its name may be empty.",
+        "operationId" : "rename",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "refId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "roleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Rename a role of a reference book",
+        "tags" : [ "sbp-ref-role-controller" ]
       }
     },
     "/api/v1/sbp/refs/{refId}/rows" : {
@@ -24155,6 +24543,21 @@
           }
         }
       },
+      "ReasonResponse" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "messageKey" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        }
+      },
       "RefItem" : {
         "type" : "object",
         "properties" : {
@@ -24254,6 +24657,15 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleResponse"
+            }
+          },
+          "rolesOn" : {
+            "type" : "boolean"
+          },
           "rowCount" : {
             "type" : "integer",
             "format" : "int64"
@@ -24263,6 +24675,21 @@
             "items" : {
               "$ref" : "#/components/schemas/UsageResponse"
             }
+          }
+        }
+      },
+      "RefusedRowResponse" : {
+        "type" : "object",
+        "properties" : {
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReasonResponse"
+            }
+          },
+          "rowNo" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -24899,6 +25326,29 @@
         },
         "required" : [ "action", "formCode" ]
       },
+      "RoleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RoleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "main" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "RoleRule" : {
         "type" : "object",
         "properties" : {
@@ -24946,6 +25396,14 @@
           },
           "state" : {
             "type" : "string"
+          }
+        }
+      },
+      "RolesOnRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
           }
         }
       },
@@ -25267,6 +25725,24 @@
         },
         "required" : [ "id", "name" ]
       },
+      "SheetColumnResponse" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "samples" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "SheetDto" : {
         "type" : "object",
         "properties" : {
@@ -25297,6 +25773,59 @@
           }
         },
         "required" : [ "columns" ]
+      },
+      "SheetImportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ref" : {
+            "$ref" : "#/components/schemas/RefResponse"
+          },
+          "refused" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RefusedRowResponse"
+            }
+          },
+          "refusedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sheet" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SheetPreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetColumnResponse"
+            }
+          },
+          "headerRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rowCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
       },
       "SimpleFormDeclaration" : {
         "type" : "object",

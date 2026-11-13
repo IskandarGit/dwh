@@ -7,6 +7,7 @@ import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/components/modal';
 import { SbpRef, SbpRefsApiService } from '../sbp-refs.api';
 import { SbpRefsStore } from '../sbp-refs.store';
+import { SbpRefImportComponent } from './ref-import.component';
 import {
   SbpStructureDraft,
   emptyStructureDraft,
@@ -31,6 +32,7 @@ type Step = 1 | 2 | 3;
     SMTDialogComponent,
     SMTDialogContentDirective,
     SbpStructureEditorComponent,
+    SbpRefImportComponent,
   ],
   templateUrl: './ref-new.component.html',
   styleUrl: '../sbp.css',
@@ -102,6 +104,13 @@ export class SbpRefNewComponent {
     }
     this.errors.set([]);
     this.step.set(step);
+  }
+
+  /** A sheet was loaded: the saved book now has rows and maybe new columns. */
+  protected onLoaded(ref: SbpRef): void {
+    this.saved.set(ref);
+    this.draft.set(structureDraftOf(ref));
+    this.store.reload();
   }
 
   /** "Add a row": the page of the book opens with an empty row ready to fill. */

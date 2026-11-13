@@ -55,6 +55,7 @@
           (input)="onSearch($event)"
         />
         @if (canEdit()) {
+          <app-sbp-ref-import [ref]="book" [small]="true" (loaded)="onLoaded($event)" />
           <button
             smt-button
             type="button"
@@ -326,6 +327,9 @@
           />
         </label>
       </div>
+      @if (ref(); as book) {
+        <app-sbp-ref-roles [ref]="book" [disabled]="!canEdit()" (changed)="onRoles($event)" />
+      }
       <h3 class="sbp-dialog__h">{{ 'sbp.struct.title' | t }}</h3>
       <app-sbp-structure-editor [(draft)]="setupDraft" [targets]="targets()" [disabled]="!canEdit()" />
       @if (setupErrors().length) {

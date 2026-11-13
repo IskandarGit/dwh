@@ -1,0 +1,123 @@
+<div class="sbp-roles" data-testid="sbp-roles">
+  <span class="sbp-roles__title">{{ 'sbp.roles.title' | t }}</span>
+  <label class="sbp-roles__switch">
+    <input
+      class="sbp-switch"
+      type="checkbox"
+      data-testid="sbp-roles-on"
+      [checked]="ref().rolesOn"
+      [disabled]="disabled() || saving()"
+      (change)="toggle($event)"
+    />
+    <span data-testid="sbp-roles-state">{{ (ref().rolesOn ? 'sbp.roles.on' : 'sbp.roles.off') | t }}</span>
+  </label>
+
+  @if (!ref().rolesOn) {
+    @if (added().length) {
+      <span class="sbp-muted" data-testid="sbp-roles-kept">{{
+        'sbp.roles.kept_hint' | t: { names: addedNames() }
+      }}</span>
+    }
+  } @else {
+    <span class="sbp-roles__list">
+      @for (role of ref().roles; track role.id) {
+        @if (edit()?.roleId === role.id) {
+          <ng-container [ngTemplateOutlet]="editTpl" [ngTemplateOutletContext]="{ $implicit: 'sbp.roles.name_ph' }" />
+        } @else {
+          <span class="sbp-role" data-testid="sbp-role">
+            @if (role.name) {
+              <b data-testid="sbp-role-name">{{ role.name }}</b>
+            } @else {
+              <span class="sbp-muted" data-testid="sbp-role-name">{{ 'sbp.roles.unnamed' | t }}</span>
+            }
+            @if (role.main) {
+              <span class="sbp-muted">{{ 'sbp.roles.main' | t }}</span>
+            }
+            @if (!disabled()) {
+              <button
+                type="button"
+                class="sbp-link"
+                [attr.data-testid]="'sbp-role-rename-' + role.id"
+                (click)="startRename(role)"
+              >
+                {{ 'sbp.roles.rename' | t }}
+              </button>
+              @if (!role.main) {
+                <button
+                  type="button"
+                  class="sbp-link sbp-link--danger"
+                  [attr.data-testid]="'sbp-role-remove-' + role.id"
+                  (click)="remove(role)"
+                >
+                  {{ 'sbp.roles.remove' | t }}
+                </button>
+              }
+            }
+          </span>
+        }
+      }
+    </span>
+    @if (edit()?.roleId === 'new') {
+      <ng-container [ngTemplateOutlet]="editTpl" [ngTemplateOutletContext]="{ $implicit: 'sbp.roles.new_ph' }" />
+    } @else if (!disabled()) {
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtSize="sm"
+        data-testid="sbp-role-add"
+        (click)="startAdd()"
+      >
+        {{ 'sbp.roles.add' | t }}
+      </button>
+    }
+  }
+
+  @if (errors().length) {
+    <div class="sbp-errors sbp-roles__errors" role="alert" data-testid="sbp-roles-errors">
+      <ul>
+        @for (line of errors(); track line) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    </div>
+  }
+</div>
+
+<ng-template #editTpl let-placeholder>
+  <span class="sbp-role-edit">
+    <input
+      class="sbp-input"
+      type="text"
+      data-testid="sbp-role-input"
+      [attr.maxlength]="nameMax"
+      [attr.aria-label]="placeholder | t"
+      [placeholder]="placeholder | t"
+      [value]="edit()?.name ?? ''"
+      (input)="setName($event)"
+      (keydown.enter)="save()"
+      (keydown.escape)="cancel()"
+    />
+    <button
+      smt-button
+      type="button"
+      smtVariant="primary"
+      smtSize="sm"
+      data-testid="sbp-role-save"
+      [smtLoading]="saving()"
+      (click)="save()"
+    >
+      {{ 'common.save' | t }}
+    </button>
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      data-testid="sbp-role-cancel"
+      (click)="cancel()"
+    >
+      {{ 'common.cancel' | t }}
+    </button>
+  </span>
+</ng-template>

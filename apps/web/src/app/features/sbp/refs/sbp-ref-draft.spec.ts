@@ -51,6 +51,8 @@ const book: SbpRef = {
     column({ id: 9, name: 'TEST bank', type: 'ref', textLen: null, targetRefId: 2, hidden: true }),
   ],
   usedBy: [],
+  rolesOn: false,
+  roles: [{ id: 0, name: '', main: true }],
 };
 
 describe('structure draft', () => {

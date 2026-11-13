@@ -1,0 +1,84 @@
+package com.smartup24.cms.instance.sbp.refs;
+
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Role;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Reads and writes the roles of reference books (migration V241). The service sets the transaction. */
+@Repository
+public class SbpRefRoleRepository {
+
+    private final JdbcClient jdbc;
+
+    public SbpRefRoleRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** The roles a person added to the book, in the order they were added. */
+    public List<Role> list(long refId) {
+        return jdbc.sql("select id, ref_id, name from sbp_ref_roles where ref_id = :refId order by id")
+                .param("refId", refId)
+                .query((rs, n) -> new Role(rs.getLong("id"), rs.getLong("ref_id"), rs.getString("name")))
+                .list();
+    }
+
+    public Optional<Role> find(long refId, long roleId) {
+        return jdbc.sql("select id, ref_id, name from sbp_ref_roles where ref_id = :refId and id = :id")
+                .param("refId", refId)
+                .param("id", roleId)
+                .query((rs, n) -> new Role(rs.getLong("id"), rs.getLong("ref_id"), rs.getString("name")))
+                .optional();
+    }
+
+    public long insert(long refId, String name, String actor) {
+        return jdbc.sql("""
+                        insert into sbp_ref_roles (ref_id, name, created_by, modified_by)
+                        values (:refId, :name, :actor, :actor)
+                        returning id
+                        """)
+                .param("refId", refId)
+                .param("name", name)
+                .param("actor", actor)
+                .query(Long.class)
+                .single();
+    }
+
+    public int rename(long refId, long roleId, String name, String actor) {
+        return jdbc.sql("""
+                        update sbp_ref_roles set name = :name, modified_at = now(), modified_by = :actor
+                        where ref_id = :refId and id = :id
+                        """)
+                .param("name", name)
+                .param("actor", actor)
+                .param("refId", refId)
+                .param("id", roleId)
+                .update();
+    }
+
+    public int delete(long refId, long roleId) {
+        return jdbc.sql("delete from sbp_ref_roles where ref_id = :refId and id = :id")
+                .param("refId", refId)
+                .param("id", roleId)
+                .update();
+    }
+
+    /** The name of the main role of the book; an empty text means "no name". */
+    public void setMainRole(long refId, String name, String actor) {
+        jdbc.sql("update sbp_refs set main_role = :name, modified_at = now(), modified_by = :actor where id = :id")
+                .param("name", name)
+                .param("actor", actor)
+                .param("id", refId)
+                .update();
+    }
+
+    /** Switches the notion of a role on or off for the book. */
+    public void setRolesOn(long refId, boolean on, String actor) {
+        jdbc.sql("update sbp_refs set roles_on = :on, modified_at = now(), modified_by = :actor where id = :id")
+                .param("on", on)
+                .param("actor", actor)
+                .param("id", refId)
+                .update();
+    }
+}

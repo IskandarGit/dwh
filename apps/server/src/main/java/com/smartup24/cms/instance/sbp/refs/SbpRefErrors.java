@@ -56,4 +56,22 @@ public final class SbpRefErrors {
     public static ApiException rowInUse(Map<String, ?> params) {
         return ApiException.conflict(ErrorCode.CONFLICT, "error.sbp.row_in_use", params);
     }
+
+    public static ApiException roleInvalid(List<FieldErrorItem> errors) {
+        return ApiException.validation("error.sbp.role_invalid", errors);
+    }
+
+    public static ApiException roleNotFound() {
+        return ApiException.notFound(ErrorCode.NOT_FOUND, "error.sbp.role_not_found");
+    }
+
+    /** The main role of a book is renamed, never removed. */
+    public static ApiException roleMainKept() {
+        return ApiException.conflict(ErrorCode.CONFLICT, "error.sbp.role_main_kept");
+    }
+
+    /** A sheet that cannot be loaded at all; {@code name} is the tail of the catalog key. */
+    public static ApiException importRefused(String name, Map<String, ?> params) {
+        return ApiException.validation(PREFIX + name, params, List.of());
+    }
 }

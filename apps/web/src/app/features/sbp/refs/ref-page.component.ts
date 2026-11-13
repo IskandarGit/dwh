@@ -11,6 +11,8 @@ import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/co
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { SbpCellValue, SbpColumn, SbpRef, SbpRefsApiService, SbpRow } from '../sbp-refs.api';
 import { SbpRefsStore } from '../sbp-refs.store';
+import { SbpRefImportComponent } from './ref-import.component';
+import { SbpRefRolesComponent } from './ref-roles.component';
 import {
   SbpLinkOption as LinkOption,
   SbpNotice as Notice,
@@ -45,6 +47,8 @@ const OPTIONS_LIMIT = 1000;
     SMTDialogComponent,
     SMTDialogContentDirective,
     SbpStructureEditorComponent,
+    SbpRefImportComponent,
+    SbpRefRolesComponent,
   ],
   templateUrl: './ref-page.component.html',
   styleUrl: '../sbp.css',
@@ -250,6 +254,19 @@ export class SbpRefPageComponent {
           this.setupErrors.set(problemLines(problem));
         },
       });
+  }
+
+  /** A role or the switch of roles changed: the book follows, the open columns draft stays as typed. */
+  protected onRoles(ref: SbpRef): void {
+    this.ref.set(ref);
+  }
+
+  /** A sheet was loaded: rows, the count in the header and maybe new columns. */
+  protected onLoaded(ref: SbpRef): void {
+    this.rowEdit.set(null);
+    this.applyRef(ref);
+    this.loadRows(true);
+    this.store.reload();
   }
 
   // --- archive

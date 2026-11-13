@@ -5,10 +5,14 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RefSummary;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureDraft;
+import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Preview;
+import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Result;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Usage;
+import com.smartup24.cms.instance.sbp.refs.SbpRefRoleService;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRowService.RowView;
 import com.smartup24.cms.instance.sbp.refs.SbpRefService.RefView;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -77,7 +81,9 @@ public final class SbpRefDtos {
             long rowCount,
             Instant modifiedAt,
             List<ColumnResponse> columns,
-            List<UsageResponse> usedBy) {
+            List<UsageResponse> usedBy,
+            boolean rolesOn,
+            List<RoleResponse> roles) {
 
         public static RefResponse of(RefView v) {
             return new RefResponse(
@@ -94,7 +100,78 @@ public final class SbpRefDtos {
                     v.columns().stream()
                             .map(c -> ColumnResponse.of(c, v.columnsWithData().contains(c.id())))
                             .toList(),
-                    v.usedBy().stream().map(UsageResponse::of).toList());
+                    v.usedBy().stream().map(UsageResponse::of).toList(),
+                    v.ref().rolesOn(),
+                    RoleResponse.of(v));
+        }
+    }
+
+    /** A role of a book. The first one is the main role: its id is 0, its name may be empty, it is never removed. */
+    public record RoleResponse(long id, String name, boolean main) {
+
+        static List<RoleResponse> of(RefView v) {
+            List<RoleResponse> out = new ArrayList<>();
+            out.add(new RoleResponse(SbpRefRoleService.MAIN_ROLE, v.ref().mainRole(), true));
+            v.roles().forEach(r -> out.add(new RoleResponse(r.id(), r.name(), false)));
+            return out;
+        }
+    }
+
+    /** The name of a role in a request. */
+    public record RoleRequest(@Nullable String name) {}
+
+    /** Switches the roles of a book on or off. */
+    public record RolesOnRequest(@Nullable Boolean enabled) {}
+
+    /** A column of a sheet: its index, its header and the first values under it. */
+    public record SheetColumnResponse(int index, String name, List<String> samples) {}
+
+    /** What a sheet holds, before anything is loaded. */
+    public record SheetPreviewResponse(
+            List<String> sheets, String sheet, int headerRow, List<SheetColumnResponse> columns, int rowCount) {
+
+        public static SheetPreviewResponse of(Preview p) {
+            return new SheetPreviewResponse(
+                    p.sheets(),
+                    p.sheet(),
+                    p.headerRow(),
+                    p.columns().stream()
+                            .map(c -> new SheetColumnResponse(c.index(), c.name(), c.samples()))
+                            .toList(),
+                    p.rowCount());
+        }
+    }
+
+    /** A reason a row of a sheet was refused: the catalog key of its text and the values of the placeholders. */
+    public record ReasonResponse(String field, String messageKey, Map<String, Object> params) {}
+
+    /** A row of a sheet that was not added. */
+    public record RefusedRowResponse(int rowNo, List<ReasonResponse> reasons) {}
+
+    /**
+     * The outcome of loading a sheet.
+     *
+     * @param refusedCount how many rows were refused; {@code refused} lists the first of them
+     */
+    public record SheetImportResponse(
+            String sheet, int added, int refusedCount, List<RefusedRowResponse> refused, RefResponse ref) {
+
+        public static SheetImportResponse of(Result r) {
+            return new SheetImportResponse(
+                    r.sheet(),
+                    r.added(),
+                    r.refusedCount(),
+                    r.refused().stream()
+                            .map(x -> new RefusedRowResponse(
+                                    x.rowNo(),
+                                    x.errors().stream()
+                                            .map(e -> new ReasonResponse(
+                                                    e.field(),
+                                                    e.messageKey(),
+                                                    e.params() == null ? Map.of() : e.params()))
+                                            .toList()))
+                            .toList(),
+                    RefResponse.of(r.ref()));
         }
     }
 

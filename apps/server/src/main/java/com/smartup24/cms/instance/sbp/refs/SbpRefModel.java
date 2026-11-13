@@ -44,7 +44,9 @@ public final class SbpRefModel {
             int nameLen,
             int lockVersion,
             @Nullable Instant archivedAt,
-            Instant modifiedAt) {
+            Instant modifiedAt,
+            String mainRole,
+            boolean rolesOn) {
 
         public boolean archived() {
             return archivedAt != null;
@@ -68,6 +70,9 @@ public final class SbpRefModel {
             return Long.toString(id);
         }
     }
+
+    /** A role a person added to a book; the main role is not one of these, it is {@code Ref.mainRole}. */
+    public record Role(long id, long refId, String name) {}
 
     public record Row(long id, long refId, String code, String name, Map<String, Object> vals) {}
 

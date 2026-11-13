@@ -1,0 +1,11 @@
+# Words that mean "yes" in a yes/no column of a sheet loaded into a reference book; one per line, lower case.
+# Any other text in such a cell means "no".
+yes
+true
+1
++
+y
+x
+да
+д
+ha

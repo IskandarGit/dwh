@@ -24,7 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 public class SbpRefRepository {
 
     private static final String REF_COLUMNS =
-            "id, name, descr, code_len, code_pad, name_len, lock_version, archived_at, modified_at";
+            "id, name, descr, code_len, code_pad, name_len, lock_version, archived_at, modified_at, main_role, roles_on";
 
     private static final String COL_COLUMNS =
             "id, ref_id, ordinal, name, col_type, text_len, target_ref_id, choices, required, hidden_at";
@@ -233,7 +233,9 @@ public class SbpRefRepository {
                 rs.getInt("name_len"),
                 rs.getInt("lock_version"),
                 archived == null ? null : archived.toInstant(),
-                rs.getTimestamp("modified_at").toInstant());
+                rs.getTimestamp("modified_at").toInstant(),
+                rs.getString("main_role"),
+                rs.getBoolean("roles_on"));
     }
 
     private Column mapColumn(ResultSet rs, int n) throws SQLException {
