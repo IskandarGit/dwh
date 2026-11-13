@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,9 +20,10 @@ import tools.jackson.databind.ObjectMapper;
 public class SbpLoadRepository {
 
     private static final String COLUMNS = "id, status, file_id, file_name, file_sha256, file_size, sheets, sheet,"
-            + " header_top, header_bottom, header_left, modified_at";
+            + " header_top, header_bottom, header_left, modified_at, columns, cut";
 
     private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {};
+    private static final TypeReference<List<Column>> MARKUP = new TypeReference<>() {};
 
     private final JdbcClient jdbc;
     private final JsonColumns json;
@@ -37,6 +39,8 @@ public class SbpLoadRepository {
      * @param sheets the names of the sheets of the file, in its order
      * @param sheet the chosen sheet; null — none chosen yet
      * @param header the place of the header on the chosen sheet; null — not set
+     * @param columns what the columns hold as a person left it; null — nobody changed the guess of the program
+     * @param cut the cut of the sheet that is loaded, from 1; null — not chosen
      */
     public record Load(
             long id,
@@ -48,7 +52,9 @@ public class SbpLoadRepository {
             List<String> sheets,
             @Nullable String sheet,
             @Nullable Header header,
-            Instant modifiedAt) {}
+            Instant modifiedAt,
+            @Nullable List<Column> columns,
+            @Nullable Integer cut) {}
 
     /** A file as the storage keeps it and the sheets found in it. */
     public record NewLoad(UUID fileId, String fileName, String fileSha256, long fileSize, List<String> sheets) {}
@@ -90,12 +96,15 @@ public class SbpLoadRepository {
                 .single();
     }
 
-    /** Sets the sheet and the place of its header; a null header — the header is not set. */
+    /**
+     * Sets the sheet and the place of its header; a null header — the header is not set. What the columns hold is
+     * forgotten: it was said of another header.
+     */
     public int place(long id, String sheet, @Nullable Header header, String actor) {
         return jdbc.sql("""
                         update sbp_loads
                         set sheet = :sheet, header_top = :top, header_bottom = :bottom, header_left = :left,
-                            modified_at = now(), modified_by = :actor
+                            columns = null, cut = null, modified_at = now(), modified_by = :actor
                         where id = :id
                         """)
                 .param("id", id)
@@ -107,6 +116,20 @@ public class SbpLoadRepository {
                 .update();
     }
 
+    /** Keeps what the columns hold and the chosen cut; null columns — back to the guess of the program. */
+    public int markup(long id, @Nullable List<Column> columns, @Nullable Integer cut, String actor) {
+        return jdbc.sql("""
+                        update sbp_loads
+                        set columns = cast(:columns as jsonb), cut = :cut, modified_at = now(), modified_by = :actor
+                        where id = :id
+                        """)
+                .param("id", id)
+                .param("columns", columns == null ? null : json.write(columns))
+                .param("cut", cut)
+                .param("actor", actor)
+                .update();
+    }
+
     public int delete(long id) {
         return jdbc.sql("delete from sbp_loads where id = :id").param("id", id).update();
     }
@@ -114,6 +137,9 @@ public class SbpLoadRepository {
     private Load map(ResultSet rs, int rowNum) throws SQLException {
         int top = rs.getInt("header_top");
         Header header = rs.wasNull() ? null : new Header(top - 1, rs.getInt("header_bottom") - 1, rs.getInt("header_left"));
+        String markup = rs.getString("columns");
+        int cut = rs.getInt("cut");
+        boolean noCut = rs.wasNull();
         return new Load(
                 rs.getLong("id"),
                 rs.getString("status"),
@@ -124,6 +150,8 @@ public class SbpLoadRepository {
                 json.read(rs.getString("sheets"), TEXTS),
                 rs.getString("sheet"),
                 header,
-                rs.getTimestamp("modified_at").toInstant());
+                rs.getTimestamp("modified_at").toInstant(),
+                markup == null ? null : json.read(markup, MARKUP),
+                noCut ? null : cut);
     }
 }

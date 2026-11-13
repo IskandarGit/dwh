@@ -49,6 +49,14 @@ public class SbpRefRowRepository {
                 .list();
     }
 
+    /** Every row of the book, in the order they were added. */
+    public List<Row> all(long refId) {
+        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId order by id")
+                .param("refId", refId)
+                .query(this::mapRow)
+                .list();
+    }
+
     public long count(long refId, @Nullable String q) {
         return jdbc.sql("select count(*) from sbp_ref_rows where ref_id = :refId" + SEARCH)
                 .param("refId", refId)

@@ -18,6 +18,7 @@ import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { problemLines } from '../refs/sbp-ref-draft';
 import { SbpLoad, SbpLoadsApiService, SbpSheetView } from '../sbp-loads.api';
+import { SbpUploadColumnsComponent } from './upload-columns.component';
 import {
   SBP_UPLOAD_BUILT,
   SBP_UPLOAD_STEPS,
@@ -34,14 +35,21 @@ import {
 type Busy = 'file' | 'sheet' | 'header' | 'open';
 
 /**
- * The wizard that loads a data file, its first two steps: the file with its sheet, and where the header and the
- * data are. The server keeps the file as it came, the chosen sheet and the place of the header, so the wizard can
- * be left and opened again. The steps after these two are shown closed until they are built.
+ * The wizard that loads a data file, its first three steps: the file with its sheet, where the header and the
+ * data are, and what every column holds. The server keeps the file as it came, the chosen sheet and the place of the header, so the wizard can
+ * be left and opened again. The step after these is shown closed until it is built.
  */
 @Component({
   selector: 'app-sbp-upload',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, UiPageHeaderComponent, SMTAlertComponent, SMTButtonComponent],
+  imports: [
+    RouterLink,
+    TranslatePipe,
+    UiPageHeaderComponent,
+    SMTAlertComponent,
+    SMTButtonComponent,
+    SbpUploadColumnsComponent,
+  ],
   templateUrl: './upload.component.html',
   styleUrl: '../sbp.css',
 })
@@ -59,6 +67,8 @@ export class SbpUploadComponent {
   protected readonly lastRow = signal('');
   /** "Next" was pressed on the last built step: the screen says the next step is not built yet. */
   protected readonly atEnd = signal(false);
+  /** The step of the columns says whether a person may go on from it. */
+  protected readonly columnsReady = signal(false);
 
   protected readonly view = computed<SbpSheetView | null>(() => this.load()?.sheetView ?? null);
   protected readonly canOpenHeader = computed(() => canOpenHeaderStep(this.load()));
@@ -131,7 +141,7 @@ export class SbpUploadComponent {
   }
 
   protected canOpen(step: number): boolean {
-    return step === 1 || (step === 2 && this.canOpenHeader());
+    return step === 1 || (step === 2 && this.canOpenHeader()) || (step === 3 && this.headerSet());
   }
 
   protected go(step: number): void {
@@ -145,13 +155,21 @@ export class SbpUploadComponent {
   protected next(): void {
     if (this.step() === 1) {
       this.go(2);
-    } else if (this.headerSet()) {
+    } else if (this.step() === 2) {
+      this.go(3);
+    } else if (this.columnsReady()) {
       this.atEnd.set(true);
     }
   }
 
   protected back(): void {
-    this.go(1);
+    this.go(this.step() - 1);
+  }
+
+  protected nextDisabled(): boolean {
+    if (this.busy()) return true;
+    if (this.step() === 1) return !this.canOpenHeader();
+    return this.step() === 2 ? !this.headerSet() : !this.columnsReady();
   }
 
   protected isLeft(column: number): boolean {

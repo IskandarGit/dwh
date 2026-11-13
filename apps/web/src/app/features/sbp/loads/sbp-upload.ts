@@ -1,12 +1,12 @@
 import { SbpHeaderPlace, SbpLoad, SbpSheetView } from '../sbp-loads.api';
 
-/** The steps of the wizard that are built: the file with its sheet, and the place of the header. */
-export type SbpUploadStep = 1 | 2;
+/** The steps of the wizard that are built: the file with its sheet, the place of the header, the columns. */
+export type SbpUploadStep = 1 | 2 | 3;
 
 /** All the steps the wizard will have; the ones after {@link SBP_UPLOAD_BUILT} are shown but closed. */
 export const SBP_UPLOAD_STEPS = ['file', 'header', 'columns', 'check'] as const;
 
-export const SBP_UPLOAD_BUILT = 2;
+export const SBP_UPLOAD_BUILT = 3;
 
 /** Whether a person moved the header from where the program found it. */
 export function headerMoved(view: SbpSheetView): boolean {

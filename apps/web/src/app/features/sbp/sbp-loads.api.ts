@@ -74,6 +74,104 @@ export interface SbpLoad {
   sheetView: SbpSheetView | null;
 }
 
+/** A value the file works out itself: the sum of `cols`, or `a` divided by `b`. */
+export interface SbpColumnFormula {
+  kind: 'sum' | 'ratio';
+  cols: string[];
+  a: string | null;
+  b: string | null;
+  /** A ratio shown in percent. */
+  pct: boolean;
+  /** In how many rows the numbers agree, and in how many they were compared. */
+  ok: number;
+  rows: number;
+}
+
+/** Why the program decided so; the screen shows it in the reader's language. */
+export interface SbpColumnNote {
+  code: 'free_text' | 'key_exists' | 'unfound' | 'sibling' | 'no_name';
+  args: Record<string, string | number>;
+}
+
+/** A column of a load on the step "what every column holds". */
+export interface SbpLoadColumn {
+  index: number;
+  letters: string;
+  /** Its name by the header of the file. */
+  fileName: string;
+  /** Its name in reports. */
+  name: string;
+  examples: string[];
+  /** "num", "date", "id", "text", "calc", "ref:<book>" or "ref:<book>:<role>". */
+  role: string;
+  /** Not loaded. */
+  hidden: boolean;
+  formula: SbpColumnFormula | null;
+  note: SbpColumnNote | null;
+  /** The sheets the formulas of the column take their numbers from, when that made it a text. */
+  formulaSheets: string[];
+  by: 'code' | 'name' | null;
+  req: boolean | null;
+  unit: number;
+  /** The letters of the column an empty cell is taken from; empty — none. */
+  fb: string;
+  fbAuto: boolean;
+  sibling: SbpColumnNote | null;
+  junk: SbpColumnNote | null;
+}
+
+/** A row of totals: its number in Excel and why it is one. */
+export interface SbpTotalRow {
+  rowNo: number;
+  why: { kind: 'word' | 'above' | 'below'; word: string; from: number; to: number; nested: boolean };
+}
+
+/** A cut of the sheet: the same totals laid out once more. `firstRow` 0 — it has no rows to load. */
+export interface SbpCut {
+  firstRow: number;
+  lastRow: number;
+  title: string[];
+}
+
+/** A book a column may point at, with the roles of its family. */
+export interface SbpBookOption {
+  id: number;
+  name: string;
+  mainRole: string;
+  rolesOn: boolean;
+  roles: { id: number; name: string }[];
+  family: number[];
+}
+
+export interface SbpColumnsView {
+  loadId: number;
+  /** A person changed the guess of the program. */
+  changed: boolean;
+  columns: SbpLoadColumn[];
+  dataRows: number;
+  totals: SbpTotalRow[];
+  cuts: SbpCut[];
+  /** The cut that is loaded, from 1; 0 — the sheet has no cuts. */
+  cut: number;
+  /** For a link column, by its letters: how many of the rows that are loaded have an empty cell in it. */
+  empty: Record<string, number>;
+  /** Columns that point at one book, or at books of one family, with no role. */
+  conflicts: { books: number[]; letters: string[] }[];
+  books: SbpBookOption[];
+}
+
+/** What a person changed in a column; a field left out stays as it is. */
+export interface SbpColumnChange {
+  letters: string;
+  name?: string;
+  role?: string;
+  hidden?: boolean;
+  by?: 'code' | 'name';
+  req?: boolean;
+  fb?: string;
+  unit?: number;
+}
+
 const LOADS = '/sbp/loads';
 const LIST_LIMIT = 1000;
 
@@ -106,6 +204,20 @@ export class SbpLoadsApiService {
 
   setHeader(id: number, firstCell: string, lastRow: number | null): Observable<SbpLoad> {
     return this.api.put<SbpLoad>(`${LOADS}/${id}/header`, { firstCell, lastRow }, { notifyError: false });
+  }
+
+  /** What every column of the chosen sheet holds: as a person left it, or as the program guesses. */
+  columns(id: number): Observable<SbpColumnsView> {
+    return this.api.get<SbpColumnsView>(`${LOADS}/${id}/columns`, undefined, { notifyError: false });
+  }
+
+  changeColumns(id: number, columns: SbpColumnChange[], cut?: number): Observable<SbpColumnsView> {
+    return this.api.put<SbpColumnsView>(`${LOADS}/${id}/columns`, { columns, cut }, { notifyError: false });
+  }
+
+  /** Forgets what a person changed: back to the guess of the program. */
+  resetColumns(id: number): Observable<SbpColumnsView> {
+    return this.api.delete<SbpColumnsView>(`${LOADS}/${id}/columns`, { notifyError: false });
   }
 
   delete(id: number): Observable<void> {

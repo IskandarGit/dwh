@@ -1,0 +1,416 @@
+package com.smartup24.cms.instance.sbp.loads;
+
+import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.instance.sbp.SbpPref;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Col;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
+import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
+import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
+import com.smartup24.cms.instance.sbp.loads.SbpTotals.Prepared;
+import com.smartup24.cms.instance.sbp.loads.SbpTotals.Total;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
+import com.smartup24.cms.instance.sbp.refs.SbpRefRepository;
+import com.smartup24.cms.instance.sbp.refs.SbpRefRoleRepository;
+import com.smartup24.cms.instance.sbp.refs.SbpRefRowRepository;
+import com.smartup24.cms.platform.api.actor.AuditActor;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * The step "what every column holds" of loading a data file. The program guesses by the header and the values of
+ * the sheet and by the reference books; a person corrects the guess, and only then is it kept. Besides the columns
+ * the step shows what will not be loaded because it repeats the rest: the rows of totals and the other cuts.
+ */
+@Service
+public class SbpLoadColumnsService {
+
+    private static final Set<String> PLAIN_ROLES =
+            Set.of(SbpColumns.ROLE_NUM, SbpColumns.ROLE_DATE, SbpColumns.ROLE_ID, SbpColumns.ROLE_TEXT);
+
+    private static final Set<Integer> UNITS = Set.of(1, 1000, 1_000_000);
+
+    private final SbpLoadRepository loads;
+    private final SbpLoadService files;
+    private final SbpLoadSheetReader reader;
+    private final SbpRefRepository refs;
+    private final SbpRefRowRepository refRows;
+    private final SbpRefRoleRepository refRoles;
+    private final AuditActorContext actors;
+    private final TransactionTemplate tx;
+
+    public SbpLoadColumnsService(
+            SbpLoadRepository loads,
+            SbpLoadService files,
+            SbpLoadSheetReader reader,
+            SbpRefRepository refs,
+            SbpRefRowRepository refRows,
+            SbpRefRoleRepository refRoles,
+            AuditActorContext actors,
+            TransactionTemplate tx) {
+        this.loads = loads;
+        this.files = files;
+        this.reader = reader;
+        this.refs = refs;
+        this.refRows = refRows;
+        this.refRoles = refRoles;
+        this.actors = actors;
+        this.tx = tx;
+    }
+
+    /** A role of a book or of its family a link column may take. */
+    public record RoleOption(long id, String name) {}
+
+    /**
+     * A book a column may point at.
+     *
+     * @param rolesOn the book, or a book of its family, has roles turned on
+     * @param roles the roles added to the book and to the books of its family
+     * @param family the book and the books that are the same thing in another coding
+     */
+    public record BookOption(
+            long id, String name, String mainRole, boolean rolesOn, List<RoleOption> roles, List<Long> family) {}
+
+    /** Two columns and more point at one book, or at books of one family, with no role: reports cannot tell them. */
+    public record Conflict(List<Long> books, List<String> letters) {}
+
+    /**
+     * @param changed a person changed the guess of the program
+     * @param dataRows how many rows under the header hold anything in the loaded columns
+     * @param totals the rows of totals: not loaded
+     * @param cuts the cuts of the sheet; empty — the sheet is one piece
+     * @param cut the cut that is loaded, from 1; 0 — the sheet has no cuts
+     * @param empty for a link column, by its letters: how many of the rows that are loaded have an empty cell in it
+     */
+    public record ColumnsView(
+            long loadId,
+            boolean changed,
+            List<Column> columns,
+            int dataRows,
+            List<Total> totals,
+            List<Cut> cuts,
+            int cut,
+            Map<String, Integer> empty,
+            List<Conflict> conflicts,
+            List<BookOption> books) {}
+
+    /** What a person changed in a column; a null field is left as it is. */
+    public record ColumnEdit(
+            @Nullable String letters,
+            @Nullable String name,
+            @Nullable String role,
+            @Nullable Boolean hidden,
+            @Nullable String by,
+            @Nullable Boolean req,
+            @Nullable String fb,
+            @Nullable Integer unit) {}
+
+    public record Edit(@Nullable Integer cut, @Nullable List<ColumnEdit> columns) {}
+
+    public ColumnsView get(long id) {
+        Load load = files.require(id);
+        return files.withFile(load, file -> {
+            Sheet sheet = sheet(load, file);
+            SbpBooks books = books();
+            List<Column> stored = load.columns();
+            List<Column> columns = stored == null ? SbpColumns.guess(sheet, books) : stored;
+            return view(load.id(), stored != null, columns, load.cut(), sheet, books);
+        });
+    }
+
+    /** Applies what a person changed and keeps the columns. */
+    public ColumnsView change(long id, Edit edit, long userId) {
+        Load load = files.require(id);
+        return files.withFile(load, file -> {
+            Sheet sheet = sheet(load, file);
+            SbpBooks books = books();
+            List<Column> stored = load.columns();
+            List<Col> cols = SbpColumns.working(stored == null ? SbpColumns.guess(sheet, books) : stored);
+            for (ColumnEdit change : edit.columns() == null ? List.<ColumnEdit>of() : edit.columns()) {
+                apply(change, cols, books);
+            }
+            List<Column> columns =
+                    SbpColumns.settle(cols.stream().map(Col::column).toList(), sheet, books);
+            Integer cut = edit.cut() == null ? load.cut() : edit.cut();
+            int cuts = SbpTotals.prepare(columns, sheet).cuts().size();
+            if (edit.cut() != null && (edit.cut() < 1 || edit.cut() > Math.max(1, cuts))) {
+                throw SbpLoadErrors.cutInvalid(Math.max(1, cuts));
+            }
+            inTransaction(userId, actor -> loads.markup(id, columns, cut, actor.name()));
+            return view(id, true, columns, cut, sheet, books);
+        });
+    }
+
+    /** Forgets what a person changed: back to the guess of the program. */
+    public ColumnsView reset(long id, long userId) {
+        files.require(id);
+        inTransaction(userId, actor -> loads.markup(id, null, null, actor.name()));
+        return get(id);
+    }
+
+    private Sheet sheet(Load load, java.nio.file.Path file) {
+        String name = load.sheet();
+        Header header = load.header();
+        if (name == null || header == null) {
+            throw SbpLoadErrors.headerRequired();
+        }
+        try {
+            return Sheet.of(reader.full(file, name), header);
+        } catch (SbpLoadSheetReader.Unreadable unreadable) {
+            RuntimeException error = SbpLoadErrors.unreadable();
+            error.addSuppressed(unreadable);
+            throw error;
+        } catch (SbpLoadSheetReader.SheetMissing missing) {
+            RuntimeException error = SbpLoadErrors.sheetMissing(name);
+            error.addSuppressed(missing);
+            throw error;
+        }
+    }
+
+    /** Every live book with its shown columns, its rows and its roles. */
+    public SbpBooks books() {
+        List<Book> books = new ArrayList<>();
+        for (Ref ref : refs.live()) {
+            List<BookCol> cols = refs.columns(ref.id()).stream()
+                    .filter(col -> !col.hidden())
+                    .map(col -> new BookCol(col.key(), col.name(), kind(col.type()), col.targetRefId()))
+                    .toList();
+            List<BookRow> rows = refRows.all(ref.id()).stream()
+                    .map(row -> new BookRow(row.code(), row.name(), texts(row.vals())))
+                    .toList();
+            List<BookRole> roles = refRoles.list(ref.id()).stream()
+                    .map(role -> new BookRole(role.id(), role.name()))
+                    .toList();
+            books.add(new Book(ref.id(), ref.name(), ref.codeLen(), ref.mainRole(), ref.rolesOn(), cols, rows, roles));
+        }
+        return new SbpBooks(books);
+    }
+
+    private static Kind kind(ColType type) {
+        if (type == ColType.TEXT) {
+            return Kind.TEXT;
+        }
+        return type == ColType.REF ? Kind.REF : Kind.OTHER;
+    }
+
+    private static Map<String, String> texts(Map<String, Object> vals) {
+        Map<String, String> texts = new HashMap<>();
+        vals.forEach((key, value) -> {
+            if (value != null) {
+                texts.put(key, String.valueOf(value));
+            }
+        });
+        return texts;
+    }
+
+    private static void apply(ColumnEdit change, List<Col> cols, SbpBooks books) {
+        String letters = change.letters() == null ? "" : change.letters().strip();
+        Col col = cols.stream()
+                .filter(one -> one.letters.equals(letters))
+                .findFirst()
+                .orElseThrow(() -> SbpLoadErrors.columnUnknown(letters));
+        String name = change.name();
+        if (name != null) {
+            String clean = SbpSheet.clean(name);
+            if (clean.length() > SbpPref.NAME_LEN_MAX) {
+                throw SbpLoadErrors.columnNameTooLong(letters, SbpPref.NAME_LEN_MAX);
+            }
+            col.name = clean.isEmpty() ? col.fileName : clean;
+        }
+        if (change.hidden() != null) {
+            col.hidden = change.hidden();
+        }
+        String role = change.role();
+        if (role != null && !role.equals(col.role)) {
+            setRole(col, role, books);
+        }
+        applyLink(change, col, cols);
+        Integer unit = change.unit();
+        if (unit != null) {
+            if (!UNITS.contains(unit)) {
+                throw SbpLoadErrors.columnSettingInvalid(letters);
+            }
+            col.unit = unit;
+        }
+    }
+
+    /** A column that turns to another book loses the settings found for the old one. */
+    private static void setRole(Col col, String role, SbpBooks books) {
+        Target target = Target.of(role);
+        boolean known = target == null
+                ? PLAIN_ROLES.contains(role) || (role.equals(SbpColumns.ROLE_CALC) && col.formula != null)
+                : roleOfFamily(target, books);
+        if (!known) {
+            throw SbpLoadErrors.columnRoleInvalid(col.letters);
+        }
+        Target old = Target.of(col.role);
+        if (target != null && (old == null || old.bookId() != target.bookId())) {
+            col.by = null;
+            col.req = null;
+            col.reqSet = false;
+            col.sibling = null;
+            if (col.fbAuto) {
+                col.fb = "";
+                col.fbAuto = false;
+            }
+        }
+        col.role = role;
+    }
+
+    private static boolean roleOfFamily(Target target, SbpBooks books) {
+        Book book = books.book(target.bookId());
+        if (book == null) {
+            return false;
+        }
+        if (target.roleId() == 0) {
+            return true;
+        }
+        for (Book member : books.family(book)) {
+            for (BookRole role : member.roles()) {
+                if (role.id() == target.roleId()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void applyLink(ColumnEdit change, Col col, List<Col> cols) {
+        String by = change.by();
+        Boolean req = change.req();
+        String fb = change.fb();
+        if (by == null && req == null && fb == null) {
+            return;
+        }
+        if (!col.link()) {
+            throw SbpLoadErrors.columnNotLink(col.letters);
+        }
+        if (by != null) {
+            if (!by.equals(SbpColumns.BY_CODE) && !by.equals(SbpColumns.BY_NAME)) {
+                throw SbpLoadErrors.columnSettingInvalid(col.letters);
+            }
+            col.by = by;
+        }
+        if (req != null) {
+            col.req = req;
+            col.reqSet = true;
+        }
+        if (fb != null) {
+            boolean other = fb.isEmpty() || cols.stream().anyMatch(one -> one != col && one.letters.equals(fb));
+            if (!other) {
+                throw SbpLoadErrors.columnSettingInvalid(col.letters);
+            }
+            col.fb = fb;
+            col.fbAuto = false;
+            col.fbSet = true;
+        }
+    }
+
+    private static ColumnsView view(
+            long loadId, boolean changed, List<Column> columns, @Nullable Integer chosen, Sheet sheet, SbpBooks books) {
+        Prepared prepared = SbpTotals.prepare(columns, sheet);
+        int cuts = prepared.cuts().size();
+        int cut = cuts == 0 ? 0 : Math.min(Math.max(1, chosen == null ? 1 : chosen), cuts);
+        Map<String, Integer> empty = new LinkedHashMap<>();
+        for (Column column : columns) {
+            if (column.hidden() || !column.link()) {
+                continue;
+            }
+            int count = 0;
+            for (SbpTotals.Row row : prepared.data()) {
+                if (!row.total() && (cut == 0 || row.cut() == cut) && sheet.at(row.rowNo() - 1, column.index()) == null) {
+                    count++;
+                }
+            }
+            empty.put(column.letters(), count);
+        }
+        return new ColumnsView(
+                loadId,
+                changed,
+                columns,
+                prepared.rows(),
+                prepared.totals(),
+                prepared.cuts(),
+                cut,
+                empty,
+                conflicts(columns, books),
+                options(books));
+    }
+
+    private static List<Conflict> conflicts(List<Column> columns, SbpBooks books) {
+        Map<List<Long>, List<String>> groups = new LinkedHashMap<>();
+        for (Column column : columns) {
+            Target target = column.hidden() ? null : Target.of(column.role());
+            Book book = target == null ? null : books.book(target.bookId());
+            if (target == null || book == null) {
+                continue;
+            }
+            List<Long> family = null;
+            for (List<Long> known : groups.keySet()) {
+                if (known.contains(book.id())) {
+                    family = known;
+                }
+            }
+            if (family == null) {
+                family = books.family(book).stream().map(Book::id).toList();
+                groups.put(family, new ArrayList<>());
+            }
+            if (target.roleId() == 0) {
+                groups.get(family).add(column.letters());
+            }
+        }
+        List<Conflict> conflicts = new ArrayList<>();
+        groups.forEach((family, letters) -> {
+            if (letters.size() > 1) {
+                conflicts.add(new Conflict(family, List.copyOf(letters)));
+            }
+        });
+        return conflicts;
+    }
+
+    private static List<BookOption> options(SbpBooks books) {
+        List<BookOption> options = new ArrayList<>();
+        for (Book book : books.all()) {
+            List<Book> family = books.family(book);
+            List<RoleOption> roles = new ArrayList<>();
+            boolean rolesOn = false;
+            for (Book member : family) {
+                rolesOn |= member.rolesOn();
+                for (BookRole role : member.roles()) {
+                    roles.add(new RoleOption(role.id(), role.name()));
+                }
+            }
+            options.add(new BookOption(
+                    book.id(),
+                    book.name(),
+                    book.mainRole(),
+                    rolesOn,
+                    roles,
+                    family.stream().map(Book::id).toList()));
+        }
+        return options;
+    }
+
+    private void inTransaction(long userId, java.util.function.Consumer<AuditActor> write) {
+        tx.executeWithoutResult(status -> {
+            AuditActor actor = actors.user(userId);
+            actors.apply(actor);
+            write.accept(actor);
+        });
+    }
+}

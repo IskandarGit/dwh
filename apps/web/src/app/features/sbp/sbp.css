@@ -513,3 +513,34 @@ ui-page-header {
   color: var(--text-light);
   font-weight: 400;
 }
+
+.sbp-bulk {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.sbp-cols td {
+  vertical-align: top;
+}
+
+.sbp-cols__under {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.sbp-cols__skipped td {
+  opacity: 0.6;
+}
+
+.sbp-cols__examples {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sbp-warn-text {
+  color: var(--warning);
+}

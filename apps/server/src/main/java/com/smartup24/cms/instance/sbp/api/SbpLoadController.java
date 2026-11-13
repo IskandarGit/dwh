@@ -4,10 +4,13 @@ import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.annotation.RequiresPermission;
 import com.smartup24.cms.instance.common.web.Created;
 import com.smartup24.cms.instance.sbp.SbpPref;
+import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.ColumnsRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.HeaderRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadItem;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadResponse;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.SheetRequest;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnsView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.Upload;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,9 +38,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class SbpLoadController {
 
     private final SbpLoadService service;
+    private final SbpLoadColumnsService columns;
 
-    public SbpLoadController(SbpLoadService service) {
+    public SbpLoadController(SbpLoadService service, SbpLoadColumnsService columns) {
         this.service = service;
+        this.columns = columns;
     }
 
     @Operation(summary = "List data loads", description = "The loads of data files, the newest first, a page at a time.")
@@ -93,6 +98,36 @@ public class SbpLoadController {
     public ResponseEntity<LoadResponse> setHeader(@PathVariable long id, @RequestBody HeaderRequest request) {
         return ResponseEntity.ok(LoadResponse.of(
                 service.setHeader(id, request.firstCell(), request.lastRow(), SbpRefController.userId())));
+    }
+
+    @Operation(
+            summary = "Get the columns of a data load",
+            description = "What every column of the chosen sheet holds: as a person left it, or as the program "
+                    + "guesses by the header, the values and the reference books. With it come the rows of totals "
+                    + "and the cuts of the sheet, which are not loaded, and the books a column may point at.")
+    @GetMapping("/{id}/columns")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<ColumnsView> columns(@PathVariable long id) {
+        return ResponseEntity.ok(columns.get(id));
+    }
+
+    @Operation(
+            summary = "Change the columns of a data load",
+            description = "Applies what a person changed in the columns and the chosen cut, and keeps the result. "
+                    + "A link that turns to another book gets its settings anew by the values of the file.")
+    @PutMapping("/{id}/columns")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<ColumnsView> changeColumns(@PathVariable long id, @RequestBody ColumnsRequest request) {
+        return ResponseEntity.ok(columns.change(id, request.edit(), SbpRefController.userId()));
+    }
+
+    @Operation(
+            summary = "Reset the columns of a data load",
+            description = "Forgets what a person changed in the columns: back to the guess of the program.")
+    @DeleteMapping("/{id}/columns")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<ColumnsView> resetColumns(@PathVariable long id) {
+        return ResponseEntity.ok(columns.reset(id, SbpRefController.userId()));
     }
 
     @Operation(summary = "Remove a data load", description = "Removes a load that is not finished, with its file.")

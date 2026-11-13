@@ -40,10 +40,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
-/** HTTP check of the first steps of a data load: the file, the sheet, the header. Only TEST data. */
+/** HTTP check of the first steps of a data load: the file, the sheet, the header, the columns. Only TEST data. */
 class SbpLoadControllerTest extends EmbeddedPostgresTest {
 
     private static final String BASE = "/api/v1/sbp/loads";
+    private static final String REFS = "/api/v1/sbp/refs";
     private static final String PASSWORD = "StrongPassword2026!";
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final String MAIN = "TEST свод";
@@ -250,6 +251,127 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
                 .getResponse();
         assertThat(gone.getStatus()).isEqualTo(404);
         assertThat((String) read(gone, "$.messageKey")).isEqualTo("error.sbp.load_not_found");
+    }
+
+    @Test
+    @DisplayName("что в каждой колонке: догадка по шапке, значениям и справочнику, итог по числам, правки и сброс")
+    void columnsOfSheet() throws Exception {
+        Session admin = login(adminLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", "Филиал (TEST " + suffix + ")");
+        book.put("descr", "TEST");
+        book.put("codeLen", 5);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("columns", List.of());
+        var made = send(admin, post(REFS), book);
+        assertThat(made.getStatus()).as(made.getContentAsString()).isEqualTo(201);
+        long bookId = ((Number) read(made, "$.id")).longValue();
+        for (int row = 1; row <= 2; row++) {
+            var added = send(
+                    admin,
+                    post(REFS + "/" + bookId + "/rows"),
+                    Map.of("code", "F" + row, "name", "TEST филиал " + row, "vals", Map.of()));
+            assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(201);
+        }
+        long id = ((Number) read(upload(admin, "TEST свод.xlsx", workbook()), "$.id")).longValue();
+        String url = BASE + "/" + id + "/columns";
+        String link = "ref:" + bookId;
+
+        var guess = sendGet(admin, url);
+        assertThat((Boolean) read(guess, "$.changed")).isFalse();
+        assertThat((List<String>) read(guess, "$.columns[*].letters")).containsExactly("A", "B", "C", "D", "E", "G");
+        assertThat((List<String>) read(guess, "$.columns[*].role"))
+                .as("text, a link by the name of the book, two numbers by the word of measure, a date")
+                .containsExactly("text", link, "num", "num", "date", "text");
+        assertThat((String) read(guess, "$.columns[1].by"))
+                .as("the values are names of the rows of the book")
+                .isEqualTo("name");
+        assertThat((Boolean) read(guess, "$.columns[1].req")).isTrue();
+        assertThat((Boolean) read(guess, "$.columns[5].hidden"))
+                .as("a column with no name in the header is not loaded")
+                .isTrue();
+        assertThat((String) read(guess, "$.columns[5].junk.code")).isEqualTo("no_name");
+        assertThat((Integer) read(guess, "$.dataRows")).isEqualTo(3);
+        assertThat((List<Integer>) read(guess, "$.totals[*].rowNo"))
+                .as("the last row equals the sum of the two above it in both numbers")
+                .containsExactly(7);
+        assertThat((String) read(guess, "$.totals[0].why.kind")).isEqualTo("above");
+        assertThat((Integer) read(guess, "$.totals[0].why.from")).isEqualTo(5);
+        assertThat((Integer) read(guess, "$.totals[0].why.to")).isEqualTo(6);
+        assertThat((List<Object>) read(guess, "$.cuts")).isEmpty();
+        assertThat((Integer) read(guess, "$.empty.B")).isZero();
+        assertThat((List<Integer>) read(guess, "$.books[?(@.id == " + bookId + ")].id")).hasSize(1);
+
+        var changed = send(
+                admin,
+                put(url),
+                Map.of(
+                        "columns",
+                        List.of(
+                                Map.of("letters", "A", "hidden", true),
+                                Map.of("letters", "C", "unit", 1000),
+                                Map.of("letters", "D", "name", "  TEST   сумма "),
+                                Map.of("letters", "B", "by", "code", "req", false))));
+        assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
+        assertThat((Boolean) read(changed, "$.changed")).isTrue();
+        assertThat((Boolean) read(changed, "$.columns[0].hidden")).isTrue();
+        assertThat((Integer) read(changed, "$.columns[2].unit")).isEqualTo(1000);
+        assertThat((String) read(changed, "$.columns[3].name")).isEqualTo("TEST сумма");
+        assertThat((String) read(changed, "$.columns[3].fileName")).isEqualTo("План / суммаси");
+        assertThat((String) read(changed, "$.columns[1].by")).isEqualTo("code");
+        assertThat((Boolean) read(changed, "$.columns[1].req")).isFalse();
+        var kept = sendGet(admin, url);
+        assertThat((String) read(kept, "$.columns[3].name")).as("the change is kept").isEqualTo("TEST сумма");
+
+        var second = send(
+                admin, put(url), Map.of("columns", List.of(Map.of("letters", "A", "hidden", false, "role", link))));
+        assertThat((List<String>) read(second, "$.conflicts[0].letters"))
+                .as("two columns point at one book with no role")
+                .containsExactly("A", "B");
+        assertThat((String) read(second, "$.columns[0].by"))
+                .as("a new link gets its settings by the values of the file")
+                .isEqualTo("code");
+
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "A", "role", "ref:999999999")))),
+                "error.sbp.load_column_role_invalid");
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "C", "role", "calc")))),
+                "error.sbp.load_column_role_invalid");
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "C", "by", "code")))),
+                "error.sbp.load_column_not_link");
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "B", "fb", "ZZ")))),
+                "error.sbp.load_column_setting_invalid");
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "ZZ", "hidden", true)))),
+                "error.sbp.load_column_unknown");
+        assertRefused(send(admin, put(url), Map.of("cut", 2)), "error.sbp.load_cut_invalid");
+        assertThat(send(login(readerLogin), put(url), Map.of("cut", 1)).getStatus())
+                .as("a reader does not change a load")
+                .isEqualTo(403);
+
+        var reset = send(admin, delete(url), null);
+        assertThat(reset.getStatus()).as(reset.getContentAsString()).isEqualTo(200);
+        assertThat((Boolean) read(reset, "$.changed")).isFalse();
+        assertThat((List<String>) read(reset, "$.columns[*].role"))
+                .containsExactly("text", link, "num", "num", "date", "text");
+
+        send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "A", "hidden", true))));
+        var moved = send(admin, put(BASE + "/" + id + "/header"), Map.of("firstCell", "B3", "lastRow", 4));
+        assertThat(moved.getStatus()).as(moved.getContentAsString()).isEqualTo(200);
+        var after = sendGet(admin, url);
+        assertThat((Boolean) read(after, "$.changed"))
+                .as("what was said of the columns was said of another header")
+                .isFalse();
+        assertThat((List<String>) read(after, "$.columns[*].letters")).containsExactly("B", "C", "D", "E", "G");
+
+        assertThat(send(admin, post(REFS + "/" + bookId + "/archive"), null).getStatus())
+                .as("the book of this check is put away, so that it does not take part in other guesses")
+                .isLessThan(300);
     }
 
     // --- helpers

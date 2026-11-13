@@ -13942,6 +13942,147 @@
         "tags" : [ "sbp-load-controller" ]
       }
     },
+    "/api/v1/sbp/loads/{id}/columns" : {
+      "delete" : {
+        "description" : "Forgets what a person changed in the columns: back to the guess of the program.",
+        "operationId" : "resetColumns",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ColumnsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Reset the columns of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      },
+      "get" : {
+        "description" : "What every column of the chosen sheet holds: as a person left it, or as the program guesses by the header, the values and the reference books. With it come the rows of totals and the cuts of the sheet, which are not loaded, and the books a column may point at.",
+        "operationId" : "columns",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ColumnsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Get the columns of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      },
+      "put" : {
+        "description" : "Applies what a person changed in the columns and the chosen cut, and keeps the result. A link that turns to another book gets its settings anew by the values of the file.",
+        "operationId" : "changeColumns",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ColumnsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ColumnsView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Change the columns of a data load",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
     "/api/v1/sbp/loads/{id}/header" : {
       "put" : {
         "description" : "Sets where the header of the chosen sheet is: its first cell and its last row. The rows above and the columns to the left do not go into the load.",
@@ -19362,6 +19503,37 @@
         },
         "required" : [ "address", "channel" ]
       },
+      "BookOption" : {
+        "type" : "object",
+        "properties" : {
+          "family" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mainRole" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleOption"
+            }
+          },
+          "rolesOn" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Budgets" : {
         "type" : "object",
         "properties" : {
@@ -19522,6 +19694,36 @@
           }
         }
       },
+      "ColumnChange" : {
+        "type" : "object",
+        "properties" : {
+          "by" : {
+            "type" : "string"
+          },
+          "fb" : {
+            "type" : "string"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "req" : {
+            "type" : "boolean"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ColumnDto" : {
         "type" : "object",
         "properties" : {
@@ -19662,6 +19864,78 @@
           }
         }
       },
+      "ColumnsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColumnChange"
+            }
+          },
+          "cut" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ColumnsView" : {
+        "type" : "object",
+        "properties" : {
+          "books" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BookOption"
+            }
+          },
+          "changed" : {
+            "type" : "boolean"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Column"
+            }
+          },
+          "conflicts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Conflict"
+            }
+          },
+          "cut" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cuts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Cut"
+            }
+          },
+          "dataRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empty" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "loadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Total"
+            }
+          }
+        }
+      },
       "Component" : {
         "type" : "object",
         "properties" : {
@@ -19737,6 +20011,24 @@
           }
         },
         "required" : [ "newPassword", "token" ]
+      },
+      "Conflict" : {
+        "type" : "object",
+        "properties" : {
+          "books" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "letters" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
       },
       "CreateCustomFieldDto" : {
         "type" : "object",
@@ -20012,6 +20304,25 @@
           "revision" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "Cut" : {
+        "type" : "object",
+        "properties" : {
+          "firstRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastRow" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -25782,6 +26093,18 @@
           }
         }
       },
+      "RoleOption" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "RolePermission" : {
         "type" : "object",
         "properties" : {
@@ -29378,6 +29701,18 @@
           }
         }
       },
+      "Total" : {
+        "type" : "object",
+        "properties" : {
+          "rowNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "why" : {
+            "$ref" : "#/components/schemas/Why"
+          }
+        }
+      },
       "Totals" : {
         "type" : "object",
         "properties" : {
@@ -29867,6 +30202,28 @@
             "type" : "string"
           },
           "nameKey" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Why" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "nested" : {
+            "type" : "boolean"
+          },
+          "to" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "word" : {
             "type" : "string"
           }
         }

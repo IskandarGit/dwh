@@ -9,6 +9,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpSheet.Merge;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.dhatim.fastexcel.reader.CellType;
@@ -50,6 +52,17 @@ public class SbpLoadSheetReader {
     private static final Pattern FORMAT_NOISE = Pattern.compile("\"[^\"]*\"|\\[[^\\]]*\\]|\\\\.");
 
     private static final Pattern DATE_LETTERS = Pattern.compile("[dmyhs]");
+
+    /** A formula names another sheet: 'Sheet name'!A1 or Sheet!A1. */
+    private static final Pattern OTHER_SHEET =
+            Pattern.compile("(?:'([^']+)'|([^\\s!'\"(),:;+\\-*/=<>&]+))!");
+
+    /** What a formula that failed shows in its cell: such a cell counts as empty. */
+    private static final java.util.Set<String> FORMULA_ERRORS = java.util.Set.of(
+            "#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "#GETTING_DATA");
+
+    /** Day 0 of Excel. */
+    private static final LocalDate DAY_ZERO = LocalDate.of(1899, 12, 30);
 
     /** The number formats of the cells are read too: a date is told from a number only by its format. */
     private static final ReadingOptions WITH_FORMATS = new ReadingOptions(true, false);
@@ -140,6 +153,89 @@ public class SbpLoadSheetReader {
         }
     }
 
+    /**
+     * What the formulas of a column say.
+     *
+     * @param count how many cells of the column hold a formula
+     * @param other how many of them take their value from another sheet
+     * @param sheets the sheets those formulas name, in the order they are met
+     */
+    public record FormulaStat(int count, int other, List<String> sheets) {}
+
+    /**
+     * A whole sheet in memory.
+     *
+     * @param rows every row down to the last one that holds anything: index 0 is row 1 of Excel
+     * @param merges every merged area of the sheet
+     * @param formulas the columns that hold formulas, by column index
+     */
+    public record Full(
+            List<List<@Nullable Cell>> rows, List<Merge> merges, Map<Integer, FormulaStat> formulas) {}
+
+    /** Reads the whole sheet: what the columns hold is told by all of its rows. */
+    public Full full(Path file, String sheetName) {
+        try (ReadableWorkbook book = new ReadableWorkbook(file.toFile(), WITH_FORMATS)) {
+            Sheet sheet = book.getSheets()
+                    .filter(one -> one.getName().equals(sheetName))
+                    .findFirst()
+                    .orElseThrow(() -> new SheetMissing(sheetName));
+            List<List<@Nullable Cell>> all = new ArrayList<>();
+            Map<Integer, FormulaCount> formulas = new LinkedHashMap<>();
+            try (Stream<Row> rows = sheet.openStream()) {
+                Iterator<Row> reader = rows.iterator();
+                while (reader.hasNext()) {
+                    Row row = reader.next();
+                    countFormulas(row, formulas);
+                    List<@Nullable Cell> cells = cells(row);
+                    int last = cells.size();
+                    while (last > 0 && cells.get(last - 1) == null) {
+                        last--;
+                    }
+                    if (last == 0) {
+                        continue;
+                    }
+                    while (all.size() < row.getRowNum() - 1) {
+                        all.add(List.of());
+                    }
+                    all.add(new ArrayList<>(cells.subList(0, last)));
+                }
+            }
+            Map<Integer, FormulaStat> stats = new LinkedHashMap<>();
+            formulas.forEach((column, count) ->
+                    stats.put(column, new FormulaStat(count.count, count.other, List.copyOf(count.sheets))));
+            return new Full(all, SbpSheetMerges.read(file, sheet.getId(), Integer.MAX_VALUE), stats);
+        } catch (IOException | ExcelReaderException unreadable) {
+            log.warn("sbp_load_sheet_unreadable", unreadable);
+            throw new Unreadable(unreadable);
+        }
+    }
+
+    private static final class FormulaCount {
+        private int count;
+        private int other;
+        private final List<String> sheets = new ArrayList<>();
+    }
+
+    private static void countFormulas(Row row, Map<Integer, FormulaCount> formulas) {
+        for (int index = 0; index < row.getCellCount(); index++) {
+            org.dhatim.fastexcel.reader.Cell cell = row.getCell(index);
+            String formula = cell == null ? null : cell.getFormula();
+            if (formula == null || formula.isEmpty()) {
+                continue;
+            }
+            FormulaCount count = formulas.computeIfAbsent(index, key -> new FormulaCount());
+            count.count++;
+            Matcher sheet = OTHER_SHEET.matcher(formula);
+            if (sheet.find()) {
+                count.other++;
+                String name = sheet.group(1) != null ? sheet.group(1) : sheet.group(2);
+                if (!count.sheets.contains(name)) {
+                    count.sheets.add(name);
+                }
+            }
+        }
+    }
+
     /** Gathers the window and the counts while the rows go by. */
     private static final class Counter {
 
@@ -209,14 +305,19 @@ public class SbpLoadSheetReader {
         return cells;
     }
 
-    /** A cell with a formula error counts as empty. */
+    /** A cell with a formula error counts as empty; a formula counts as what it gives. */
     private static @Nullable Cell cell(org.dhatim.fastexcel.reader.@Nullable Cell cell) {
         if (cell == null || cell.getType() == CellType.EMPTY || cell.getType() == CellType.ERROR) {
             return null;
         }
-        if (cell.getType() != CellType.NUMBER) {
+        boolean numeric = cell.getType() == CellType.NUMBER
+                || (cell.getType() == CellType.FORMULA && cell.getValue() instanceof BigDecimal);
+        if (!numeric) {
             String text = cell.getType() == CellType.BOOLEAN ? cell.getRawValue() : cell.getText();
-            return text == null || text.isBlank() ? null : new Cell(text.strip(), false);
+            if (cell.getType() == CellType.FORMULA && text != null && FORMULA_ERRORS.contains(text.strip())) {
+                return null;
+            }
+            return text == null || SbpText.blank(text) ? null : new Cell(SbpText.trim(text), false);
         }
         String raw = cell.getRawValue();
         if (raw == null || raw.isBlank()) {
@@ -230,9 +331,9 @@ public class SbpLoadSheetReader {
             return new Cell(raw.strip(), false);
         }
         if (shownAsDate(cell) && number.compareTo(BigDecimal.ONE) >= 0 && number.compareTo(LAST_DAY) <= 0) {
-            return new Cell(cell.asDate().toLocalDate().format(DAY), true);
+            return new Cell(DAY_ZERO.plusDays(number.longValue()).format(DAY), true);
         }
-        return new Cell(number.stripTrailingZeros().toPlainString(), true);
+        return new Cell(SbpText.number(number.doubleValue()), true);
     }
 
     /** Excel shows the number as a date: a built-in date format, or a format of its own with date letters. */

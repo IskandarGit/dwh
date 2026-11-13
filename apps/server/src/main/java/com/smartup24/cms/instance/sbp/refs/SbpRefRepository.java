@@ -77,6 +77,13 @@ public class SbpRefRepository {
                 .optional();
     }
 
+    /** Every live book, in the order they were made. */
+    public List<Ref> live() {
+        return jdbc.sql("select " + REF_COLUMNS + " from sbp_refs where archived_at is null order by id")
+                .query(SbpRefRepository::mapRef)
+                .list();
+    }
+
     /** A live book with this exact name, other than {@code exceptId}. */
     public boolean nameTaken(String name, long exceptId) {
         return jdbc.sql(

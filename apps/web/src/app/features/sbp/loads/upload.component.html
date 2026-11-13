@@ -231,6 +231,10 @@
       }
     }
 
+    @if (step() === 3 && load(); as current) {
+      <app-sbp-upload-columns [loadId]="current.id" (ready)="columnsReady.set($event)" />
+    }
+
     @if (atEnd()) {
       <smt-alert smtTone="success" data-testid="sbp-upload-saved">{{ 'sbp.upload.next_later' | t }}</smt-alert>
     }
@@ -257,7 +261,7 @@
           type="button"
           smtVariant="primary"
           data-testid="sbp-upload-next"
-          [disabled]="!!busy() || (step() === 1 ? !canOpenHeader() : !headerSet())"
+          [disabled]="nextDisabled()"
           (click)="next()"
         >
           {{ 'sbp.upload.next' | t }}

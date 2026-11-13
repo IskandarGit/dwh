@@ -1,0 +1,370 @@
+@if (errors().length) {
+  <div class="sbp-errors" role="alert" data-testid="sbp-cols-errors">
+    <ul>
+      @for (line of errors(); track line) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  </div>
+}
+@if (busy() && !view()) {
+  <p class="sbp-muted" role="status" data-testid="sbp-cols-reading">{{ 'sbp.cols.reading' | t }}</p>
+}
+
+@if (view(); as sheet) {
+  <div class="sbp-toolbar" data-testid="sbp-cols-counts">
+    @if (counts().link) {
+      <span class="sbp-chip">{{ 'sbp.cols.count.link' | t: { n: counts().link } }}</span>
+    }
+    @if (counts().num) {
+      <span class="sbp-chip">{{ 'sbp.cols.count.num' | t: { n: counts().num } }}</span>
+    }
+    @if (counts().date) {
+      <span class="sbp-chip">{{ 'sbp.cols.count.date' | t: { n: counts().date } }}</span>
+    }
+    @if (counts().text) {
+      <span class="sbp-chip">{{ 'sbp.cols.count.text' | t: { n: counts().text } }}</span>
+    }
+    @if (counts().calc) {
+      <span class="sbp-chip">{{ 'sbp.cols.count.calc' | t: { n: counts().calc } }}</span>
+    }
+    @if (counts().skip) {
+      <span class="sbp-chip">{{ 'sbp.cols.count.skip' | t: { n: counts().skip } }}</span>
+    }
+    <span class="sbp-spacer"></span>
+    @if (counts().skip) {
+      <button type="button" class="sbp-link" data-testid="sbp-cols-fold" (click)="toggleFold()">
+        {{ (foldSkipped() ? 'sbp.cols.unfold' : 'sbp.cols.fold') | t: { n: counts().skip } }}
+      </button>
+    }
+    @if (sheet.changed) {
+      <button type="button" class="sbp-link" data-testid="sbp-cols-reset" [disabled]="busy()" (click)="reset()">
+        {{ 'sbp.cols.reset' | t }}
+      </button>
+    }
+  </div>
+
+  @if (marked().size === 0) {
+    <p class="sbp-muted" data-testid="sbp-cols-bulk-hint">{{ 'sbp.cols.bulk.hint' | t }}</p>
+  } @else {
+    <div class="sbp-toolbar sbp-bulk" data-testid="sbp-cols-bulk">
+      <strong>{{ 'sbp.cols.bulk.chosen' | t: { n: marked().size } }}</strong>
+      <span class="sbp-muted">({{ markedLetters() }})</span>
+      <span class="sbp-spacer"></span>
+      <select
+        class="sbp-input sbp-input--auto"
+        data-testid="sbp-cols-bulk-choice"
+        [attr.aria-label]="'sbp.cols.th.what' | t"
+        (change)="setBulkChoice($event)"
+      >
+        <option value="" [selected]="bulkChoice() === ''">{{ 'sbp.cols.bulk.pick' | t }}</option>
+        @for (book of sheet.books; track book.id) {
+          <option [value]="'ref:' + book.id" [selected]="bulkChoice() === 'ref:' + book.id">
+            {{ 'sbp.cols.role.book' | t: { name: book.name } }}
+          </option>
+        }
+        @for (role of plainRoles; track role) {
+          <option [value]="role" [selected]="bulkChoice() === role">{{ 'sbp.cols.role.' + role | t }}</option>
+        }
+        <option [value]="skip" [selected]="bulkChoice() === skip">{{ 'sbp.cols.role.skip' | t }}</option>
+      </select>
+      <button
+        smt-button
+        type="button"
+        smtVariant="primary"
+        data-testid="sbp-cols-bulk-apply"
+        [disabled]="busy() || !bulkChoice()"
+        (click)="applyBulk()"
+      >
+        {{ 'sbp.cols.bulk.apply' | t }}
+      </button>
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        data-testid="sbp-cols-bulk-others"
+        [disabled]="busy()"
+        (click)="skipOthers()"
+      >
+        {{ 'sbp.cols.bulk.others' | t }}
+      </button>
+      <button type="button" class="sbp-link" data-testid="sbp-cols-bulk-clear" (click)="clearMarks()">
+        {{ 'sbp.cols.bulk.clear' | t }}
+      </button>
+    </div>
+  }
+
+  <div class="sbp-tablewrap sbp-tablewrap--scroll">
+    <table class="sbp-table sbp-cols" data-testid="sbp-cols-table">
+      <thead>
+        <tr>
+          <th scope="col">
+            <label class="sbp-check">
+              <input
+                type="checkbox"
+                data-testid="sbp-cols-mark-all"
+                [attr.aria-label]="'sbp.cols.mark_all' | t"
+                [checked]="allMarked()"
+                (change)="toggleAll($event)"
+              />
+              {{ 'sbp.cols.th.column' | t }}
+            </label>
+          </th>
+          <th scope="col">{{ 'sbp.cols.th.name' | t }}</th>
+          <th scope="col">{{ 'sbp.cols.th.what' | t }}</th>
+          <th scope="col">{{ 'sbp.cols.th.by' | t }}</th>
+          <th scope="col">{{ 'sbp.cols.th.empty' | t }}</th>
+          <th scope="col">{{ 'sbp.cols.th.req' | t }}</th>
+          <th scope="col">{{ 'sbp.cols.th.examples' | t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (column of shown(); track column.letters) {
+          <tr data-testid="sbp-cols-row" [class.sbp-cols__skipped]="column.hidden" [attr.data-letters]="column.letters">
+            <td>
+              <label class="sbp-check">
+                <input
+                  type="checkbox"
+                  data-testid="sbp-cols-mark"
+                  [attr.aria-label]="'sbp.cols.mark' | t: { col: column.letters }"
+                  [checked]="marked().has(column.letters)"
+                  (change)="toggleMark(column, $event)"
+                />
+                {{ column.letters }}
+              </label>
+            </td>
+            <td>
+              <input
+                class="sbp-input"
+                type="text"
+                maxlength="1000"
+                data-testid="sbp-cols-name"
+                [attr.aria-label]="'sbp.cols.name_of' | t: { col: column.letters }"
+                [attr.title]="column.name !== column.fileName && !column.junk ? column.fileName : null"
+                [attr.placeholder]="column.junk ? ('sbp.upload.col_unnamed' | t) : null"
+                [value]="column.junk && column.name === column.fileName ? '' : column.name"
+                [disabled]="busy()"
+                (change)="onName(column, $event)"
+              />
+            </td>
+            <td>
+              <select
+                class="sbp-input"
+                data-testid="sbp-cols-what"
+                [attr.aria-label]="'sbp.cols.what_of' | t: { col: column.letters }"
+                [disabled]="busy()"
+                (change)="onChoice(column, $event)"
+              >
+                @for (book of sheet.books; track book.id) {
+                  <option [value]="'ref:' + book.id" [selected]="choice(column) === 'ref:' + book.id">
+                    {{ 'sbp.cols.role.book' | t: { name: book.name } }}
+                  </option>
+                }
+                @for (role of plainRoles; track role) {
+                  <option [value]="role" [selected]="choice(column) === role">
+                    {{ 'sbp.cols.role.' + role | t }}
+                  </option>
+                }
+                @if (column.formula; as formula) {
+                  <option value="calc" [selected]="choice(column) === 'calc'">
+                    @if (formula.kind === 'sum') {
+                      {{ 'sbp.cols.role.calc_sum' | t: { cols: sumLetters(column).text } }}
+                    } @else {
+                      {{ 'sbp.cols.role.calc_ratio' | t: { formula: ratio(column) } }}
+                    }
+                  </option>
+                }
+                <option [value]="skip" [selected]="choice(column) === skip">{{ 'sbp.cols.role.skip' | t }}</option>
+              </select>
+              @if (column.junk; as junk) {
+                <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-junk">
+                  @if (junk.args['few']) {
+                    {{ 'sbp.cols.note.no_name_few' | t: junk.args }}
+                  } @else {
+                    {{ 'sbp.cols.note.no_name' | t }}
+                  }
+                </div>
+              }
+              @if (!column.hidden && column.role === 'calc' && column.formula; as formula) {
+                <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-formula">
+                  {{ 'sbp.cols.note.formula_fit' | t: { ok: formula.ok, rows: formula.rows } }}
+                </div>
+              }
+              @if (!column.hidden && column.role === 'text') {
+                @if (column.note; as note) {
+                  <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-note">
+                    @if (note.code === 'key_exists' && note.args['keyBook']) {
+                      {{ 'sbp.cols.note.key_exists_via' | t: note.args }}
+                    } @else {
+                      {{ 'sbp.cols.note.' + note.code | t: note.args }}
+                    }
+                  </div>
+                }
+                @if (column.formulaSheets.length) {
+                  <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-sheets">
+                    {{ 'sbp.cols.note.formula_sheets' | t: { sheets: column.formulaSheets.join(', ') } }}
+                  </div>
+                }
+              }
+              @if (!column.hidden && column.role === 'num') {
+                <label class="sbp-inline sbp-cols__under">
+                  <span class="sbp-muted">{{ 'sbp.cols.unit' | t }}</span>
+                  <select
+                    class="sbp-input sbp-input--auto"
+                    data-testid="sbp-cols-unit"
+                    [disabled]="busy()"
+                    (change)="onUnit(column, $event)"
+                  >
+                    @for (unit of units; track unit) {
+                      <option [value]="unit" [selected]="column.unit === unit">
+                        {{ unitKey(unit) | t }}
+                      </option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (link(column)) {
+                @if (column.sibling; as sibling) {
+                  <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-sibling">
+                    @if (sibling.args['found'] === sibling.args['total']) {
+                      {{ 'sbp.cols.note.sibling_all' | t: sibling.args }}
+                    } @else {
+                      {{ 'sbp.cols.note.sibling_some' | t: sibling.args }}
+                    }
+                  </div>
+                }
+                @if (book(column); as target) {
+                  @if (target.rolesOn) {
+                    <label class="sbp-inline sbp-cols__under">
+                      <span class="sbp-muted">{{ 'sbp.cols.book_role' | t }}</span>
+                      <select
+                        class="sbp-input sbp-input--auto"
+                        data-testid="sbp-cols-book-role"
+                        [disabled]="busy()"
+                        (change)="onBookRole(column, $event)"
+                      >
+                        <option value="" [selected]="roleId(column) === 0">
+                          {{ target.mainRole || ('sbp.cols.book_role_none' | t) }}
+                        </option>
+                        @for (role of target.roles; track role.id) {
+                          <option [value]="role.id" [selected]="roleId(column) === role.id">{{ role.name }}</option>
+                        }
+                      </select>
+                    </label>
+                  }
+                }
+              }
+            </td>
+            <td>
+              @if (link(column)) {
+                <select
+                  class="sbp-input"
+                  data-testid="sbp-cols-by"
+                  [attr.aria-label]="'sbp.cols.by_of' | t: { col: column.letters }"
+                  [disabled]="busy()"
+                  (change)="onBy(column, $event)"
+                >
+                  <option value="code" [selected]="column.by !== 'name'">{{ 'sbp.cols.by.code' | t }}</option>
+                  <option value="name" [selected]="column.by === 'name'">{{ 'sbp.cols.by.name' | t }}</option>
+                </select>
+              }
+            </td>
+            <td>
+              @if (link(column)) {
+                @if (emptyCells(column) > 0) {
+                  <div data-testid="sbp-cols-empty">
+                    @if (sheet.cut > 0) {
+                      {{ 'sbp.cols.empty.count_cut' | t: { n: emptyCells(column), cut: sheet.cut } }}
+                    } @else {
+                      {{ 'sbp.cols.empty.count' | t: { n: emptyCells(column) } }}
+                    }
+                    @if (!column.fb) {
+                      —
+                      <span class="sbp-warn-text">
+                        {{ (column.req !== false ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty') | t }}
+                      </span>
+                    }
+                  </div>
+                  <select
+                    class="sbp-input"
+                    data-testid="sbp-cols-backup"
+                    [attr.aria-label]="'sbp.cols.backup_of' | t: { col: column.letters }"
+                    [disabled]="busy()"
+                    (change)="onBackup(column, $event)"
+                  >
+                    <option value="" [selected]="!column.fb">{{ 'sbp.cols.empty.keep' | t }}</option>
+                    @for (other of backups(column); track other.letters) {
+                      <option [value]="other.letters" [selected]="column.fb === other.letters">
+                        {{ 'sbp.cols.empty.from' | t: { col: other.letters, name: other.name } }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <span class="sbp-muted">—</span>
+                }
+              }
+            </td>
+            <td>
+              @if (link(column)) {
+                <input
+                  type="checkbox"
+                  data-testid="sbp-cols-req"
+                  [attr.aria-label]="'sbp.cols.req_of' | t: { col: column.letters }"
+                  [checked]="column.req !== false"
+                  [disabled]="busy()"
+                  (change)="onReq(column, $event)"
+                />
+              }
+            </td>
+            <td class="sbp-muted sbp-cols__examples" [attr.title]="column.examples.join(' · ')">
+              {{ column.examples.join(' · ') }}
+            </td>
+          </tr>
+        }
+        @if (foldSkipped() && counts().skip) {
+          <tr>
+            <td colspan="7" class="sbp-muted" data-testid="sbp-cols-folded">
+              {{ 'sbp.cols.folded' | t: { n: counts().skip } }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @for (conflict of sheet.conflicts; track conflict.letters.join()) {
+    <smt-alert smtTone="warning" data-testid="sbp-cols-conflict">
+      {{ 'sbp.cols.conflict' | t: { cols: conflict.letters.join(', '), books: bookNames(conflict.books) } }}
+    </smt-alert>
+  }
+
+  <p class="sbp-muted" data-testid="sbp-cols-rows">
+    {{ 'sbp.cols.rows' | t: { rows: sheet.dataRows, totals: sheet.totals.length } }}
+  </p>
+  @if (sheet.cuts.length) {
+    <div class="sbp-toolbar" data-testid="sbp-cols-cuts">
+      <label class="sbp-inline">
+        <span>{{ 'sbp.cols.cuts' | t: { n: sheet.cuts.length } }}</span>
+        <select
+          class="sbp-input sbp-input--auto"
+          data-testid="sbp-cols-cut"
+          [disabled]="busy()"
+          (change)="onCut($event)"
+        >
+          @for (cut of sheet.cuts; track $index) {
+            <option [value]="$index + 1" [selected]="sheet.cut === $index + 1">
+              @if (cut.firstRow > 0) {
+                {{
+                  'sbp.cols.cut'
+                    | t: { n: $index + 1, from: cut.firstRow, to: cut.lastRow, title: cut.title.join(', ') }
+                }}
+              } @else {
+                {{ 'sbp.cols.cut_empty' | t: { n: $index + 1 } }}
+              }
+            </option>
+          }
+        </select>
+      </label>
+    </div>
+  }
+}

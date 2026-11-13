@@ -1,5 +1,7 @@
 package com.smartup24.cms.instance.sbp.api;
 
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnEdit;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.Edit;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.Column;
@@ -34,6 +36,46 @@ public final class SbpLoadDtos {
      * @param lastRow the last row of the header as Excel numbers it
      */
     public record HeaderRequest(@Nullable String firstCell, @Nullable Integer lastRow) {}
+
+    /**
+     * What a person changed in a column of a load; a field left out stays as it is.
+     *
+     * @param letters the letters of the column, "B"
+     * @param name its name in reports; empty — the name by the header of the file
+     * @param role "num", "date", "id", "text", "calc", "ref:&lt;book&gt;" or "ref:&lt;book&gt;:&lt;role&gt;"
+     * @param hidden the column is not loaded
+     * @param by a link: values are looked for by "code" or by "name"
+     * @param req a link: a row with an empty cell is not loaded
+     * @param fb a link: the letters of the column an empty cell is taken from; empty — none
+     * @param unit a number: 1, 1000 or 1000000 — what one of the file stands for
+     */
+    public record ColumnChange(
+            @Nullable String letters,
+            @Nullable String name,
+            @Nullable String role,
+            @Nullable Boolean hidden,
+            @Nullable String by,
+            @Nullable Boolean req,
+            @Nullable String fb,
+            @Nullable Integer unit) {
+
+        ColumnEdit edit() {
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit);
+        }
+    }
+
+    /**
+     * What a person changed on the step "what every column holds".
+     *
+     * @param cut the cut of the sheet to load, from 1; left out — as it was
+     * @param columns the changed columns
+     */
+    public record ColumnsRequest(@Nullable Integer cut, @Nullable List<ColumnChange> columns) {
+
+        public Edit edit() {
+            return new Edit(cut, columns == null ? List.of() : columns.stream().map(ColumnChange::edit).toList());
+        }
+    }
 
     /**
      * The place of a header in the terms of Excel.

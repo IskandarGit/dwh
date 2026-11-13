@@ -172,7 +172,10 @@ public class SbpLoadService {
                 throw SbpLoadErrors.headerNoNames(
                         SbpSheet.columnLetters(header.left()) + (header.top() + 1), header.bottom() + 1);
             }
-            inTransaction(userId, actor -> loads.place(id, sheet, header, actor.name()));
+            // The same header said again changes nothing: what was said of the columns stays.
+            if (!header.equals(load.header())) {
+                inTransaction(userId, actor -> loads.place(id, sheet, header, actor.name()));
+            }
             return view(require(id), file.path());
         }
     }
@@ -190,8 +193,15 @@ public class SbpLoadService {
         }
     }
 
-    private Load require(long id) {
+    Load require(long id) {
         return loads.find(id).orElseThrow(SbpLoadErrors::notFound);
+    }
+
+    /** Gives the file of a load to a reader as a file on disk, for as long as the reader works. */
+    <T> T withFile(Load load, java.util.function.Function<Path, T> read) {
+        try (Spooled file = stored(load)) {
+            return read.apply(file.path());
+        }
     }
 
     private LoadView view(Load load, Path file) {

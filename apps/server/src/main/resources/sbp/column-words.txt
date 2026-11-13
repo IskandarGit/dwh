@@ -1,0 +1,43 @@
+# The words the guess of "what a column holds" goes by. A line is <key>=<value>; the words are lower case.
+# Changing a line changes the guess for every file; nothing here belongs to one file.
+
+# A floor of a header with one of these is a number to sum (regular expression).
+measure.num=режа|план|факт|ажратилган|амалда|сумм|сўм|сум(?![а-яёa-z])|сони(?![а-яё])|(^|[^а-яё])сон(?![а-яё])|количеств|кол-во|(^|[^а-яё])шт(?![а-яё])
+# A floor of a header with one of these is a date.
+measure.date=(^|[^а-яё])сана(?![а-яё])|дата|date
+# A floor with one of these is a share: not loaded as a number.
+percent=фоиз|процент|%
+# A floor with one of these is a number of a document: its different values are counted.
+id=номер|рақами|raqami|идентификатор|(^|[^a-zа-яё])id(?![a-zа-яё])|(^|[^а-яё])ид(?![а-яё])
+# A cell that starts with one of these words makes its row a row of totals.
+total=^(жами|жамиси|итого|итог|всего|total|jami)(?![a-zа-яё])
+# Words that mean the same when the name of a book is looked for in a header: <word>:<word it stands for>, by comma.
+synonyms=вилоят:область,вилояти:область,туман:район,тумани:район,мфй:махалля,махалла:махалля,офис:филиал,офиса:филиал,жинс:пол,жинси:пол,area:область,region:район,bank:банк,district:район
+# Words of the name of a book that say nothing about it.
+generic=код,коды,коди,code,знаков,знака,название,спр,где,для,в,и,на,по
+# Words that do not tell two books of one family apart ("District (code 052)" and "District (4 digits)").
+family.generic=код,коды,коди,знака,знаков,название,спр
+# Words of a name that say what kind of place it is: left out when a name is looked for loosely (regular expression).
+type.words=(^|\s)(тумани|туман|шаҳри|шахри|шаҳар|шахар|вилояти|вилоят|район|р-н|город|г\.)(?=\s|$)
+# Names of the columns of a book that take part in the full name of its row and in the search by code.
+book.alt.codes=^други[ех]\s+код
+book.report.branch=^филиал\s+отч[её]та
+book.suffix=^суффикс$
+book.join=^соединение$
+book.purpose=^назначение$
+book.type=^тип$
+book.note=^уточнение$
+# The values of the column "join" of a book: the suffix goes right after the name, or after a hyphen.
+join.tight=слитно
+join.hyphen=дефис
+# The characters a word is made of; everything else parts words.
+word.chars=0-9a-zа-яёҳқғўъьʼ‘’'
+# Letters brought to one spelling before words are compared: <letter>:<what it becomes>, nothing — the sign is left out.
+fold=ҳ:х,қ:к,ғ:г,ў:у,ё:е,ъ:,ь:,ʼ:,‘:,’:,':
+# The same for the loose search of a name.
+loose.fold=ҳ:х,қ:к,ғ:г,ў:у,ё:е
+# Latin letters typed in place of the Cyrillic ones that look the same.
+look.alike=a:а,c:с,e:е,p:р,x:х,y:у,k:к,m:м,t:т,h:н,b:в
+# A word in Latin letters read as Cyrillic: pairs of letters first, then single letters.
+latin.pairs=sh:ш,ch:ч,ya:я,yu:ю,yo:ё,ts:ц
+latin.letters=a:а,b:б,d:д,e:е,f:ф,g:г,h:х,i:и,j:ж,k:к,l:л,m:м,n:н,o:о,p:п,q:к,r:р,s:с,t:т,u:у,v:в,x:х,y:й,z:з,c:ц,w:в

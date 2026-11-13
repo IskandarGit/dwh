@@ -71,6 +71,35 @@ public final class SbpLoadErrors {
                 "error.sbp.load_header_no_names", Map.of("cell", cell, "last", last), List.of());
     }
 
+    public static ApiException headerRequired() {
+        return ApiException.validation("error.sbp.load_header_required", Map.of(), List.of());
+    }
+
+    public static ApiException columnUnknown(String letters) {
+        return ApiException.validation("error.sbp.load_column_unknown", Map.of("col", letters), List.of());
+    }
+
+    public static ApiException columnRoleInvalid(String letters) {
+        return ApiException.validation("error.sbp.load_column_role_invalid", Map.of("col", letters), List.of());
+    }
+
+    public static ApiException columnNotLink(String letters) {
+        return ApiException.validation("error.sbp.load_column_not_link", Map.of("col", letters), List.of());
+    }
+
+    public static ApiException columnSettingInvalid(String letters) {
+        return ApiException.validation("error.sbp.load_column_setting_invalid", Map.of("col", letters), List.of());
+    }
+
+    public static ApiException columnNameTooLong(String letters, int max) {
+        return ApiException.validation(
+                "error.sbp.load_column_name_too_long", Map.of("col", letters, "len", max), List.of());
+    }
+
+    public static ApiException cutInvalid(int max) {
+        return ApiException.validation("error.sbp.load_cut_invalid", Map.of("max", max), List.of());
+    }
+
     public static ApiException cursorInvalid() {
         return ApiException.validation("error.sbp.cursor_invalid", Map.of(), List.of());
     }
