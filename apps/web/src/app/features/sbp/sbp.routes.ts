@@ -36,19 +36,19 @@ export const SBP_ROUTES: Routes = [
     path: 'sbp/data',
     pathMatch: 'full',
     canActivate: canViewLoads,
-    loadComponent: () => import('./data/data-list.component').then((m) => m.SbpDataListComponent),
+    loadComponent: () => import('./loads/data-list.component').then((m) => m.SbpDataListComponent),
   },
   {
     path: 'sbp/data/upload',
     pathMatch: 'full',
     canActivate: canEditLoads,
-    loadComponent: () => import('./data/upload.component').then((m) => m.SbpUploadComponent),
+    loadComponent: () => import('./loads/upload.component').then((m) => m.SbpUploadComponent),
   },
   {
     path: 'sbp/data/upload/:id',
     pathMatch: 'full',
     canActivate: canEditLoads,
-    loadComponent: () => import('./data/upload.component').then((m) => m.SbpUploadComponent),
+    loadComponent: () => import('./loads/upload.component').then((m) => m.SbpUploadComponent),
   },
   {
     path: 'sbp/reports',
