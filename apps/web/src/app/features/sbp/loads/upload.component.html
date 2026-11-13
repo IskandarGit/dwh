@@ -23,11 +23,11 @@
     {{ 'sbp.upload.step_of' | t: { n: step(), total: steps.length } }}
   </span>
   @if (step() === 2 && !headerSet()) {
-    <p class="sbp-muted" data-testid="sbp-upload-header-unset">{{ 'sbp.upload.header_unset' | t }}</p>
+    <smt-alert smtTone="warning" data-testid="sbp-upload-header-unset">{{ 'sbp.upload.header_unset' | t }}</smt-alert>
   }
 
   @if (originText()) {
-    <p class="sbp-muted" data-testid="sbp-upload-origin">{{ originText() }}</p>
+    <smt-alert smtTone="info" data-testid="sbp-upload-origin">{{ originText() }}</smt-alert>
   }
 
   @if (errors().length) {

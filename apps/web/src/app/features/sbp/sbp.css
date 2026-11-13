@@ -423,8 +423,13 @@ ui-page-header {
   grid-template-columns: max-content 1fr;
   gap: 0.5rem 1rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--text-main);
+}
+
+.sbp-kv summary {
+  color: var(--primary);
+  cursor: pointer;
 }
 
 .sbp-kv dt {

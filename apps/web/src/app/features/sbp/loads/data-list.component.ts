@@ -91,12 +91,12 @@ export class SbpDataListComponent {
     ariaLabel: this.i18n.translate('sbp.nav.data'),
     layout: 'fit',
     columns: {
-      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '18%' },
+      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '20%' },
       belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '13%' },
-      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '11%' },
-      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '11%' },
-      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '15%' },
-      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '32%', align: 'right' },
+      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '14%' },
+      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '12%' },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '12%' },
+      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '29%', align: 'right' },
     },
     columnsOrder: ['file', 'belongs', 'rows', 'period', 'check', 'actions'],
   }));
