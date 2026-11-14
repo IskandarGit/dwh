@@ -235,6 +235,9 @@ public class SbpLoadCheckService {
         return view(changed, changed.check(), texts(lang), false);
     }
 
+    /** How many times a file follows the load it is brought for, when that load keeps being replaced. */
+    private static final int ORIGIN_TURNS = 50;
+
     /**
      * Loads the rows: keeps them by the columns that are loaded, with the columns, the cut and the period as they
      * are now, and lets the file go.
@@ -254,15 +257,21 @@ public class SbpLoadCheckService {
         Period period = result.period();
         inTransaction(userId, actor -> {
             // Two files brought for one load are loaded one after the other: the second waits here, not in a deadlock.
-            if (load.originId() != null) {
-                loads.lock(load.originId());
+            // The load this file is brought for is locked and the file is read anew, until the two agree: while
+            // the file waited, another one may have taken the place of that load (and a third one — of that one),
+            // and then this file is brought for the newest of them.
+            Load current = load;
+            Long locked = null;
+            for (int turn = 0; turn < ORIGIN_TURNS; turn++) {
+                Long wanted = current.originId();
+                if (wanted == null || wanted.equals(locked)) {
+                    break;
+                }
+                loads.lock(wanted);
+                locked = wanted;
+                current = loads.find(id).orElse(current);
             }
-            Load origin = forms.origin(load);
-            // The load this file was brought for went away while the file was being set up: somebody else
-            // took its place first. Loading this one too would keep the same data twice.
-            if (load.originId() != null && origin == null) {
-                throw SbpLoadErrors.originMissing();
-            }
+            Load origin = forms.origin(current);
             // The source of the period a person chose in the wizard stays; else the one chosen for the load this
             // file is brought for, when the new columns still have it; else the one the program chooses.
             boolean chosen = load.periodSource() != null && !period.selected().equals(period.byDefault());
