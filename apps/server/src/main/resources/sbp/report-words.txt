@@ -1,0 +1,6 @@
+# The words reports of module sbp name things with when a file gives no name. A line is <key>=<value>.
+# Changing a line changes every report; nothing here belongs to one file.
+
+# The name of a measure whose header holds nothing but a period ("January"): by the kind of its column.
+measure.num=число
+measure.id=номер
