@@ -3,7 +3,7 @@
     <smt-alert smtTone="danger" data-testid="sbp-ref-load-error">{{ error }}</smt-alert>
   } @else if (ref(); as book) {
     <nav class="sbp-crumbs" aria-label="breadcrumb">
-      <a class="sbp-link" routerLink="/sbp/refs">{{ 'sbp.nav.refs' | t }}</a>
+      <a tabindex="0" class="sbp-link" routerLink="/sbp/refs">{{ 'sbp.nav.refs' | t }}</a>
       <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
       <span class="sbp-crumbs__current">{{ book.name }}</span>
     </nav>
@@ -50,6 +50,7 @@
     @if (fromLoad(); as loadId) {
       <div class="sbp-row">
         <a
+          tabindex="0"
           smt-button
           smtVariant="ghost"
           smtSize="sm"
@@ -162,9 +163,10 @@
 <ng-template #editRowTpl let-edit>
   <div class="sbp-edit" data-testid="sbp-row-edit">
     <div class="sbp-fields">
-      <smt-control class="form-group" [class.sbp-err]="edit.fields.has('code')" [smtLabel]="'sbp.struct.code' | t">
+      <smt-control class="form-group" [smtLabel]="'sbp.struct.code' | t">
         <smt-input
           smtTestId="sbp-row-code-input"
+          [smtInvalid]="edit.fields.has('code')"
           [maxLength]="ref()!.codeLen"
           [smtAriaLabel]="'sbp.struct.code' | t"
           [placeholder]="'sbp.rows.code_ph' | t"
@@ -173,9 +175,10 @@
           (keydown.enter)="saveRow()"
         />
       </smt-control>
-      <smt-control class="form-group" [class.sbp-err]="edit.fields.has('name')" [smtLabel]="'sbp.struct.name' | t">
+      <smt-control class="form-group" [smtLabel]="'sbp.struct.name' | t">
         <smt-input
           smtTestId="sbp-row-name-input"
+          [smtInvalid]="edit.fields.has('name')"
           [maxLength]="ref()!.nameLen"
           [smtAriaLabel]="'sbp.struct.name' | t"
           [placeholder]="'sbp.rows.name_ph' | t"
@@ -185,12 +188,13 @@
         />
       </smt-control>
       @for (column of columns(); track column.id) {
-        <smt-control class="form-group" [class.sbp-err]="edit.fields.has('vals.' + column.id)" [smtLabel]="column.name">
+        <smt-control class="form-group" [smtLabel]="column.name">
           @switch (column.type) {
             @case ('number') {
               <smt-input
                 inputmode="decimal"
                 [smtTestId]="'sbp-row-val-' + column.id"
+                [smtInvalid]="edit.fields.has('vals.' + column.id)"
                 [smtAriaLabel]="column.name"
                 [value]="rowValue(column)"
                 (input)="setRowValue(column, $any($event.target).value)"
@@ -239,6 +243,7 @@
             @default {
               <smt-input
                 [smtTestId]="'sbp-row-val-' + column.id"
+                [smtInvalid]="edit.fields.has('vals.' + column.id)"
                 [maxLength]="column.textLen"
                 [smtAriaLabel]="column.name"
                 [value]="rowValue(column)"

@@ -740,8 +740,26 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat((List<Integer>) read(sendGet(admin, BASE), "$.items[?(@.id == " + fifth + ")].formLoads"))
                 .containsExactly(2);
 
+        // A load two files are brought to take the place of is not removed by hand: both would be loaded next to
+        // each other with the same data.
+        long sixth = ((Number) read(uploadFor(admin, "TEST замена третья.xlsx", file, "replaceOf", fifth), "$.id"))
+                .longValue();
+        assertThat(send(admin, delete(BASE + "/" + fifth), null).getStatus())
+                .as("one file brought for the load does not hold it")
+                .isEqualTo(204);
+        assertThat(send(admin, post(BASE + "/" + sixth + "/load?lang=ru"), null).getStatus())
+                .as("the file loads as an ordinary one when its load was removed by hand")
+                .isEqualTo(200);
+        long seventh = ((Number) read(uploadFor(admin, "TEST замена 4.xlsx", file, "replaceOf", sixth), "$.id"))
+                .longValue();
+        long eighth = ((Number) read(uploadFor(admin, "TEST замена 5.xlsx", file, "replaceOf", sixth), "$.id"))
+                .longValue();
+        assertRefused(send(admin, delete(BASE + "/" + sixth), null), "error.sbp.load_many_replacing");
+        assertThat(send(admin, delete(BASE + "/" + eighth), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + sixth), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + seventh), null).getStatus()).isEqualTo(204);
+
         assertThat(send(admin, delete(BASE + "/" + first), null).getStatus()).isEqualTo(204);
-        assertThat(send(admin, delete(BASE + "/" + fifth), null).getStatus()).isEqualTo(204);
     }
 
     @Test

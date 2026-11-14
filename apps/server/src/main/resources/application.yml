@@ -1,6 +1,10 @@
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    # The header of a file part carries the file name. The default of 512 bytes refuses a Cyrillic name of about
+    # 200 letters as "the file is too large"; the name itself is checked by the service that takes the file.
+    max-part-header-size: 8KB
 
 spring:
   application:

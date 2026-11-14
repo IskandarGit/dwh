@@ -264,6 +264,18 @@ public class SbpLoadRepository {
         jdbc.sql("select id from sbp_loads where id = :id for update").param("id", id).query(Long.class).optional();
     }
 
+    /** How many files that are not loaded yet are brought to take the place of a load. */
+    public int replacing(long id) {
+        return jdbc.sql("""
+                        select count(*) from sbp_loads
+                        where origin_id = :id and origin_kind = :kind and status = 'draft'
+                        """)
+                .param("id", id)
+                .param("kind", ORIGIN_REPLACE)
+                .query(Integer.class)
+                .single();
+    }
+
     /** The files brought for one load become files brought for another. */
     public int moveOrigin(long from, long to) {
         return jdbc.sql("update sbp_loads set origin_id = :to where origin_id = :from and id <> :to")

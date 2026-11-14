@@ -1,5 +1,7 @@
 package com.smartup24.cms.instance.sbp.loads;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
@@ -12,6 +14,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Full;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Prepared;
@@ -22,6 +25,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefRepository;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRoleRepository;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRowRepository;
 import com.smartup24.cms.platform.api.actor.AuditActor;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -44,6 +48,21 @@ public class SbpLoadColumnsService {
             Set.of(SbpColumns.ROLE_NUM, SbpColumns.ROLE_DATE, SbpColumns.ROLE_ID, SbpColumns.ROLE_TEXT);
 
     private static final Set<Integer> UNITS = Set.of(1, 1000, 1_000_000);
+
+    /**
+     * The sheets read lately, by the file in the storage and the name of the sheet. The steps of the wizard — the
+     * columns, the check, the loading — read the same sheet one after another; a stored file never changes, so
+     * what was read once stays true. Few sheets are kept, for a short while, and the memory takes them back when
+     * it runs short.
+     */
+    private final Cache<String, Full> sheets = Caffeine.newBuilder()
+            .maximumSize(SHEETS_KEPT)
+            .expireAfterAccess(Duration.ofMinutes(SHEETS_KEPT_MINUTES))
+            .softValues()
+            .build();
+
+    private static final int SHEETS_KEPT = 3;
+    private static final int SHEETS_KEPT_MINUTES = 10;
 
     private final SbpLoadRepository loads;
     private final SbpLoadService files;
@@ -181,7 +200,11 @@ public class SbpLoadColumnsService {
             throw SbpLoadErrors.headerRequired();
         }
         try {
-            return Sheet.of(reader.full(file, name), header);
+            java.util.UUID fileId = load.fileId();
+            Full full = fileId == null
+                    ? reader.full(file, name)
+                    : sheets.get(fileId + "|" + name, key -> reader.full(file, name));
+            return Sheet.of(full, header);
         } catch (SbpLoadSheetReader.Unreadable unreadable) {
             RuntimeException error = SbpLoadErrors.unreadable();
             error.addSuppressed(unreadable);

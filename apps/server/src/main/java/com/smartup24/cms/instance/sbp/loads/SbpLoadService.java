@@ -220,7 +220,17 @@ public class SbpLoadService {
     /** Removes a load with its rows; a draft — together with its file in the storage. */
     public void delete(long id, long userId) {
         Load load = require(id);
-        inTransaction(userId, actor -> loads.delete(id));
+        inTransaction(userId, actor -> {
+            if (!load.draft()) {
+                // Held till the end: no file is brought for the load while it is being removed.
+                loads.lock(id);
+                int replacing = loads.replacing(id);
+                if (replacing > 1) {
+                    throw SbpLoadErrors.manyReplacing(replacing);
+                }
+            }
+            return loads.delete(id);
+        });
         dropFile(load, userId);
     }
 

@@ -277,12 +277,6 @@ ui-page-header {
   background: var(--bg-hover);
 }
 
-.sbp-err {
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  background: var(--danger-bg);
-}
-
 /* --- tiles: the tile grid of the application; a long file name wraps inside its tile */
 .sbp-tiles {
   margin-bottom: 0;
@@ -449,4 +443,12 @@ ui-page-header {
 .sbp-kv dd {
   min-width: 0;
   margin: 0;
+}
+
+/* A touch screen (the tablet of a manager): the buttons are tall enough for a finger. A mouse keeps the kit's size. */
+@media (pointer: coarse) {
+  [smt-button],
+  .sbp-link--button {
+    min-height: 40px;
+  }
 }

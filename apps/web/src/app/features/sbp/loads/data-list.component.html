@@ -2,6 +2,7 @@
   <ui-page-header countTestId="sbp-data-count" [title]="'sbp.nav.data' | t" [count]="loaded() ? loads().length : null">
     @if (canEdit()) {
       <a
+        tabindex="0"
         smt-button
         smtVariant="primary"
         smtIcon="upload_file"
@@ -83,7 +84,7 @@
     <span class="material-symbols-outlined sbp-empty__icon" aria-hidden="true">upload_file</span>
     <p class="sbp-empty__text" data-testid="sbp-data-empty">{{ 'sbp.data.empty' | t }}</p>
     @if (canEdit()) {
-      <a smt-button smtVariant="primary" routerLink="/sbp/data/upload">{{ 'sbp.data.upload' | t }}</a>
+      <a tabindex="0" smt-button smtVariant="primary" routerLink="/sbp/data/upload">{{ 'sbp.data.upload' | t }}</a>
     }
   </div>
 </ng-template>
@@ -91,7 +92,7 @@
 <ng-template #fileCell let-item>
   <div class="sbp-cell" data-testid="sbp-data-load">
     <span class="sbp-name" data-testid="sbp-data-card">
-      <a class="sbp-link" data-testid="sbp-data-open" [routerLink]="['/sbp/data/upload', item.id]">{{
+      <a tabindex="0" class="sbp-link" data-testid="sbp-data-open" [routerLink]="['/sbp/data/upload', item.id]">{{
         item.fileName
       }}</a>
     </span>
@@ -144,6 +145,7 @@
   <div class="sbp-actions">
     @if (canEdit()) {
       <a
+        tabindex="0"
         smt-button
         smtVariant="secondary"
         smtSize="sm"
@@ -155,6 +157,7 @@
         {{ 'sbp.data.new_period' | t }}
       </a>
       <a
+        tabindex="0"
         smt-button
         smtVariant="secondary"
         smtSize="sm"
@@ -202,6 +205,7 @@
   @if (canEdit()) {
     <div class="sbp-actions">
       <a
+        tabindex="0"
         smt-button
         smtVariant="secondary"
         smtSize="sm"

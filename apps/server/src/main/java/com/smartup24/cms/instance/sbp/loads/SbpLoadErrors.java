@@ -120,6 +120,10 @@ public final class SbpLoadErrors {
         return ApiException.validation("error.sbp.load_origin_missing", Map.of(), List.of());
     }
 
+    public static ApiException manyReplacing(int count) {
+        return ApiException.validation("error.sbp.load_many_replacing", Map.of("n", count), List.of());
+    }
+
     public static ApiException notLoaded() {
         return ApiException.validation("error.sbp.load_not_loaded", Map.of(), List.of());
     }
