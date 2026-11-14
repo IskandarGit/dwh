@@ -42,6 +42,9 @@ import {
  * here a load is opened, removed, replaced by a corrected file or continued by a file for a new period. The files
  * whose rows are not loaded yet are listed apart, as unfinished.
  */
+/** From this width of the window the table of loads fits whole with the menu open. */
+const WIDE_SCREEN = '(min-width: 1240px)';
+
 @Component({
   selector: 'app-sbp-data-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +83,9 @@ export class SbpDataListComponent {
   protected readonly loaded = signal(false);
   protected readonly errors = signal<string[]>([]);
 
+  /** The screen is wide enough for the table of loads to stand whole: a laptop of 1280 with the menu open. */
+  protected readonly wide = signal(true);
+
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly drafts = computed(() => this.items().filter((item) => item.status === 'draft'));
   protected readonly loads = computed(() => this.items().filter((item) => item.status !== 'draft'));
@@ -91,15 +97,19 @@ export class SbpDataListComponent {
     ariaLabel: this.i18n.translate('sbp.nav.data'),
     layout: 'fit',
     columns: {
-      // Widths in pixels: on a narrow screen (a tablet held upright) the table scrolls sideways instead of
-      // squeezing its columns to a few letters a line. Together they fit a laptop of 1280: the buttons of a row
-      // wrap onto a second line there and stand in one line on a wide screen.
-      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '190px' },
-      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '130px' },
-      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '135px' },
-      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '125px' },
-      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '125px' },
-      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '200px', align: 'right' },
+      // On a wide screen the columns share the whole width and the buttons of a row stand in one line. On a
+      // narrow one (a tablet) every column keeps a width in pixels and the table scrolls sideways instead of
+      // squeezing its columns to a few letters a line.
+      file: { ...this.column('sbp.data.col.file', this.fileCell), width: this.width('20%', '190px') },
+      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: this.width('13%', '130px') },
+      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: this.width('13%', '135px') },
+      period: { ...this.column('sbp.data.col.period', this.periodCell), width: this.width('12%', '125px') },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: this.width('11%', '125px') },
+      actions: {
+        ...this.column('sbp.struct.col.actions', this.actionsCell),
+        width: this.width('31%', '200px'),
+        align: 'right',
+      },
     },
     columnsOrder: ['file', 'belongs', 'rows', 'period', 'check', 'actions'],
   }));
@@ -123,6 +133,12 @@ export class SbpDataListComponent {
 
   constructor() {
     this.reload();
+    if (typeof matchMedia !== 'function') return;
+    const query = matchMedia(WIDE_SCREEN);
+    const follow = (): void => this.wide.set(query.matches);
+    follow();
+    query.addEventListener('change', follow);
+    this.destroyRef.onDestroy(() => query.removeEventListener('change', follow));
   }
 
   protected when(item: SbpLoadItem): string {
@@ -193,6 +209,11 @@ export class SbpDataListComponent {
         next: () => this.reload(),
         error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
       });
+  }
+
+  /** The width of a column: a share of the table on a wide screen, pixels on a narrow one. */
+  private width(share: string, pixels: string): string {
+    return this.wide() ? share : pixels;
   }
 
   private column(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<SbpLoadItem> {
