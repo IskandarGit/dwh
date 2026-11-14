@@ -119,7 +119,10 @@ public final class SbpLoadDtos {
     public record ColumnsRequest(@Nullable Integer cut, @Nullable List<ColumnChange> columns) {
 
         public Edit edit() {
-            return new Edit(cut, columns == null ? List.of() : columns.stream().map(ColumnChange::edit).toList());
+            return new Edit(cut, columns == null ? List.of() : columns.stream()
+                            .filter(java.util.Objects::nonNull)
+                            .map(ColumnChange::edit)
+                            .toList());
         }
     }
 

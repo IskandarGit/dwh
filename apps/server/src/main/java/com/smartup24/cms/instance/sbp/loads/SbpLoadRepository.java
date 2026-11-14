@@ -259,6 +259,11 @@ public class SbpLoadRepository {
         return sizes;
     }
 
+    /** Holds a load till the end of the transaction, so that nobody else changes or removes it meanwhile. */
+    public void lock(long id) {
+        jdbc.sql("select id from sbp_loads where id = :id for update").param("id", id).query(Long.class).optional();
+    }
+
     public int delete(long id) {
         return jdbc.sql("delete from sbp_loads where id = :id").param("id", id).update();
     }

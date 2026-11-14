@@ -727,6 +727,37 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat(send(admin, delete(BASE + "/" + third), null).getStatus()).isEqualTo(204);
     }
 
+    @Test
+    @DisplayName("мусор в запросе: пустой элемент в колонках, замена и новый период сразу, имя файла с папками")
+    void oddRequests() throws Exception {
+        Session admin = login(adminLogin);
+        byte[] file = workbook("Показатель " + UUID.randomUUID().toString().substring(0, 8));
+
+        var named = upload(admin, "..\\..\\папка/TEST имя с папками.xlsx", file);
+        assertThat(named.getStatus()).as(named.getContentAsString()).isEqualTo(201);
+        assertThat((String) read(named, "$.fileName"))
+                .as("the folders a sender puts before the name are left out")
+                .isEqualTo("TEST имя с папками.xlsx");
+        long id = ((Number) read(named, "$.id")).longValue();
+
+        List<Object> columns = new java.util.ArrayList<>();
+        columns.add(Map.of("letters", "D", "hidden", true));
+        columns.add(null);
+        var edited = send(admin, put(BASE + "/" + id + "/columns"), Map.of("columns", columns));
+        assertThat(edited.getStatus()).as("an empty element among the columns is skipped").isEqualTo(200);
+        assertThat((Boolean) read(edited, "$.columns[3].hidden")).isTrue();
+
+        assertThat(send(admin, put(BASE + "/" + id + "/period"), Map.of("source", "load")).getStatus()).isEqualTo(200);
+        assertThat(send(admin, post(BASE + "/" + id + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+        var both = multipart(BASE).file(new MockMultipartFile("file", "TEST оба.xlsx", XLSX, file));
+        both.param("replaceOf", Long.toString(id));
+        both.param("periodOf", Long.toString(id));
+        both.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());
+        assertRefused(mvc.perform(both).andReturn().getResponse(), "error.sbp.load_origin_missing");
+
+        assertThat(send(admin, delete(BASE + "/" + id), null).getStatus()).isEqualTo(204);
+    }
+
     private long book(Session s, String name) throws Exception {
         Map<String, Object> book = new LinkedHashMap<>();
         book.put("name", name);

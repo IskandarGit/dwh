@@ -253,7 +253,16 @@ public class SbpLoadCheckService {
         Integer cut = subject.cut() == 0 ? null : subject.cut();
         Period period = result.period();
         inTransaction(userId, actor -> {
+            // Two files brought for one load are loaded one after the other: the second waits here, not in a deadlock.
+            if (load.originId() != null) {
+                loads.lock(load.originId());
+            }
             Load origin = forms.origin(load);
+            // The load this file was brought for went away while the file was being set up: somebody else
+            // took its place first. Loading this one too would keep the same data twice.
+            if (load.originId() != null && origin == null) {
+                throw SbpLoadErrors.originMissing();
+            }
             // The source of the period a person chose in the wizard stays; else the one chosen for the load this
             // file is brought for, when the new columns still have it; else the one the program chooses.
             boolean chosen = load.periodSource() != null && !period.selected().equals(period.byDefault());

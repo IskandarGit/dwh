@@ -91,12 +91,14 @@ export class SbpDataListComponent {
     ariaLabel: this.i18n.translate('sbp.nav.data'),
     layout: 'fit',
     columns: {
-      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '20%' },
-      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '13%' },
-      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '14%' },
-      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '12%' },
-      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '12%' },
-      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '29%', align: 'right' },
+      // Widths in pixels: on a narrow screen (a tablet held upright) the table scrolls sideways instead of
+      // squeezing its columns to a few letters a line.
+      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '230px' },
+      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '150px' },
+      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '160px' },
+      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '140px' },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '140px' },
+      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '310px', align: 'right' },
     },
     columnsOrder: ['file', 'belongs', 'rows', 'period', 'check', 'actions'],
   }));

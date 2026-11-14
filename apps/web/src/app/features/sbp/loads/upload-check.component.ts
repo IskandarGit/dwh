@@ -306,7 +306,8 @@ export class SbpUploadCheckComponent {
       error: (problem: ProblemDetail) => {
         this.busy.set(false);
         this.errors.set(problemLines(problem));
-        this.ready.emit(false);
+        // What is on the screen stays as it was: rows that could be loaded before the refusal still can.
+        this.ready.emit(canLoad(this.view()));
       },
     });
   }

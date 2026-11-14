@@ -136,6 +136,16 @@ ui-page-header {
   text-decoration: underline;
 }
 
+/* A link that does something on its page: a button that reads as the text of its cell. */
+.sbp-link--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 /* The name that leads to a card takes the whole line of its cell. */
 .sbp-name,
 .sbp-name > a {

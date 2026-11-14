@@ -150,6 +150,20 @@
   }
 } @else if (busy()) {
   <p class="sbp-muted" role="status" data-testid="sbp-check-reading">{{ 'sbp.upload.reading' | t }}</p>
+} @else if (errors().length) {
+  <!-- The check did not come (the connection dropped): the person asks for it again, without leaving the step. -->
+  <div class="sbp-actions">
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtIcon="refresh"
+      data-testid="sbp-check-retry"
+      (click)="recheck()"
+    >
+      {{ 'sbp.check.recheck' | t }}
+    </button>
+  </div>
 }
 
 <ng-template #lineColCell let-line>

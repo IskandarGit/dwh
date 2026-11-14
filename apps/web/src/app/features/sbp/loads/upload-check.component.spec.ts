@@ -1,15 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SbpCheckView, SbpLoadsApiService } from '../sbp-loads.api';
 import { aCheckView, allByTestId, byTestId, permissions, settle, textOf } from '../sbp-testing';
 import { SbpUploadCheckComponent } from './upload-check.component';
 
-async function render(view: SbpCheckView = aCheckView(), allowed = true) {
+const noAnswer = { title: 'x', status: 400, code: 'NETWORK_ERROR', detail: 'no answer' };
+
+async function render(view: SbpCheckView = aCheckView(), allowed = true, firstFails = false) {
+  const check = vi.fn(() => of(view));
+  if (firstFails) check.mockReturnValueOnce(throwError(() => noAnswer));
   const api = {
-    check: vi.fn(() => of(view)),
+    check,
     setPeriod: vi.fn(() => of({ ...view, period: { ...view.period, selected: 'R' } })),
     loadRows: vi.fn(() => of({ ...view, status: 'loaded' as const })),
     changeColumns: vi.fn(() => of({})),
@@ -74,6 +78,33 @@ describe('SbpUploadCheckComponent', () => {
     await settle(fixture);
 
     expect(api.check).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets a person ask for the check again when it did not come', async () => {
+    const { fixture, ready } = await render(aCheckView(), true, true);
+
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('no answer');
+    expect(byTestId(fixture, 'sbp-check-tiles')).toBeNull();
+    expect(ready).toEqual([false]);
+
+    byTestId(fixture, 'sbp-check-retry')?.click();
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-check-errors')).toBeNull();
+    expect(byTestId(fixture, 'sbp-check-retry')).toBeNull();
+    expect(byTestId(fixture, 'sbp-check-tiles')).not.toBeNull();
+    expect(ready).toEqual([false, true]);
+  });
+
+  it('keeps the rows ready to load when loading them got no answer', async () => {
+    const { fixture, api, ready } = await render();
+    api.loadRows.mockReturnValueOnce(throwError(() => noAnswer));
+
+    fixture.componentInstance.loadRows();
+    await settle(fixture);
+
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('no answer');
+    expect(ready).toEqual([true, true]);
   });
 
   it('says a clean file has nothing left out and marks the outcome as a success', async () => {
