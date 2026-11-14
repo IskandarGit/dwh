@@ -92,13 +92,14 @@ export class SbpDataListComponent {
     layout: 'fit',
     columns: {
       // Widths in pixels: on a narrow screen (a tablet held upright) the table scrolls sideways instead of
-      // squeezing its columns to a few letters a line.
-      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '230px' },
-      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '150px' },
-      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '160px' },
-      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '140px' },
-      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '140px' },
-      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '310px', align: 'right' },
+      // squeezing its columns to a few letters a line. Together they fit a laptop of 1280: the buttons of a row
+      // wrap onto a second line there and stand in one line on a wide screen.
+      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '190px' },
+      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '130px' },
+      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '135px' },
+      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '125px' },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '125px' },
+      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '200px', align: 'right' },
     },
     columnsOrder: ['file', 'belongs', 'rows', 'period', 'check', 'actions'],
   }));
