@@ -1,7 +1,6 @@
 package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.core.pagination.KeysetPage;
-import com.smartup24.cms.instance.common.annotation.NoIdempotency;
 import com.smartup24.cms.instance.common.annotation.RequiresPermission;
 import com.smartup24.cms.instance.common.security.SecurityContext;
 import com.smartup24.cms.instance.common.web.AnswersRevision;
@@ -75,7 +74,6 @@ public class SbpReportController {
                     + "the shelves with what their setting needs, the table counted from the loaded files, and "
                     + "how every load reached the cuts of the report.")
     @PostMapping("/screen")
-    @NoIdempotency
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<ScreenView> screen(
             @RequestBody ScreenRequest request, @RequestParam(required = false) @Nullable String lang) {
@@ -87,7 +85,6 @@ public class SbpReportController {
             description = "The entries a value of a cell is counted from: the file, the sheet, the row, the column "
                     + "and the number; the first ones when there are many. A ratio lists both its parts.")
     @PostMapping("/explain")
-    @NoIdempotency
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<ExplainView> explain(
             @RequestBody ExplainRequest request, @RequestParam(required = false) @Nullable String lang) {
@@ -183,7 +180,6 @@ public class SbpReportController {
                     + "its owner's alone again. A missing revision answers 428, a stale one 409. Opening a shared "
                     + "report gives no right to data.")
     @PutMapping("/{id}/sharing")
-    @NoIdempotency
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
     @AnswersRevision
     public ResponseEntity<Sharing> share(

@@ -1,0 +1,89 @@
+<section class="sbp-block sbp-block--card" data-testid="sbp-rpt-layout" [attr.aria-label]="'sbp.reports.ui.layout' | t">
+  <h2 class="sbp-section__title">{{ 'sbp.reports.ui.layout' | t }}</h2>
+  <div class="sbp-rpt-shelves">
+    @for (shelf of list; track shelf.id) {
+      <div
+        class="sbp-rpt-shelf"
+        [class.sbp-rpt-shelf--over]="over() === shelf.id"
+        [attr.data-testid]="'sbp-rpt-shelf-' + shelf.id"
+        (dragover)="allow($event, shelf.id)"
+        (dragleave)="leave($event, shelf.id)"
+        (drop)="drop($event, shelf.id)"
+      >
+        <h3 class="sbp-rpt-shelf__title">{{ shelf.title | t }}</h3>
+        @if (chips()[shelf.id].length) {
+          <smt-sortable-list
+            [items]="chips()[shelf.id]"
+            [trackBy]="byPlace"
+            [itemLabel]="labelOf"
+            [smtAriaLabel]="shelf.title | t"
+            (reorder)="reordered(shelf.id, $event)"
+          >
+            <ng-template smtSortableItem let-chip>
+              <span
+                class="sbp-rpt-chip"
+                draggable="true"
+                data-testid="sbp-rpt-chip"
+                [class.sbp-rpt-chip--open]="isSelected(shelf.id, chip.i)"
+                [attr.title]="'sbp.reports.ui.chip_drag' | t"
+                (dragstart)="dragChip($event, shelf.id, chip.i)"
+                (dragend)="dragEnd()"
+              >
+                <span class="sbp-rpt-chip__name" data-testid="sbp-rpt-chip-name">{{ chip.view.label }}</span>
+                @if (chip.view.hint) {
+                  <span class="sbp-muted" data-testid="sbp-rpt-chip-hint">· {{ chip.view.hint }}</span>
+                }
+              </span>
+            </ng-template>
+            <ng-template smtSortableActions let-chip>
+              <button
+                smt-button
+                type="button"
+                smtVariant="ghost"
+                smtSize="sm"
+                smtIcon="tune"
+                data-testid="sbp-rpt-chip-setup"
+                [attr.aria-pressed]="isSelected(shelf.id, chip.i)"
+                (click)="setup.emit({ shelf: shelf.id, i: chip.i })"
+              >
+                {{ 'sbp.reports.ui.setup' | t }}
+              </button>
+              <button
+                smt-button
+                type="button"
+                smtVariant="ghost"
+                smtSize="sm"
+                smtIcon="close"
+                smtIconOnly
+                data-testid="sbp-rpt-chip-remove"
+                [attr.aria-label]="'sbp.reports.ui.remove_named' | t: { name: chip.view.label }"
+                [attr.title]="'sbp.reports.ui.remove' | t"
+                (click)="remove.emit({ shelf: shelf.id, i: chip.i })"
+              ></button>
+            </ng-template>
+          </smt-sortable-list>
+        } @else {
+          <p class="sbp-muted sbp-rpt-shelf__empty">{{ 'sbp.reports.ui.shelf.empty' | t }}</p>
+        }
+      </div>
+    }
+  </div>
+  <div class="sbp-inline sbp-rpt-options">
+    <div
+      smt-checkbox
+      data-testid="sbp-rpt-sub-rows"
+      [checked]="spec().subRows"
+      (smtCheckedChange)="subRows.emit($event)"
+    >
+      {{ 'sbp.reports.ui.sub_rows' | t }}
+    </div>
+    <div
+      smt-checkbox
+      data-testid="sbp-rpt-sub-cols"
+      [checked]="spec().subCols"
+      (smtCheckedChange)="subCols.emit($event)"
+    >
+      {{ 'sbp.reports.ui.sub_cols' | t }}
+    </div>
+  </div>
+</section>

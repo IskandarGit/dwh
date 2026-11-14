@@ -61,7 +61,7 @@ export class SbpNavService {
           route: '/sbp/reports',
           labelKey: 'sbp.nav.reports',
           icon: 'table_chart',
-          permission: this.canView,
+          permission: this.canViewReports,
         },
       ],
     };
@@ -71,6 +71,8 @@ export class SbpNavService {
   private readonly canCreate = (): boolean => this.canView() && this.permissions.canCreate('sbp.refs');
   private readonly canViewLoads = (): boolean =>
     this.permissions.canView('sbp.loads') && this.modules.isModuleActive('sbp');
+  private readonly canViewReports = (): boolean =>
+    this.permissions.canView('sbp.reports') && this.modules.isModuleActive('sbp');
 
   constructor() {
     // The submenu lists the books, so they are read as soon as the person is known to see them.

@@ -12,8 +12,9 @@ export const sbpRefMatcher: UrlMatcher = (segments) => {
 const canView = [moduleActiveGuard('sbp'), permissionGuard('sbp.refs', 'view')];
 const canViewLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'view')];
 const canEditLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'edit')];
+const canViewReports = [moduleActiveGuard('sbp'), permissionGuard('sbp.reports', 'view')];
 
-/** The screens of module sbp: reference books, data loads, and the place of "reports" that comes next. */
+/** The screens of module sbp: reference books, data loads and reports. */
 export const SBP_ROUTES: Routes = [
   {
     path: 'sbp/refs',
@@ -54,8 +55,7 @@ export const SBP_ROUTES: Routes = [
   {
     path: 'sbp/reports',
     pathMatch: 'full',
-    canActivate: canView,
-    data: { titleKey: 'sbp.nav.reports', icon: 'table_chart' },
-    loadComponent: () => import('./sbp-stub.component').then((m) => m.SbpStubComponent),
+    canActivate: canViewReports,
+    loadComponent: () => import('./reports/reports.component').then((m) => m.SbpReportsComponent),
   },
 ];

@@ -1,0 +1,114 @@
+<div class="sbp-page sbp-rpt-page">
+  <ui-page-header [title]="'sbp.nav.reports' | t">
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="view_sidebar"
+      data-testid="sbp-rpt-toggle-fields"
+      [attr.aria-pressed]="showFields()"
+      (click)="toggleFields()"
+    >
+      {{ 'sbp.reports.ui.fields' | t }}
+    </button>
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="dashboard_customize"
+      data-testid="sbp-rpt-toggle-layout"
+      [attr.aria-pressed]="showLayout()"
+      (click)="toggleLayout()"
+    >
+      {{ 'sbp.reports.ui.layout_short' | t }}
+    </button>
+  </ui-page-header>
+
+  <app-sbp-report-saved
+    [reports]="reports()"
+    [active]="active()"
+    [canSave]="canSave()"
+    [canShare]="canShare()"
+    [canExport]="canExport()"
+    [busy]="saving()"
+    [exporting]="exporting()"
+    [saveError]="saveError()"
+    (opened)="onOpened($event)"
+    (saved)="onSaved($event)"
+    (removed)="onRemoved()"
+    (created)="onCreated()"
+    (exported)="onExported()"
+    (shared)="onShared($event)"
+  />
+
+  @if (errors().length) {
+    <smt-alert smtTone="danger" data-testid="sbp-rpt-error">{{ errors().join('; ') }}</smt-alert>
+  }
+  @if (note()) {
+    <smt-alert smtTone="success" smtDismissible data-testid="sbp-rpt-note" (smtDismiss)="dismissNote()">{{
+      note()
+    }}</smt-alert>
+  }
+
+  <div class="sbp-rpt-grid" [class.sbp-rpt-grid--wide]="!showFields()">
+    @if (showFields()) {
+      <app-sbp-report-fields
+        [fields]="view()?.fields ?? []"
+        [hasLoads]="view()?.hasLoads ?? true"
+        [canRatio]="canRatio()"
+        (put)="onPut($event)"
+        (ratio)="onRatio()"
+      />
+    }
+    <div class="sbp-rpt-main">
+      @if (showLayout()) {
+        @if (view(); as screen) {
+          <app-sbp-report-shelves
+            [spec]="spec()"
+            [shelves]="screen.shelves"
+            [selected]="selected()"
+            (setup)="onSetup($event)"
+            (remove)="onRemove($event)"
+            (reorder)="onReorder($event)"
+            (dropped)="onDrop($event)"
+            (subRows)="onSubRows($event)"
+            (subCols)="onSubCols($event)"
+          />
+          @if (selected(); as chip) {
+            @if (selectedView(); as chipView) {
+              <app-sbp-report-item-setup
+                [spec]="spec()"
+                [selected]="chip"
+                [view]="chipView"
+                [valueNames]="valueLabels(screen)"
+                (changed)="onSpec($event)"
+                (closed)="selected.set(null)"
+              />
+            }
+          }
+        }
+      }
+      <app-sbp-report-table
+        [table]="view()?.table ?? null"
+        [spec]="spec()"
+        [name]="active()?.name ?? ''"
+        [hasLoads]="view()?.hasLoads ?? true"
+        [busy]="busy()"
+        (asked)="onAsked($event)"
+      />
+      @if (view(); as screen) {
+        <app-sbp-report-sources
+          [sources]="screen.sources"
+          [table]="screen.table"
+          [canEdit]="canEditLoads()"
+          [busy]="busy()"
+          (path)="onPath($event)"
+          (period)="onPeriod($event)"
+          (key)="onKey($event)"
+        />
+      }
+    </div>
+  </div>
+</div>

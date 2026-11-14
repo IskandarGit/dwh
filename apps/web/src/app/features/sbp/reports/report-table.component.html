@@ -1,0 +1,153 @@
+<section
+  class="sbp-block sbp-block--card sbp-rpt-report"
+  data-testid="sbp-rpt-report"
+  [class.sbp-rpt-report--full]="full()"
+  [attr.aria-busy]="busy() || null"
+>
+  <div class="sbp-section__head">
+    <h2 class="sbp-section__title" data-testid="sbp-rpt-title">{{ name() || ('sbp.reports.ui.untitled' | t) }}</h2>
+    <button
+      smt-button
+      type="button"
+      smtVariant="ghost"
+      smtSize="sm"
+      data-testid="sbp-rpt-full"
+      [smtIcon]="full() ? 'close_fullscreen' : 'open_in_full'"
+      [attr.aria-pressed]="full()"
+      [attr.title]="'sbp.reports.ui.full_hint' | t"
+      (click)="toggleFull()"
+    >
+      {{ (full() ? 'sbp.reports.ui.full_off' : 'sbp.reports.ui.full_on') | t }}
+    </button>
+  </div>
+
+  @if (counted(); as table) {
+    @if (table.warnings.length) {
+      <smt-alert smtTone="warning" data-testid="sbp-rpt-warnings" [smtTitle]="'sbp.reports.ui.warn_title' | t">
+        <ul class="sbp-rpt-warnings">
+          @for (warning of table.warnings; track warning) {
+            <li>{{ warning }}</li>
+          }
+        </ul>
+      </smt-alert>
+    }
+    <div
+      class="sbp-rpt-wrap"
+      tabindex="0"
+      role="region"
+      data-testid="sbp-rpt-wrap"
+      [attr.aria-label]="name() || ('sbp.reports.ui.untitled' | t)"
+    >
+      <table class="sbp-rpt-table" data-testid="sbp-rpt-table">
+        <caption class="sr-only">
+          {{
+            name() || ('sbp.reports.ui.untitled' | t)
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" rowspan="2" class="sbp-rpt-table__lbl" [attr.colspan]="labelSpan()">
+              {{ table.rowHead }}
+            </th>
+            @for (col of table.cols; track col.key; let c = $index) {
+              <th
+                scope="colgroup"
+                class="num sbp-rpt-table__grp"
+                [class.sbp-rpt-table__total]="tints()[c] === 0"
+                [attr.data-tint]="tints()[c]"
+                [attr.colspan]="table.shortValues.length"
+              >
+                {{ colLabel(c) }}
+              </th>
+            }
+          </tr>
+          <tr>
+            @for (col of table.cols; track col.key; let c = $index) {
+              @for (value of table.shortValues; track $index; let v = $index) {
+                <th
+                  scope="col"
+                  class="num sbp-rpt-table__measure"
+                  [class.sbp-rpt-table__total]="tints()[c] === 0"
+                  [class.sbp-rpt-table__first]="v === 0"
+                  [attr.data-tint]="tints()[c]"
+                >
+                  {{ value }}
+                </th>
+              }
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.kind + row.line.key) {
+            <tr
+              data-testid="sbp-rpt-row"
+              [attr.data-kind]="row.kind"
+              [class.sbp-rpt-table__grand]="row.kind === 'grand'"
+              [class.sbp-rpt-table__group]="row.kind === 'group'"
+              [class.sbp-rpt-table__nested]="row.kind === 'nested'"
+              [class.sbp-rpt-table__miss]="row.miss"
+            >
+              @switch (row.kind) {
+                @case ('grand') {
+                  <th scope="row" class="sbp-rpt-table__lbl" [attr.colspan]="labelSpan()">
+                    {{ 'sbp.reports.total' | t }}
+                  </th>
+                }
+                @case ('group') {
+                  <th scope="row" class="sbp-rpt-table__lbl" [attr.colspan]="labelSpan()">{{ row.labels[0] }}</th>
+                }
+                @case ('nested') {
+                  @for (label of row.labels; track $index; let first = $first) {
+                    @if (first) {
+                      <th scope="row" class="sbp-rpt-table__lbl sbp-rpt-table__lbl--nested" colspan="2">{{ label }}</th>
+                    } @else {
+                      <td class="sbp-rpt-table__lbl2">{{ label }}</td>
+                    }
+                  }
+                }
+                @default {
+                  @for (label of row.labels; track $index; let first = $first) {
+                    @if (first) {
+                      <th scope="row" class="sbp-rpt-table__lbl">{{ label }}</th>
+                    } @else {
+                      <td class="sbp-rpt-table__lbl2">{{ label }}</td>
+                    }
+                  }
+                }
+              }
+              @for (col of table.cols; track col.key; let c = $index) {
+                @for (value of table.shortValues; track $index; let v = $index) {
+                  <td
+                    class="num"
+                    [class.sbp-rpt-table__total]="tints()[c] === 0"
+                    [class.sbp-rpt-table__first]="v === 0"
+                    [class.sbp-rpt-table__pct]="isRatio(v)"
+                    [class.sbp-rpt-table__zero]="isZero(row, c, v)"
+                    [attr.data-tint]="tints()[c]"
+                  >
+                    @if (cell(row, c, v); as text) {
+                      <button
+                        type="button"
+                        class="sbp-rpt-table__cell"
+                        data-testid="sbp-rpt-cell"
+                        [attr.aria-label]="'sbp.reports.ui.cell_of' | t: { value: text }"
+                        (click)="ask(row, c, v)"
+                      >
+                        {{ text }}
+                      </button>
+                    }
+                  </td>
+                }
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="sbp-empty" data-testid="sbp-rpt-empty">
+      <span class="material-symbols-outlined sbp-empty__icon" aria-hidden="true">table_chart</span>
+      <p class="sbp-empty__text" data-testid="sbp-rpt-why">{{ why() | t }}</p>
+    </div>
+  }
+</section>

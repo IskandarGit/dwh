@@ -1,0 +1,188 @@
+<section class="sbp-block sbp-block--card sbp-rpt-sources" data-testid="sbp-rpt-sources">
+  <div class="sbp-section__head">
+    <h2 class="sbp-section__title" data-testid="sbp-rpt-sources-title">
+      {{ 'sbp.reports.ui.src.title' | t }}
+      @if (sources().files) {
+        <span class="sbp-muted">
+          · {{ 'sbp.reports.ui.src.files' | t: { n: sources().files } }} ·
+          {{ 'sbp.reports.ui.src.as_of' | t: { when: (sources().newest | date: 'dd.MM.yyyy HH:mm') ?? '' } }}
+          @if (counted(); as table) {
+            ·
+            <span data-testid="sbp-rpt-sources-rows">{{
+              'sbp.reports.ui.src.in_report' | t: { used: table.usedFileRows, all: table.loadedFileRows }
+            }}</span>
+          }
+        </span>
+      }
+    </h2>
+    <button
+      smt-button
+      type="button"
+      smtVariant="ghost"
+      smtSize="sm"
+      data-testid="sbp-rpt-sources-toggle"
+      [smtIcon]="open() ? 'expand_less' : 'expand_more'"
+      [attr.aria-expanded]="open()"
+      aria-controls="sbp-rpt-sources-list"
+      (click)="toggle()"
+    >
+      {{ (open() ? 'sbp.reports.ui.src.hide' : 'sbp.reports.ui.src.show') | t }}
+    </button>
+  </div>
+
+  <div id="sbp-rpt-sources-list" [hidden]="!open()">
+    @for (source of sources().list; track source.loadId) {
+      <article
+        class="sbp-rpt-src"
+        data-testid="sbp-rpt-src"
+        [class.sbp-rpt-src--warn]="source.rejected > 0"
+        [attr.data-load]="source.loadId"
+      >
+        <header class="sbp-rpt-src__head">
+          <strong data-testid="sbp-rpt-src-file">
+            {{ source.file }} · {{ 'sbp.data.sheet_of' | t: { sheet: source.sheet } }}
+            @if (source.cut) {
+              · {{ 'sbp.reports.ui.src.cut' | t: { cut: source.cut } }}
+            }
+          </strong>
+          @if (source.grey) {
+            <smt-badge smtSize="SM" smtVariant="gray" data-testid="sbp-rpt-src-grey">{{
+              'sbp.reports.ui.src.out' | t
+            }}</smt-badge>
+          }
+          <span class="sbp-muted" data-testid="sbp-rpt-src-hint">{{ hint(source) }}</span>
+        </header>
+        <ul class="sbp-rpt-src__lines">
+          @for (line of source.dims; track line.dim) {
+            <li data-testid="sbp-rpt-src-dim" [attr.data-dim]="line.dim">
+              <span class="sbp-rpt-src__name">{{ line.name }}</span> —
+              @if (line.state === 'column' || line.paths.length > 1) {
+                @if (line.paths.length > 1) {
+                  <smt-select
+                    class="sbp-rpt-src__select"
+                    data-testid="sbp-rpt-src-path"
+                    [ariaLabel]="'sbp.reports.ui.src.path_of' | t: { name: line.name }"
+                    [options]="pathOptions(line)"
+                    [allowClear]="false"
+                    [disabled]="busy()"
+                    [value]="line.chosen ?? null"
+                    (valueChange)="onPath(source, line, $event)"
+                  />
+                } @else {
+                  <span data-testid="sbp-rpt-src-path-text">{{ line.text }}</span>
+                }
+                @if (line.fallback) {
+                  <span class="sbp-muted" data-testid="sbp-rpt-src-fallback">
+                    · {{ 'sbp.reports.ui.src.fallback' | t: { col: line.fallback } }}
+                  </span>
+                }
+              } @else {
+                <span class="sbp-muted">{{
+                  (line.role ? 'sbp.reports.ui.src.no_role_column' : 'sbp.reports.ui.src.no_column') | t
+                }}</span>
+                @if (!line.role) {
+                  · {{ 'sbp.reports.ui.src.whole' | t }}
+                  @if (editing() === editKey(source, line)) {
+                    <smt-select
+                      class="sbp-rpt-src__select"
+                      data-testid="sbp-rpt-src-key"
+                      [ariaLabel]="'sbp.reports.ui.src.key_of' | t: { name: line.name }"
+                      [options]="keyOptions()"
+                      [loading]="keyLoading()"
+                      [placeholder]="'sbp.reports.ui.src.not_set' | t"
+                      [value]="line.constCode ?? null"
+                      (valueChange)="onKey(source, line, $event)"
+                    />
+                    <button
+                      smt-button
+                      type="button"
+                      smtVariant="ghost"
+                      smtSize="sm"
+                      data-testid="sbp-rpt-src-key-done"
+                      (click)="stopEdit()"
+                    >
+                      {{ 'sbp.reports.ui.src.done' | t }}
+                    </button>
+                  } @else {
+                    @if (line.constCode) {
+                      <strong data-testid="sbp-rpt-src-key-text">{{ line.constLabel }}</strong>
+                      @if (line.auto?.length) {
+                        <span class="sbp-muted" data-testid="sbp-rpt-src-key-auto">— {{ auto(line) }}</span>
+                      }
+                    } @else {
+                      <span class="sbp-warn-text" data-testid="sbp-rpt-src-key-none">{{
+                        'sbp.reports.ui.src.unset_note' | t
+                      }}</span>
+                      @if (line.declined) {
+                        <span class="sbp-muted">{{ 'sbp.reports.ui.src.declined' | t }}</span>
+                      } @else if (line.fits.length) {
+                        <span class="sbp-muted" data-testid="sbp-rpt-src-fits">{{
+                          'sbp.reports.ui.src.fits' | t: { n: line.fits.length, rows: fits(line) }
+                        }}</span>
+                      }
+                    }
+                    @if (canEdit()) {
+                      <button
+                        smt-button
+                        type="button"
+                        smtVariant="ghost"
+                        smtSize="sm"
+                        smtIcon="edit"
+                        data-testid="sbp-rpt-src-key-edit"
+                        [disabled]="busy()"
+                        (click)="startEdit(source, line)"
+                      >
+                        {{ 'sbp.reports.ui.src.change' | t }}
+                      </button>
+                    }
+                  }
+                } @else {
+                  <span class="sbp-warn-text" data-testid="sbp-rpt-src-key-none">{{
+                    'sbp.reports.ui.src.unset_note' | t
+                  }}</span>
+                }
+              }
+            </li>
+          }
+          @if (source.period; as period) {
+            <li data-testid="sbp-rpt-src-period">
+              <span class="sbp-rpt-src__name">{{ 'sbp.reports.field.period' | t }}</span> —
+              @if (canEdit()) {
+                <smt-select
+                  class="sbp-rpt-src__select"
+                  data-testid="sbp-rpt-src-period-select"
+                  [ariaLabel]="'sbp.reports.ui.src.period_of' | t: { file: source.file }"
+                  [options]="periodOptions(source)"
+                  [allowClear]="false"
+                  [disabled]="busy()"
+                  [value]="period.selected"
+                  (valueChange)="onPeriod(source, $event)"
+                />
+              } @else {
+                @for (option of period.options; track option.value) {
+                  @if (option.value === period.selected) {
+                    <span>{{ option.text }}</span>
+                  }
+                }
+              }
+              @if (period.inFile) {
+                <span class="sbp-muted" data-testid="sbp-rpt-src-periods">
+                  · {{ 'sbp.reports.ui.src.in_file' | t: { periods: period.inFile } }}
+                </span>
+              }
+            </li>
+          }
+          @if (source.shadow) {
+            <li class="sbp-warn-text" data-testid="sbp-rpt-src-shadow">{{ source.shadow }}</li>
+          }
+          @for (measure of source.measures; track measure) {
+            <li data-testid="sbp-rpt-src-measure">{{ measure }}</li>
+          }
+          <li class="sbp-muted" data-testid="sbp-rpt-src-total">{{ total(source) }}</li>
+        </ul>
+      </article>
+    } @empty {
+      <p class="sbp-muted">{{ 'sbp.reports.ui.no_loads' | t }}</p>
+    }
+  </div>
+</section>

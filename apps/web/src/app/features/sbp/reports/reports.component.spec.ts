@@ -1,0 +1,242 @@
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PermissionService } from '@core/services/permission.service';
+import { ReportCatalogApi } from '@shared/entity/report/report-catalog.api';
+import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
+import { SMTModalService } from '@shared/ui-kit/components/modal';
+import { SbpLoadsApiService } from '../sbp-loads.api';
+import { allByTestId, byTestId, settle, textOf } from '../sbp-testing';
+import { SbpReportExplainComponent } from './report-explain.component';
+import { SbpReportsComponent } from './reports.component';
+import { SbpReportSpec, SbpReportsApiService, SbpScreenView, emptySpec } from './sbp-reports.api';
+import { aField, aSaved, aScreen, aSpec, aTable } from './sbp-reports-testing';
+
+/** The answer for a report with nothing on its shelves. */
+function emptyScreen(): SbpScreenView {
+  return aScreen({
+    spec: emptySpec(),
+    shelves: { rows: [], cols: [], values: [], filters: [] },
+    table: aTable({ error: 'no_values', lines: [], cols: [], values: [], shortValues: [] }),
+  });
+}
+
+async function render(rights: string[] = ['sbp.reports.edit', 'sbp.loads.edit', 'md.settings.update']) {
+  const asked: SbpReportSpec[] = [];
+  const api = {
+    screen: vi.fn((spec: SbpReportSpec) => {
+      asked.push(spec);
+      // The server answers with the layout it was asked for; the sample table stands for any counted one.
+      return of(spec.values.length ? aScreen({ spec }) : { ...emptyScreen(), spec });
+    }),
+    explain: vi.fn(() => of({ value: 'Plan', parts: [{ name: 'Plan', n: 1, rows: [] }] })),
+    excel: vi.fn(() => of(new Blob(['x']))),
+    list: vi.fn(() =>
+      of({
+        items: [{ id: 3, name: 'By districts', mine: true, shared: false, ownerName: 'TEST author', modifiedAt: '' }],
+        hasMore: false,
+      }),
+    ),
+    get: vi.fn(() => of(aSaved())),
+    save: vi.fn((name: string, spec: SbpReportSpec) => of(aSaved({ id: 9, name, spec }))),
+    delete: vi.fn(() => of(undefined)),
+  };
+  const loads = {
+    setPeriod: vi.fn(() => of({})),
+    setKey: vi.fn(() => of({})),
+    clearKey: vi.fn(() => of({})),
+    keyOptions: vi.fn(() => of([])),
+  };
+  const drawer = { open: vi.fn() };
+  TestBed.configureTestingModule({
+    imports: [SbpReportsComponent],
+    providers: [
+      { provide: SbpReportsApiService, useValue: api },
+      { provide: SbpLoadsApiService, useValue: loads },
+      { provide: SMTDrawerService, useValue: drawer },
+      { provide: SMTModalService, useValue: { confirm: vi.fn(() => of(true)) } },
+      { provide: ReportCatalogApi, useValue: { roles: vi.fn(() => of({ items: [], hasMore: false })) } },
+      {
+        provide: PermissionService,
+        useValue: { hasPermission: (form: string, action: string) => rights.includes(`${form}.${action}`) },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(SbpReportsComponent);
+  await settle(fixture);
+  const child = (selector: string) => fixture.debugElement.query(By.css(selector));
+  return { fixture, api, loads, drawer, asked, child };
+}
+
+describe('SbpReportsComponent', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('asks the server for the fields at once and shows the page of the kit with the parts of the screen', async () => {
+    const { fixture, api, asked } = await render();
+
+    expect(asked).toEqual([emptySpec()]);
+    expect(api.list).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('ui-page-header')).not.toBeNull();
+    for (const part of ['app-sbp-report-saved', 'app-sbp-report-fields', 'app-sbp-report-shelves', 'app-sbp-report-table', 'app-sbp-report-sources']) {
+      expect(fixture.nativeElement.querySelector(part), part).not.toBeNull();
+    }
+    expect(allByTestId(fixture, 'sbp-rpt-field').length).toBe(4);
+  });
+
+  it('counts the report anew at every change of the layout', async () => {
+    const { fixture, asked, child } = await render();
+
+    child('app-sbp-report-fields').triggerEventHandler('put', { field: aField(), shelf: 'rows' });
+    child('app-sbp-report-fields').triggerEventHandler('put', {
+      field: aField({ t: 'measure', dim: null, name: 'Plan' }),
+      shelf: 'values',
+    });
+    await settle(fixture);
+
+    expect(asked.length).toBe(3);
+    expect(asked[2].rows).toEqual([{ t: 'level', dim: '5' }]);
+    expect(asked[2].values).toEqual([{ t: 'measure', name: 'Plan', agg: 'sum', div: 1 }]);
+    expect(byTestId(fixture, 'sbp-rpt-table')).not.toBeNull();
+  });
+
+  it('opens the setting of a chip under the shelves and closes it by the same button', async () => {
+    const { fixture, child } = await render();
+    child('app-sbp-report-fields').triggerEventHandler('put', { field: aField({ t: 'measure', name: 'Plan' }), shelf: 'values' });
+    await settle(fixture);
+
+    child('app-sbp-report-shelves').triggerEventHandler('setup', { shelf: 'values', i: 0 });
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-setup')).not.toBeNull();
+
+    child('app-sbp-report-shelves').triggerEventHandler('setup', { shelf: 'values', i: 0 });
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-setup')).toBeNull();
+  });
+
+  it('hides the fields and the layout by the buttons of the page header', async () => {
+    const { fixture } = await render();
+
+    byTestId(fixture, 'sbp-rpt-toggle-fields')!.click();
+    byTestId(fixture, 'sbp-rpt-toggle-layout')!.click();
+    await settle(fixture);
+
+    expect(fixture.nativeElement.querySelector('app-sbp-report-fields')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-sbp-report-shelves')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-toggle-fields')!.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.nativeElement.querySelector('app-sbp-report-table')).not.toBeNull();
+  });
+
+  it('shows what a number is made of in the side panel of the kit', async () => {
+    const { api, drawer, child } = await render();
+
+    child('app-sbp-report-table').triggerEventHandler('asked', {
+      rowKey: '01',
+      colKey: '2026-01',
+      value: 0,
+      title: 'North · January 2026',
+      text: '100',
+    });
+
+    expect(api.explain).toHaveBeenCalledWith(emptySpec(), '01', '2026-01', 0, expect.any(String));
+    expect(drawer.open).toHaveBeenCalledWith(
+      SbpReportExplainComponent,
+      expect.objectContaining({ data: expect.objectContaining({ title: 'North · January 2026', text: '100' }) }),
+    );
+  });
+
+  it('keeps the source of the period and what the whole file belongs to in the load and counts the report anew', async () => {
+    const { fixture, loads, asked, child } = await render();
+    const before = asked.length;
+
+    child('app-sbp-report-sources').triggerEventHandler('period', { loadId: 7, source: 'load' });
+    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
+    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: null });
+    await settle(fixture);
+
+    expect(loads.setPeriod).toHaveBeenCalledWith(7, 'load', expect.any(String));
+    expect(loads.setKey).toHaveBeenCalledWith(7, 13, '312');
+    expect(loads.clearKey).toHaveBeenCalledWith(7, 13);
+    expect(asked.length).toBe(before + 3);
+  });
+
+  it('keeps the way a load reaches a cut in the report itself', async () => {
+    const { fixture, asked, child } = await render();
+
+    child('app-sbp-report-sources').triggerEventHandler('path', { dim: '5', loadId: 7, key: 'C>12' });
+    await settle(fixture);
+
+    expect(asked.at(-1)!.levels['5']).toEqual({ paths: { '7': 'C>12' } });
+  });
+
+  it('opens a saved report, saves the layout under a name and says so', async () => {
+    const { fixture, api, asked, child } = await render();
+
+    child('app-sbp-report-saved').triggerEventHandler('opened', 3);
+    await settle(fixture);
+    expect(api.get).toHaveBeenCalledWith(3);
+    expect(asked.at(-1)).toEqual(aSpec());
+    expect(textOf(byTestId(fixture, 'sbp-rpt-title'))).toBe('By districts');
+
+    child('app-sbp-report-saved').triggerEventHandler('saved', 'Plan and fact');
+    await settle(fixture);
+    expect(api.save).toHaveBeenCalledWith('Plan and fact', aSpec());
+    expect(byTestId(fixture, 'sbp-rpt-note')?.tagName).toBe('SMT-ALERT');
+    expect(textOf(byTestId(fixture, 'sbp-rpt-title'))).toBe('Plan and fact');
+  });
+
+  it('removes the open report and starts a new one with nothing on the shelves', async () => {
+    const { fixture, api, asked, child } = await render();
+    child('app-sbp-report-saved').triggerEventHandler('opened', 3);
+    await settle(fixture);
+
+    child('app-sbp-report-saved').triggerEventHandler('removed', undefined);
+    await settle(fixture);
+    expect(api.delete).toHaveBeenCalledWith(3);
+
+    child('app-sbp-report-saved').triggerEventHandler('created', undefined);
+    await settle(fixture);
+    expect(asked.at(-1)).toEqual(emptySpec());
+  });
+
+  it('downloads the table of the counted report; counts it again when the server no longer keeps it', async () => {
+    const { fixture, api, child } = await render();
+    child('app-sbp-report-fields').triggerEventHandler('put', { field: aField({ t: 'measure', name: 'Plan' }), shelf: 'values' });
+    await settle(fixture);
+    const counts = api.screen.mock.calls.length;
+    api.excel.mockReturnValueOnce(throwError(() => ({ status: 404, title: 'gone' })));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+
+    child('app-sbp-report-saved').triggerEventHandler('exported', undefined);
+    await settle(fixture);
+
+    expect(api.excel).toHaveBeenCalledTimes(2);
+    expect(api.excel).toHaveBeenLastCalledWith('token-1', '');
+    expect(api.screen.mock.calls.length).toBe(counts + 1);
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+  });
+
+  it('says what the server refused', async () => {
+    const { fixture, api, child } = await render();
+    api.screen.mockReturnValueOnce(throwError(() => ({ status: 500, title: 'TEST refusal', detail: 'TEST refusal' })));
+
+    child('app-sbp-report-fields').triggerEventHandler('put', { field: aField(), shelf: 'rows' });
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-rpt-error')?.tagName).toBe('SMT-ALERT');
+    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('TEST refusal');
+  });
+
+  it('gives a person who may only look no way to save a report or to change a load', async () => {
+    const { fixture } = await render([]);
+
+    expect(byTestId(fixture, 'sbp-rpt-save-as')).toBeNull();
+    byTestId(fixture, 'sbp-rpt-sources-toggle')!.click();
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-src-period-select')).toBeNull();
+    expect(allByTestId(fixture, 'sbp-rpt-src').length).toBe(1);
+  });
+});

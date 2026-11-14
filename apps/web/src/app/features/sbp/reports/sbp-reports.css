@@ -1,0 +1,455 @@
+/*
+ * The "reports" screen of module sbp. Buttons, fields, selects, checkboxes, tags, alerts, the sortable lists of the
+ * shelves, the windows and the side panel are the components of the kit; this sheet places them and draws what the
+ * kit has no component for: the list of fields with its "put on a shelf" buttons, the drop zone of a shelf, and
+ * the table of a report — which takes the look of the pivot table of the platform's own reports.
+ */
+
+/* --- the page: the fields on the left, the layout and the table on the right */
+.sbp-rpt-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.sbp-rpt-grid--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sbp-rpt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (width <= 900px) {
+  .sbp-rpt-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- the saved reports above the layout */
+.sbp-rpt-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.sbp-rpt-saved__field {
+  flex: 0 1 20rem;
+  min-width: 14rem;
+}
+
+/* A button beside the field stands on the line of the field: a field keeps room under itself. */
+.sbp-rpt-saved > button,
+.sbp-rpt-saved > .sbp-inline,
+.sbp-rpt-saved > smt-report-sharing {
+  margin-bottom: 14px;
+}
+
+/* --- the fields a report may take */
+.sbp-rpt-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.sbp-rpt-fields__group {
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-fields__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sbp-rpt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius-md);
+  cursor: grab;
+}
+
+.sbp-rpt-field:hover,
+.sbp-rpt-field:focus-within {
+  background: var(--bg-hover);
+}
+
+.sbp-rpt-field--sub {
+  padding-left: 1.75rem;
+}
+
+.sbp-rpt-field__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.sbp-rpt-field__icon {
+  font-size: 1.125rem;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-field__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.sbp-rpt-field__where {
+  font-size: 0.75rem;
+  color: var(--primary);
+}
+
+.sbp-rpt-field__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+}
+
+/* --- the shelves */
+.sbp-rpt-shelves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (width <= 1280px) {
+  .sbp-rpt-shelves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 640px) {
+  .sbp-rpt-shelves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sbp-rpt-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 6rem;
+  padding: 0.625rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.sbp-rpt-shelf--over {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+
+.sbp-rpt-shelf__title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-shelf__empty {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.sbp-rpt-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 0;
+  cursor: grab;
+}
+
+.sbp-rpt-chip__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.sbp-rpt-chip--open .sbp-rpt-chip__name {
+  color: var(--primary);
+}
+
+.sbp-rpt-options {
+  gap: 1.25rem;
+}
+
+/* --- the setting of the chosen field */
+.sbp-rpt-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.sbp-rpt-setup .sbp-section__head {
+  justify-content: space-between;
+}
+
+.sbp-rpt-setup__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.sbp-rpt-setup__field {
+  display: flex;
+  flex: 0 1 16rem;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 12rem;
+}
+
+.sbp-rpt-setup__field--wide {
+  flex: 1 1 24rem;
+}
+
+.sbp-rpt-setup__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.sbp-rpt-setup__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+/* --- the table: as the pivot table of the platform's reports */
+.sbp-rpt-report .sbp-section__head {
+  justify-content: space-between;
+}
+
+.sbp-rpt-report--full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  border-radius: 0;
+  overflow: auto;
+}
+
+.sbp-rpt-report--full .sbp-rpt-wrap {
+  max-height: none;
+  flex: 1;
+}
+
+.sbp-rpt-warnings {
+  margin: 0;
+  padding-left: 1.125rem;
+}
+
+.sbp-rpt-wrap {
+  overflow: auto;
+  max-height: 34rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.sbp-rpt-wrap:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sbp-rpt-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.sbp-rpt-table th,
+.sbp-rpt-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sbp-rpt-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* The second row of the head sticks under the first one. */
+.sbp-rpt-table thead tr:nth-child(2) th {
+  top: 31px;
+}
+
+.sbp-rpt-table .sbp-rpt-table__lbl {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  font-weight: 500;
+  border-right: 1px solid var(--border-color);
+}
+
+.sbp-rpt-table thead .sbp-rpt-table__lbl {
+  z-index: 3;
+}
+
+.sbp-rpt-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbp-rpt-table__measure {
+  font-size: 12px;
+}
+
+/* The first value of a column of the table starts a group: a line parts the groups. */
+.sbp-rpt-table .sbp-rpt-table__first {
+  border-left: 1px solid var(--border-color);
+}
+
+.sbp-rpt-table .sbp-rpt-table__total,
+.sbp-rpt-table__grand th,
+.sbp-rpt-table__grand td,
+.sbp-rpt-table__group th,
+.sbp-rpt-table__group td {
+  font-weight: 600;
+}
+
+.sbp-rpt-table__grand th,
+.sbp-rpt-table__grand td {
+  border-bottom: 2px solid var(--border-color);
+}
+
+.sbp-rpt-table__group th,
+.sbp-rpt-table__group td {
+  background: var(--bg-hover);
+}
+
+.sbp-rpt-table .sbp-rpt-table__lbl--nested {
+  padding-left: 1.75rem;
+}
+
+.sbp-rpt-table__miss th,
+.sbp-rpt-table__miss .sbp-rpt-table__lbl2 {
+  color: var(--warning-text);
+}
+
+.sbp-rpt-table__zero {
+  color: var(--text-light);
+}
+
+.sbp-rpt-table__pct {
+  font-style: italic;
+}
+
+/* A number of the table is a button that looks like the number it is. */
+.sbp-rpt-table__cell {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.sbp-rpt-table__cell:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.sbp-rpt-table__cell:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* --- where the data is from */
+.sbp-rpt-sources .sbp-section__head {
+  justify-content: space-between;
+}
+
+.sbp-rpt-sources .sbp-section__title {
+  font-size: 1rem;
+}
+
+.sbp-rpt-sources .sbp-section__title .sbp-muted {
+  font-weight: 400;
+}
+
+.sbp-rpt-src {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sbp-rpt-src--warn {
+  border-left: 3px solid var(--warning-text);
+  padding-left: 0.75rem;
+}
+
+.sbp-rpt-src__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.sbp-rpt-src__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.125rem;
+  font-size: 0.875rem;
+}
+
+.sbp-rpt-src__name {
+  font-weight: 500;
+}
+
+.sbp-rpt-src__select {
+  display: inline-block;
+  min-width: 16rem;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+/* --- what a number is made of */
+.sbp-rpt-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
