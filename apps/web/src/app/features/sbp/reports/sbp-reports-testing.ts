@@ -54,9 +54,36 @@ export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
     error: null,
     rowHead: 'District',
     lines: [
-      { key: '__total', kind: 'total', labels: ['Total'], miss: false, cells: [[300, 150, 50], [300, 150, 50]] },
-      { key: '01', kind: 'row', labels: ['North'], miss: false, cells: [[100, 0, 0], [100, 0, 0]] },
-      { key: '__unset', kind: 'row', labels: ['(not set)'], miss: true, cells: [[200, 150, 75], [200, 150, 75]] },
+      {
+        key: '__total',
+        kind: 'total',
+        labels: ['Total'],
+        miss: false,
+        cells: [
+          [300, 150, 50],
+          [300, 150, 50],
+        ],
+      },
+      {
+        key: '01',
+        kind: 'row',
+        labels: ['North'],
+        miss: false,
+        cells: [
+          [100, 0, 0],
+          [100, 0, 0],
+        ],
+      },
+      {
+        key: '__unset',
+        kind: 'row',
+        labels: ['(not set)'],
+        miss: true,
+        cells: [
+          [200, 150, 75],
+          [200, 150, 75],
+        ],
+      },
     ],
     cols: [
       { key: '2026-01', label: 'January 2026', sub: false },
@@ -143,5 +170,14 @@ export function aScreen(patch: Partial<SbpScreenView> = {}): SbpScreenView {
 }
 
 export function aSaved(patch: Partial<SbpSavedReport> = {}): SbpSavedReport {
-  return { id: 3, name: 'By districts', spec: aSpec(), mine: true, shared: false, ownerName: 'TEST author', revision: 0, ...patch };
+  return {
+    id: 3,
+    name: 'By districts',
+    spec: aSpec(),
+    mine: true,
+    shared: false,
+    ownerName: 'TEST author',
+    revision: 0,
+    ...patch,
+  };
 }

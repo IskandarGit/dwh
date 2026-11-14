@@ -69,8 +69,18 @@ describe('SbpReportItemSetupComponent', () => {
   });
 
   it('sets a filter: the rows of a book that stay, the months from and to', async () => {
-    const spec = aSpec({ filters: [{ t: 'level', dim: '5', codes: ['01'] }, { t: 'period', from: '', to: '' }] });
-    const codes = anItem({ codes: [{ value: '01', text: '01 · North' }, { value: '02', text: '02 · South' }] });
+    const spec = aSpec({
+      filters: [
+        { t: 'level', dim: '5', codes: ['01'] },
+        { t: 'period', from: '', to: '' },
+      ],
+    });
+    const codes = anItem({
+      codes: [
+        { value: '01', text: '01 · North' },
+        { value: '02', text: '02 · South' },
+      ],
+    });
     const level = await render(spec, { shelf: 'filters', i: 0 }, codes);
 
     expect(byTestId(level.fixture, 'sbp-rpt-setup-codes')?.tagName).toBe('SMT-MULTI-SELECT');
@@ -86,7 +96,11 @@ describe('SbpReportItemSetupComponent', () => {
 
   it('sets a measure: how it is counted and shown, and tells where it comes from', async () => {
     const files = ['TEST-fact.xlsx — Y'];
-    const { fixture, changes, fire } = await render(aSpec(), { shelf: 'values', i: 0 }, anItem({ label: 'Plan', files }));
+    const { fixture, changes, fire } = await render(
+      aSpec(),
+      { shelf: 'values', i: 0 },
+      anItem({ label: 'Plan', files }),
+    );
 
     const aggs = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-setup-agg"]')).componentInstance.options();
     expect((aggs as { id: string }[]).map((agg) => agg.id)).toEqual(['sum', 'count', 'avg', 'max', 'min']);
@@ -108,7 +122,11 @@ describe('SbpReportItemSetupComponent', () => {
   });
 
   it('sets the formula of a ratio out of the values that are not ratios', async () => {
-    const { fixture, changes, fire, closed } = await render(aSpec(), { shelf: 'values', i: 2 }, anItem({ label: 'Fact / Plan, %' }));
+    const { fixture, changes, fire, closed } = await render(
+      aSpec(),
+      { shelf: 'values', i: 2 },
+      anItem({ label: 'Fact / Plan, %' }),
+    );
 
     const parts = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-setup-a"]')).componentInstance.options();
     expect((parts as { id: number; label: string }[]).map((part) => part.label)).toEqual(['Plan', 'Fact']);

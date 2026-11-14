@@ -71,7 +71,6 @@ export class SbpReportShelvesComponent {
   readonly subRows = output<boolean>();
   readonly subCols = output<boolean>();
 
-  protected readonly list = SHELVES;
   protected readonly over = signal<SbpShelf | null>(null);
 
   protected readonly chips = computed<Record<SbpShelf, SbpChip[]>>(() => {
@@ -85,6 +84,7 @@ export class SbpReportShelvesComponent {
     };
   });
 
+  protected readonly list = SHELVES;
   protected readonly byPlace = (chip: SbpChip): number => chip.i;
   protected readonly labelOf = (chip: SbpChip): string => chip.view.label;
 

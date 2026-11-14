@@ -23,9 +23,9 @@ export interface SbpExplainData {
   styleUrls: ['../sbp.css', './sbp-reports.css'],
 })
 export class SbpReportExplainComponent {
-  private readonly i18n = inject(I18nService);
-
   protected readonly data = inject<SbpExplainData>(SMT_DRAWER_DATA);
+
+  private readonly i18n = inject(I18nService);
 
   /** How many rows of data the cell is counted from, over all its parts. */
   protected readonly rows = computed(() => this.data.view.parts.reduce((sum, part) => sum + part.n, 0));

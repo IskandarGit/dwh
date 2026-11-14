@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeRows, cellTitle, columnTints, formatCell, formatNumber, sourceHint, totalText } from './sbp-report-view';
+import {
+  arrangeRows,
+  cellTitle,
+  columnTints,
+  formatCell,
+  formatNumber,
+  sourceHint,
+  totalText,
+} from './sbp-report-view';
 import { SEP, aSource, aSpec, aTable } from './sbp-reports-testing';
 
 describe('the look of a counted report', () => {
   it('writes a number as the language of the reader does, two decimals at most', () => {
     expect(formatNumber(1234.567, 'ru').replace(/\s/g, ' ')).toBe('1 234,57');
     expect(formatNumber(0, 'ru')).toBe('0');
+  });
+
+  it('rounds a number to hundredths the way the file for Excel does', () => {
+    // 9501.675 is kept a hair under the half: the file writes 9501.67, and so does the screen.
+    expect(formatNumber(9501.675, 'ru').replace(/\s/g, ' ')).toBe('9 501,67');
+    expect(formatNumber(-0.004, 'ru')).toBe('0');
   });
 
   it('shows nothing for no value, the percent sign for a ratio in percent', () => {
@@ -30,7 +44,13 @@ describe('the look of a counted report', () => {
       ],
       cols: [{ key: '__total', label: '', sub: false }],
     });
-    const spec = aSpec({ rows: [{ t: 'level', dim: '2' }, { t: 'level', dim: '3' }], cols: [] });
+    const spec = aSpec({
+      rows: [
+        { t: 'level', dim: '2' },
+        { t: 'level', dim: '3' },
+      ],
+      cols: [],
+    });
 
     const grouped = arrangeRows(table, spec);
     expect(grouped.map((row) => row.kind)).toEqual(['grand', 'group', 'nested', 'nested']);

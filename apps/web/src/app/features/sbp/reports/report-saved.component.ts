@@ -65,8 +65,6 @@ export class SbpReportSavedComponent {
   readonly exported = output<void>();
   readonly shared = output<boolean>();
 
-  protected readonly nameMax = NAME_MAX;
-  protected readonly formId = 'sbp-rpt-save-form';
   protected readonly saveAsOpen = signal(false);
   protected readonly name = signal('');
   protected readonly nameError = signal('');
@@ -89,6 +87,14 @@ export class SbpReportSavedComponent {
     const name = this.name().trim().toLowerCase();
     return !!name && this.reports().some((report) => report.mine && report.name.toLowerCase() === name);
   });
+
+  protected readonly nameMax = NAME_MAX;
+  protected readonly formId = 'sbp-rpt-save-form';
+
+  /** The page says the save went through: the window goes away. */
+  done(): void {
+    this.saveAsOpen.set(false);
+  }
 
   protected pick(id: number | null): void {
     if (id !== null && id !== this.active()?.id) this.opened.emit(id);
@@ -116,11 +122,6 @@ export class SbpReportSavedComponent {
       return;
     }
     this.saved.emit(name);
-  }
-
-  /** The page says the save went through: the window goes away. */
-  done(): void {
-    this.saveAsOpen.set(false);
   }
 
   protected saveActive(report: SbpSavedReport): void {

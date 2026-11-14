@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
@@ -29,8 +38,8 @@ export interface SbpCellAsked {
 export class SbpReportTableComponent {
   private readonly i18n = inject(I18nService);
 
-  readonly table = input<SbpTableView | null>(null);
   readonly spec = input.required<SbpReportSpec>();
+  readonly table = input<SbpTableView | null>(null);
   readonly name = input('');
   readonly hasLoads = input(true);
   readonly busy = input(false);

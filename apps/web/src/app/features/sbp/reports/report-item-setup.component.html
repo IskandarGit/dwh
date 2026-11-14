@@ -1,4 +1,8 @@
-<section class="sbp-rpt-setup" data-testid="sbp-rpt-setup" [attr.aria-label]="'sbp.reports.ui.setup_of' | t: { name: view().label }">
+<section
+  class="sbp-rpt-setup"
+  data-testid="sbp-rpt-setup"
+  [attr.aria-label]="'sbp.reports.ui.setup_of' | t: { name: view().label }"
+>
   <div class="sbp-section__head">
     <h3 class="sbp-section__title" data-testid="sbp-rpt-setup-title">
       {{ 'sbp.reports.ui.setup_of' | t: { name: view().label } }}
@@ -32,9 +36,8 @@
 
     @switch (kind()) {
       @case ('axis-level') {
-        <div class="sbp-rpt-setup__field" role="group" [attr.aria-label]="'sbp.reports.ui.sign' | t">
-          <span class="sbp-rpt-setup__label">{{ 'sbp.reports.ui.sign' | t }}</span>
-          <div class="sbp-inline">
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.sign' | t">
+          <div class="sbp-inline sbp-static" role="group" [attr.aria-label]="'sbp.reports.ui.sign' | t">
             @for (label of view().labels; track label.value) {
               <span
                 smt-checkbox
@@ -46,7 +49,7 @@
               >
             }
           </div>
-        </div>
+        </smt-control>
         <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.order' | t">
           <smt-select
             smtTriggerId="sbp-rpt-setup-sort-field"
@@ -57,20 +60,26 @@
             (valueChange)="onSort($event)"
           />
         </smt-control>
-        <div class="sbp-rpt-setup__field">
-          <span class="sbp-rpt-setup__label">{{ 'sbp.reports.ui.same_signs' | t }}</span>
+        <smt-control
+          class="sbp-rpt-setup__field"
+          [smtLabel]="'sbp.reports.ui.same_signs' | t"
+          [smtHint]="'sbp.reports.ui.merge_hint' | t"
+        >
           <span
+            class="sbp-static"
             smt-checkbox
             data-testid="sbp-rpt-setup-merged"
-            [smtHint]="'sbp.reports.ui.merge_hint' | t"
             [checked]="!!level().byLabel"
             (smtCheckedChange)="onMerged($event)"
             >{{ 'sbp.reports.ui.merge' | t }}</span
           >
-        </div>
+        </smt-control>
       }
       @case ('filter-level') {
-        <smt-control class="sbp-rpt-setup__field sbp-rpt-setup__field--wide" [smtLabel]="'sbp.reports.ui.keep_only' | t">
+        <smt-control
+          class="sbp-rpt-setup__field sbp-rpt-setup__field--wide"
+          [smtLabel]="'sbp.reports.ui.keep_only' | t"
+        >
           <smt-multi-select
             data-testid="sbp-rpt-setup-codes"
             [options]="codeOptions()"
@@ -152,8 +161,10 @@
             />
           </smt-control>
         }
-        <div class="sbp-rpt-setup__field sbp-rpt-setup__field--wide">
-          <span class="sbp-rpt-setup__label">{{ 'sbp.reports.ui.from_where' | t }}</span>
+        <smt-control
+          class="sbp-rpt-setup__field sbp-rpt-setup__field--wide"
+          [smtLabel]="'sbp.reports.ui.from_where' | t"
+        >
           <ul class="sbp-rpt-setup__files" data-testid="sbp-rpt-setup-files">
             @for (file of view().files; track file) {
               <li class="sbp-muted">{{ file }}</li>
@@ -161,7 +172,7 @@
               <li class="sbp-muted">{{ 'sbp.reports.ui.no_such_column' | t }}</li>
             }
           </ul>
-        </div>
+        </smt-control>
       }
       @case ('count') {
         <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.count.title' | t">
@@ -196,16 +207,16 @@
             (valueChange)="onRatio({ b: $event })"
           />
         </smt-control>
-        <div class="sbp-rpt-setup__field">
-          <span class="sbp-rpt-setup__label">{{ 'sbp.reports.ui.ratio_show' | t }}</span>
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.ratio_show' | t">
           <span
+            class="sbp-static"
             smt-checkbox
             data-testid="sbp-rpt-setup-pct"
             [checked]="!!value()?.pct"
             (smtCheckedChange)="onRatio({ pct: $event })"
             >{{ 'sbp.reports.ui.ratio_pct' | t }}</span
           >
-        </div>
+        </smt-control>
       }
     }
   </div>

@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.core.error.FieldErrorItem;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
@@ -56,11 +57,11 @@ public class SbpRefRowValidator {
         String code = normalizeCode(ref, draft.code());
         checkCode(ref, code, rowId, errors);
         String name = draft.name() == null ? "" : draft.name().trim();
-        if (name.isEmpty()) {
-            errors.add(SbpRefErrors.field("name", "row_name_required"));
-        } else if (name.length() > ref.nameLen()) {
+        if (name.length() > ref.nameLen()) {
             errors.add(SbpRefErrors.field("name", "row_name_too_long", Map.of("len", ref.nameLen())));
         }
+        // Where the error of the name stands among the others: before the errors of the values, as the form shows them.
+        int nameAt = errors.size();
         Map<String, Object> sent = draft.vals() == null ? Map.of() : draft.vals();
         Map<String, Object> vals = new LinkedHashMap<>();
         for (Column c : columns) {
@@ -76,7 +77,13 @@ public class SbpRefRowValidator {
                 vals.put(c.key(), value);
             }
         }
-        if (errors.isEmpty() && !name.isEmpty()) {
+        // A row may have no name of its own when its other columns give it one: the type, the purpose, the suffix
+        // or the note ("head office" of a bank is named by its type alone).
+        boolean named = !name.isEmpty() || namedByColumns(columns, vals);
+        if (!named) {
+            errors.add(nameAt, SbpRefErrors.field("name", "row_name_required"));
+        }
+        if (errors.isEmpty()) {
             findTwin(ref, columns, name, vals, rowId)
                     .ifPresent(twin ->
                             errors.add(SbpRefErrors.field("name", "row_twin", Map.of("code", twin.code()))));
@@ -85,6 +92,17 @@ public class SbpRefRowValidator {
             throw SbpRefErrors.rowInvalid(errors);
         }
         return new RowData(code, name, vals);
+    }
+
+    /** Whether a column that takes part in the full name of a row holds something. */
+    private static boolean namedByColumns(List<Column> columns, Map<String, Object> vals) {
+        for (Column c : columns) {
+            Object value = vals.get(c.key());
+            if (!c.hidden() && value != null && SbpBooks.givesName(c.name()) && !String.valueOf(value).isBlank()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void checkCode(Ref ref, String code, long rowId, List<FieldErrorItem> errors) {

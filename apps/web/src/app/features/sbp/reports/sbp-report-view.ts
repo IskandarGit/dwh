@@ -25,9 +25,14 @@ export interface SbpTableRow {
   line: SbpLine;
 }
 
-/** A number as the language of the reader writes it, two decimals at most: "1 234,56". */
+/**
+ * A number as the language of the reader writes it, two decimals at most: "1 234,56".
+ *
+ * The number is rounded to hundredths first, the way the file for Excel rounds it: the screen and the file never
+ * differ in the last digit. Adding zero turns "minus zero" into zero.
+ */
 export function formatNumber(value: number, lang: string): string {
-  return new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100 + 0);
 }
 
 /** A cell of the table in words: a ratio in percent carries its sign, a count is whole, nothing is empty. */

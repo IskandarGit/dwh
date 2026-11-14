@@ -139,6 +139,8 @@
   }, {
     "name" : "sbp-ref-row-controller"
   }, {
+    "name" : "sbp-report-controller"
+  }, {
     "name" : "search-controller"
   }, {
     "name" : "search-management-controller"
@@ -1987,7 +1989,7 @@
     "/api/v1/dashboards" : {
       "get" : {
         "description" : "Returns owned and active-role-shared dashboard summaries. The default limit is 20 and maximum 100; all access is checked for the current reader.",
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "limit",
@@ -2271,7 +2273,7 @@
     "/api/v1/dashboards/{id}/sharing" : {
       "get" : {
         "description" : "Only the owner with settings-update permission reads the explicit role policy. ETag identifies the dashboard revision, shared with layout changes.",
-        "operationId" : "sharing_1",
+        "operationId" : "sharing_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2316,7 +2318,7 @@
       },
       "put" : {
         "description" : "The owner with settings-update permission assigns up to 20 active roles. If-Match checks the layout revision; policy and incremented revision are committed atomically.",
-        "operationId" : "share_1",
+        "operationId" : "share_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -8413,7 +8415,7 @@
     "/api/v1/form-meta/{code}" : {
       "get" : {
         "description" : "The fields, layout and rules of an entity form, built from its declaration; the entity's own right is checked.",
-        "operationId" : "get_8",
+        "operationId" : "get_9",
         "parameters" : [ {
           "in" : "path",
           "name" : "code",
@@ -9416,7 +9418,7 @@
     "/api/v1/iam/org-units" : {
       "get" : {
         "description" : "The organisation structure as a flat list of units.",
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "responses" : {
           "200" : {
             "content" : {
@@ -11306,7 +11308,7 @@
     "/api/v1/list-views/{listCode}" : {
       "get" : {
         "description" : "The owner's saved views of a list: table views by default, or requested reports and widgets. Stored report state is revalidated for the current viewer before it is returned.",
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "listCode",
@@ -11573,7 +11575,7 @@
     "/api/v1/list-views/{listCode}/{id}/sharing" : {
       "get" : {
         "description" : "Only the owner with settings-update permission reads the assigned role identifiers. Table views cannot be shared. ETag identifies the current view revision.",
-        "operationId" : "sharing",
+        "operationId" : "sharing_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "listCode",
@@ -11625,7 +11627,7 @@
       },
       "put" : {
         "description" : "The owner assigns up to 20 distinct active roles with If-Match. The view revision and policy change atomically; an empty role list revokes sharing. Missing revision returns 428 and stale revision 409.",
-        "operationId" : "share",
+        "operationId" : "share_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "listCode",
@@ -12664,7 +12666,7 @@
     "/api/v1/query-meta/{code}" : {
       "get" : {
         "description" : "The fields, filters, sorts and defaults of a registry list, including custom fields; the list's own right is checked.",
-        "operationId" : "get_7",
+        "operationId" : "get_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "code",
@@ -13589,7 +13591,7 @@
     "/api/v1/report-views" : {
       "get" : {
         "description" : "Returns owned and role-shared reports with current visible fields: the reports catalog. Narrowed by list, a part of the name (any case), ownership (mine or shared) and kind. The default limit is 20, maximum 100. An incomplete or empty page can still have a next cursor when inaccessible definitions are omitted.",
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "parameters" : [ {
           "in" : "query",
           "name" : "listCode",
@@ -13705,7 +13707,7 @@
     "/api/v1/report-widgets" : {
       "get" : {
         "description" : "The viewer's widgets for the dashboard, at most 12, over the entities the viewer may see.",
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "responses" : {
           "200" : {
             "content" : {
@@ -13770,7 +13772,7 @@
     "/api/v1/sbp/loads" : {
       "get" : {
         "description" : "The loads of data files, the newest first, a page at a time. A loaded one comes with the counts of its rows — read, loaded, not loaded — as they stand against the reference books now, with what the whole file belongs to and with where its period comes from.",
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "limit",
@@ -13884,7 +13886,7 @@
     "/api/v1/sbp/loads/{id}" : {
       "delete" : {
         "description" : "Removes a load with its rows and, while it is a draft, its file.",
-        "operationId" : "delete_5",
+        "operationId" : "delete_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -13923,7 +13925,7 @@
       },
       "get" : {
         "description" : "The load with the sheets of its file and, when a sheet is chosen, the top of the sheet, the place of the header and the columns by it.",
-        "operationId" : "get_6",
+        "operationId" : "get_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -14646,7 +14648,7 @@
     "/api/v1/sbp/refs" : {
       "get" : {
         "description" : "The reference books in use, or the archived ones with archived=true, a page at a time.",
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "archived",
@@ -15344,7 +15346,7 @@
     "/api/v1/sbp/refs/{refId}/rows" : {
       "get" : {
         "description" : "The rows of a reference book, newest first, a page at a time; q searches the code, the name and the values.",
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "refId",
@@ -15577,6 +15579,483 @@
         },
         "summary" : "Update a row",
         "tags" : [ "sbp-ref-row-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports" : {
+      "get" : {
+        "description" : "The reports the reader may open, the newest first, a page at a time: own ones and the ones shared with a role the reader holds; owner=mine or owner=shared narrows the list.",
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "owner",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KeysetPageReportItem"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "List saved reports",
+        "tags" : [ "sbp-report-controller" ]
+      },
+      "post" : {
+        "description" : "Keeps a report of the person under a name: a new name makes a new report, a name the person already has a report under writes over that report and moves its revision on.",
+        "operationId" : "save_1",
+        "parameters" : [ {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Save a report",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/excel" : {
+      "get" : {
+        "description" : "The table of a report the screen has just counted, as an Excel file named after the report. The report is named by the token its count answered with; a token the server no longer keeps answers 404, and the screen counts the report again.",
+        "operationId" : "excel",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "token",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "name",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Download the table of a report",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/explain" : {
+      "post" : {
+        "description" : "The entries a value of a cell is counted from: the file, the sheet, the row, the column and the number; the first ones when there are many. A ratio lists both its parts.",
+        "operationId" : "explain",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExplainRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExplainView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Tell what a cell of a report is made of",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/screen" : {
+      "post" : {
+        "description" : "Takes a report as it is laid out — the fields of its rows, columns, values and filters — and answers with everything the screen shows: the fields a report may take, the chips of the shelves with what their setting needs, the table counted from the loaded files, and how every load reached the cuts of the report.",
+        "operationId" : "screen",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScreenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScreenView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Count a report",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/{id}" : {
+      "delete" : {
+        "description" : "Removes a report; only its owner may.",
+        "operationId" : "delete_5",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Remove a saved report",
+        "tags" : [ "sbp-report-controller" ]
+      },
+      "get" : {
+        "description" : "A report the reader owns or that is shared with a role the reader holds, with its layout.",
+        "operationId" : "get_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Get a saved report",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/{id}/sharing" : {
+      "get" : {
+        "description" : "Only the owner with the right to change settings reads the roles. ETag is the revision of the report.",
+        "operationId" : "sharing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sharing"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Read the roles a report is shared with",
+        "tags" : [ "sbp-report-controller" ]
+      },
+      "put" : {
+        "description" : "The owner with the right to change settings names up to 20 roles in use, with If-Match; they take the place of the roles the report was shared with, and no roles makes the report its owner's alone again. A missing revision answers 428, a stale one 409. Opening a shared report gives no right to data.",
+        "operationId" : "share",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SharingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sharing"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "The record changed since the revision named in If-Match"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "The change names no revision: send If-Match"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Share a report with roles",
+        "tags" : [ "sbp-report-controller" ]
       }
     },
     "/api/v1/search" : {
@@ -19175,7 +19654,7 @@
     "/api/v1/upl/units" : {
       "get" : {
         "description" : "The units of measure.",
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "responses" : {
           "200" : {
             "content" : {
@@ -20312,6 +20791,20 @@
           }
         }
       },
+      "Col" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "sub" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Column" : {
         "type" : "object",
         "properties" : {
@@ -21209,6 +21702,63 @@
           }
         }
       },
+      "DimLine" : {
+        "type" : "object",
+        "properties" : {
+          "auto" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "bookId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "chosen" : {
+            "type" : "string"
+          },
+          "constCode" : {
+            "type" : "string"
+          },
+          "constLabel" : {
+            "type" : "string"
+          },
+          "declined" : {
+            "type" : "boolean"
+          },
+          "dim" : {
+            "type" : "string"
+          },
+          "fallback" : {
+            "type" : "string"
+          },
+          "fits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Fit"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "paths" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PathOption"
+            }
+          },
+          "role" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
       "EffectiveBudgets" : {
         "type" : "object",
         "properties" : {
@@ -21923,6 +22473,81 @@
         },
         "required" : [ "id", "revision" ]
       },
+      "ExplainPart" : {
+        "type" : "object",
+        "properties" : {
+          "n" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExplainRow"
+            }
+          }
+        }
+      },
+      "ExplainRequest" : {
+        "type" : "object",
+        "properties" : {
+          "colKey" : {
+            "type" : "string"
+          },
+          "rowKey" : {
+            "type" : "string"
+          },
+          "spec" : {
+            "$ref" : "#/components/schemas/Spec"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ExplainRow" : {
+        "type" : "object",
+        "properties" : {
+          "col" : {
+            "type" : "string"
+          },
+          "file" : {
+            "type" : "string"
+          },
+          "rowNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "ExplainView" : {
+        "type" : "object",
+        "properties" : {
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExplainPart"
+            }
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
       "ExportItem" : {
         "type" : "object",
         "properties" : {
@@ -21995,6 +22620,17 @@
             "type" : "string"
           },
           "sort" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Field" : {
+        "type" : "object",
+        "properties" : {
+          "dim" : {
+            "type" : "string"
+          },
+          "t" : {
             "type" : "string"
           }
         }
@@ -22115,6 +22751,35 @@
           }
         }
       },
+      "FieldView" : {
+        "type" : "object",
+        "properties" : {
+          "dim" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "on" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "roleText" : {
+            "type" : "string"
+          },
+          "sub" : {
+            "type" : "boolean"
+          },
+          "t" : {
+            "type" : "string"
+          }
+        }
+      },
       "FileListItem" : {
         "type" : "object",
         "properties" : {
@@ -22172,6 +22837,40 @@
           "sizeBytes" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "Filter" : {
+        "type" : "object",
+        "properties" : {
+          "codes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "dim" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : "string"
+          },
+          "t" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Fit" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -23289,6 +23988,53 @@
           }
         }
       },
+      "ItemView" : {
+        "type" : "object",
+        "properties" : {
+          "codes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "codesCut" : {
+            "type" : "boolean"
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "hint" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "boolean"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          },
+          "noPath" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            }
+          }
+        }
+      },
       "JobPage" : {
         "type" : "object",
         "properties" : {
@@ -23723,6 +24469,30 @@
           }
         }
       },
+      "KeysetPageReportItem" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "totalEstimated" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalExact" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "KeysetPageReportMailing" : {
         "type" : "object",
         "properties" : {
@@ -24065,6 +24835,59 @@
           "translated" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "Level" : {
+        "type" : "object",
+        "properties" : {
+          "byLabel" : {
+            "type" : "boolean"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "paths" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "sort" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Line" : {
+        "type" : "object",
+        "properties" : {
+          "cells" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "number",
+                "format" : "double"
+              }
+            }
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "miss" : {
+            "type" : "boolean"
           }
         }
       },
@@ -25800,6 +26623,17 @@
           }
         }
       },
+      "Option" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
       "OrgUnitView" : {
         "type" : "object",
         "properties" : {
@@ -26025,6 +26859,17 @@
           }
         }
       },
+      "PathOption" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
       "Period" : {
         "type" : "object",
         "properties" : {
@@ -26035,6 +26880,23 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/PeriodOption"
+            }
+          },
+          "selected" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PeriodLine" : {
+        "type" : "object",
+        "properties" : {
+          "inFile" : {
+            "type" : "string"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
             }
           },
           "selected" : {
@@ -26676,6 +27538,31 @@
         },
         "required" : [ "entity", "fields", "name" ]
       },
+      "ReportItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "modifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ownerName" : {
+            "type" : "string"
+          },
+          "shared" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ReportMailing" : {
         "type" : "object",
         "properties" : {
@@ -27031,6 +27918,34 @@
         },
         "required" : [ "frequency", "time", "timeZone" ]
       },
+      "ReportView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ownerName" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shared" : {
+            "type" : "boolean"
+          },
+          "spec" : {
+            "$ref" : "#/components/schemas/Spec"
+          }
+        }
+      },
       "ReportViewItem" : {
         "type" : "object",
         "properties" : {
@@ -27264,6 +28179,17 @@
           }
         }
       },
+      "SaveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "spec" : {
+            "$ref" : "#/components/schemas/Spec"
+          }
+        }
+      },
       "ScopeRuleDto" : {
         "type" : "object",
         "properties" : {
@@ -27273,6 +28199,43 @@
           }
         },
         "required" : [ "rule" ]
+      },
+      "ScreenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "spec" : {
+            "$ref" : "#/components/schemas/Spec"
+          }
+        }
+      },
+      "ScreenView" : {
+        "type" : "object",
+        "properties" : {
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldView"
+            }
+          },
+          "hasLoads" : {
+            "type" : "boolean"
+          },
+          "shelves" : {
+            "$ref" : "#/components/schemas/Shelves"
+          },
+          "sources" : {
+            "$ref" : "#/components/schemas/SourcesView"
+          },
+          "spec" : {
+            "$ref" : "#/components/schemas/Spec"
+          },
+          "table" : {
+            "$ref" : "#/components/schemas/TableView"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
       },
       "SearchCategory" : {
         "type" : "object",
@@ -27483,6 +28446,22 @@
           }
         }
       },
+      "Sharing" : {
+        "type" : "object",
+        "properties" : {
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
       "SharingRequest" : {
         "type" : "object",
         "properties" : {
@@ -27661,6 +28640,35 @@
           "lastRow" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "Shelves" : {
+        "type" : "object",
+        "properties" : {
+          "cols" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
+          },
+          "filters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
           }
         }
       },
@@ -29360,6 +30368,145 @@
           }
         }
       },
+      "SourceView" : {
+        "type" : "object",
+        "properties" : {
+          "cut" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dataRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dims" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DimLine"
+            }
+          },
+          "file" : {
+            "type" : "string"
+          },
+          "grey" : {
+            "type" : "boolean"
+          },
+          "inReport" : {
+            "type" : "boolean"
+          },
+          "loadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "measures" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "period" : {
+            "$ref" : "#/components/schemas/PeriodLine"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "rejected" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shadow" : {
+            "type" : "string"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalBad" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCols" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalState" : {
+            "type" : "string"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SourcesView" : {
+        "type" : "object",
+        "properties" : {
+          "files" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "list" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SourceView"
+            }
+          },
+          "newest" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Spec" : {
+        "type" : "object",
+        "properties" : {
+          "cols" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Field"
+            }
+          },
+          "filters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Filter"
+            }
+          },
+          "levels" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Level"
+            }
+          },
+          "periodKind" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Field"
+            }
+          },
+          "subCols" : {
+            "type" : "boolean"
+          },
+          "subRows" : {
+            "type" : "boolean"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Value"
+            }
+          }
+        }
+      },
       "SseEmitter" : {
         "type" : "object",
         "properties" : {
@@ -30613,6 +31760,55 @@
           }
         }
       },
+      "TableView" : {
+        "type" : "object",
+        "properties" : {
+          "cols" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Col"
+            }
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Line"
+            }
+          },
+          "loadedFileRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rowHead" : {
+            "type" : "string"
+          },
+          "shortValues" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "usedFileRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "TaskCommentView" : {
         "type" : "object",
         "properties" : {
@@ -31129,6 +32325,38 @@
             "type" : "string"
           },
           "userName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Value" : {
+        "type" : "object",
+        "properties" : {
+          "a" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "agg" : {
+            "type" : "string"
+          },
+          "b" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dim" : {
+            "type" : "string"
+          },
+          "div" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pct" : {
+            "type" : "boolean"
+          },
+          "t" : {
             "type" : "string"
           }
         }

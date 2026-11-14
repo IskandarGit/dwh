@@ -5,15 +5,15 @@ set statement_timeout = '60s';
 -- cuts are signed, the step of the period — and no numbers: they are counted anew from the loads and the reference
 -- books every time the report is opened. A report is its owner's until the owner shares it with roles; a person
 -- who holds one of those roles opens it, and only the owner changes, shares or removes it. Opening a shared report
--- gives no right to data a person has no right to.
+-- gives no right to data a person has no right to. Who changed a report and when is told by the audit trail.
 create table sbp_reports (
   id bigint generated always as identity primary key,
   owner_id bigint not null,
   name text not null,
   spec jsonb not null,
   lock_version integer not null default 0,
-  created_at timestamptz not null default now(), created_by text not null,
-  modified_at timestamptz not null default now(), modified_by text not null,
+  created_at timestamptz not null default now(),
+  modified_at timestamptz not null default now(),
   constraint sbp_reports_fk_owner foreign key (owner_id) references md_users (id),
   constraint sbp_reports_ck_name check (length(btrim(name)) between 1 and 200),
   constraint sbp_reports_ck_spec check (jsonb_typeof(spec) = 'object')

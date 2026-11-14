@@ -87,7 +87,7 @@ class SbpReportReplayProbeTest {
         Path folder = Path.of(rec);
         SbpReportTexts texts;
         try (InputStream dictionary = SbpReportReplayProbeTest.class.getResourceAsStream("/i18n/ru.json")) {
-            texts = SbpReportTexts.of(mapper.readValue(dictionary, new TypeReference<Map<String, String>>() {}));
+            texts = SbpReportTexts.of(mapper.readValue(dictionary, new TypeReference<Map<String, String>>() {}), "ru");
         }
         List<Path> files;
         try (Stream<Path> listed = Files.list(folder)) {

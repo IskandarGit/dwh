@@ -7,6 +7,8 @@ import com.smartup24.cms.instance.common.error.ApiException;
 import com.smartup24.cms.instance.common.security.SecurityContext;
 import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.md.service.MdI18nService;
+import com.smartup24.cms.instance.md.service.MdRoleService;
+import com.smartup24.cms.instance.md.service.MdUserService;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainPart;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Snapshot;
@@ -54,6 +56,8 @@ public class SbpReportService {
     private final SbpReportDataService data;
     private final SbpReportRepository reports;
     private final MdI18nService i18n;
+    private final MdUserService users;
+    private final MdRoleService roles;
     private final AuditActorContext actors;
     private final TransactionTemplate tx;
     private final ObjectMapper mapper;
@@ -70,12 +74,16 @@ public class SbpReportService {
             SbpReportDataService data,
             SbpReportRepository reports,
             MdI18nService i18n,
+            MdUserService users,
+            MdRoleService roles,
             AuditActorContext actors,
             TransactionTemplate tx,
             ObjectMapper mapper) {
         this.data = data;
         this.reports = reports;
         this.i18n = i18n;
+        this.users = users;
+        this.roles = roles;
         this.actors = actors;
         this.tx = tx;
         this.mapper = mapper;
@@ -96,9 +104,6 @@ public class SbpReportService {
     /** A saved report with its layout. */
     public record ReportView(
             long id, String name, Spec spec, boolean mine, boolean shared, String ownerName, long revision) {}
-
-    /** A report as it was saved; {@code created} — a new one, not written over an older one of the same name. */
-    public record Saved(ReportView report, boolean created) {}
 
     /** The roles a report is shared with, at a revision of the report. */
     public record Sharing(long revision, List<Long> roleIds) {}
@@ -166,7 +171,7 @@ public class SbpReportService {
                 return known;
             }
         }
-        SbpReportTexts texts = SbpReportTexts.of(i18n.effectiveDictionary(language));
+        SbpReportTexts texts = SbpReportTexts.of(i18n.effectiveDictionary(language), language);
         SbpReportBuilder builder = new SbpReportBuilder(snapshot, spec, texts);
         Counted fresh = new Counted(token, snapshot, spec, texts, builder, builder.build());
         synchronized (counted) {
@@ -198,19 +203,21 @@ public class SbpReportService {
                 && !owner.equals(SbpReportRepository.OWNER_SHARED)) {
             throw SbpReportErrors.ownerInvalid();
         }
-        List<Stored> found = reports.page(userId, owner, before(cursor), size + 1);
+        List<Long> held = rolesOf(userId);
+        List<Stored> found = reports.page(userId, held, owner, before(cursor), size + 1);
         boolean hasMore = found.size() > size;
         List<Stored> items = hasMore ? found.subList(0, size) : found;
         String next = hasMore ? Long.toString(items.getLast().id()) : null;
-        return KeysetPage.of(items, next, hasMore, reports.count(userId, owner)).map(report -> item(report, userId));
+        return KeysetPage.of(items, next, hasMore, reports.count(userId, held, owner))
+                .map(report -> item(report, userId));
     }
 
     public ReportView get(long id, long userId) {
-        return view(reports.find(id, userId).orElseThrow(SbpReportErrors::notFound), userId);
+        return view(reports.find(id, userId, rolesOf(userId)).orElseThrow(SbpReportErrors::notFound), userId);
     }
 
     /** Saves a report of the person under a name: a new one, or over the one the person has under that name. */
-    public Saved save(@Nullable String name, @Nullable Spec spec, long userId) {
+    public ReportView save(@Nullable String name, @Nullable Spec spec, long userId) {
         String title = name == null ? "" : name.strip();
         if (title.isEmpty()) {
             throw SbpReportErrors.nameRequired();
@@ -223,12 +230,12 @@ public class SbpReportService {
             Long existing = reports.idByName(userId, title).orElse(null);
             long id;
             if (existing == null) {
-                id = reports.insert(userId, title, clean, actor.name());
+                id = reports.insert(userId, title, clean);
             } else {
                 id = existing;
-                reports.update(id, title, clean, actor.name());
+                reports.update(id, title, clean);
             }
-            return new Saved(get(id, userId), existing == null);
+            return get(id, userId);
         });
     }
 
@@ -253,8 +260,8 @@ public class SbpReportService {
      */
     public Sharing share(long id, long userId, long revision, @Nullable List<Long> roleIds) {
         requireSharingRight();
-        List<Long> roles = roleIds == null ? List.of() : List.copyOf(new LinkedHashSet<>(roleIds));
-        if (roles.size() > MAX_ROLES) {
+        List<Long> shared = roleIds == null ? List.of() : List.copyOf(new LinkedHashSet<>(roleIds));
+        if (shared.size() > MAX_ROLES) {
             throw SbpReportErrors.rolesLimit(MAX_ROLES);
         }
         return inTransaction(userId, actor -> {
@@ -262,13 +269,13 @@ public class SbpReportService {
             if (report.revision() != revision) {
                 throw Revisions.conflict();
             }
-            if (!reports.rolesActive(roles)) {
+            if (!inUse(shared)) {
                 throw SbpReportErrors.roleInvalid();
             }
-            if (reports.touch(id, revision, actor.name()) == 0) {
+            if (reports.touch(id, revision) == 0) {
                 throw Revisions.conflict();
             }
-            reports.replaceRoles(id, roles);
+            reports.replaceRoles(id, shared);
             return new Sharing(revision + 1, reports.roles(id));
         });
     }
@@ -279,8 +286,29 @@ public class SbpReportService {
         }
     }
 
+    /** The roles in use a person holds: a report shared with one of them opens for the person. */
+    private List<Long> rolesOf(long userId) {
+        List<Long> held = new ArrayList<>();
+        for (Long roleId : users.getUserRoleIds(userId)) {
+            if (roleId != null && roles.active(roleId)) {
+                held.add(roleId);
+            }
+        }
+        return held;
+    }
+
+    /** Every one of the roles is there and in use. */
+    private boolean inUse(List<Long> roleIds) {
+        for (long roleId : roleIds) {
+            if (!roles.active(roleId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private Stored requireOwned(long id, long userId) {
-        Stored report = reports.find(id, userId).orElseThrow(SbpReportErrors::notFound);
+        Stored report = reports.find(id, userId, rolesOf(userId)).orElseThrow(SbpReportErrors::notFound);
         if (report.ownerId() != userId) {
             throw SbpReportErrors.notOwner();
         }

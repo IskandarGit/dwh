@@ -76,7 +76,6 @@ export class SbpReportsComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly savedBar = viewChild(SbpReportSavedComponent);
-  private readonly asks = new Subject<SbpReportSpec>();
 
   protected readonly spec = signal<SbpReportSpec>(emptySpec());
   protected readonly selected = signal<SbpSelected | null>(null);
@@ -108,6 +107,8 @@ export class SbpReportsComponent {
     if (!selected || !view) return null;
     return view.shelves[selected.shelf][selected.i] ?? null;
   });
+
+  private readonly asks = new Subject<SbpReportSpec>();
 
   constructor() {
     this.asks

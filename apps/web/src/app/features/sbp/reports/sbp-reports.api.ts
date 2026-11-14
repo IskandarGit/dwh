@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { KeysetPage } from '@core/models/common.models';
-import { ApiService } from '@core/services/api.service';
+import { SbpHttp } from '../sbp-http';
 
 /** A shelf of a report. */
 export type SbpShelf = 'rows' | 'cols' | 'values' | 'filters';
@@ -267,7 +267,7 @@ export function sharingPath(id: number): string {
 /** The reports of module sbp: counting a report as it is laid out, and the reports a person saved. */
 @Injectable({ providedIn: 'root' })
 export class SbpReportsApiService {
-  private readonly api = inject(ApiService);
+  private readonly api = inject(SbpHttp);
 
   /** Counts a report: the fields, the shelves, the table and where its data is from. */
   screen(spec: SbpReportSpec, lang: string): Observable<SbpScreenView> {

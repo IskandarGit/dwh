@@ -102,7 +102,15 @@ describe('the shelves of a report', () => {
   });
 
   it('drops a dragged field on a shelf, a chip at a place of its own shelf, and a chip over to another shelf', () => {
-    const start: SbpDraft = { spec: aSpec({ rows: [{ t: 'level', dim: '5' }, { t: 'level', dim: '2' }] }), selected: null };
+    const start: SbpDraft = {
+      spec: aSpec({
+        rows: [
+          { t: 'level', dim: '5' },
+          { t: 'level', dim: '2' },
+        ],
+      }),
+      selected: null,
+    };
     const withField = dropOnShelf(start, 'filters', { field: bank })!;
     expect(withField.spec.filters).toEqual([{ t: 'level', dim: '2', codes: [] }]);
 
@@ -127,9 +135,18 @@ describe('the shelves of a report', () => {
 
   it('signs a cut with the name when nothing is chosen, keeps the codes and the months of a filter', () => {
     expect(setLabels(aSpec(), '5', []).levels['5'].labels).toEqual(['name']);
-    const filtered = aSpec({ filters: [{ t: 'level', dim: '5', codes: [] }, { t: 'period', from: '', to: '' }] });
+    const filtered = aSpec({
+      filters: [
+        { t: 'level', dim: '5', codes: [] },
+        { t: 'period', from: '', to: '' },
+      ],
+    });
     expect(setCodes(filtered, 0, ['01', '02']).filters[0].codes).toEqual(['01', '02']);
-    expect(setRange(filtered, 1, ' 2026-01 ', '2026-06').filters[1]).toEqual({ t: 'period', from: '2026-01', to: '2026-06' });
+    expect(setRange(filtered, 1, ' 2026-01 ', '2026-06').filters[1]).toEqual({
+      t: 'period',
+      from: '2026-01',
+      to: '2026-06',
+    });
     expect(setPath(aSpec(), '5', 7, 'C>12').levels['5'].paths).toEqual({ '7': 'C>12' });
   });
 

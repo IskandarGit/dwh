@@ -43,7 +43,11 @@ function sameItem(item: AnyItem, field: { t: string; dim?: string | null; name?:
   return true;
 }
 
-function indexOn(spec: SbpReportSpec, shelf: SbpShelf, field: { t: string; dim?: string | null; name?: string | null }) {
+function indexOn(
+  spec: SbpReportSpec,
+  shelf: SbpShelf,
+  field: { t: string; dim?: string | null; name?: string | null },
+) {
   return (spec[shelf] as AnyItem[]).findIndex((item) => sameItem(item, field));
 }
 

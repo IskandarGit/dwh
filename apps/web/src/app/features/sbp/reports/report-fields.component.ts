@@ -37,6 +37,9 @@ export class SbpReportFieldsComponent {
 
   protected readonly search = signal('');
 
+  protected readonly dims = computed(() => this.found().filter((field) => field.t !== 'measure'));
+  protected readonly measures = computed(() => this.found().filter((field) => field.t === 'measure'));
+
   private readonly found = computed(() => {
     const query = this.search().trim().toLowerCase();
     const fields = this.fields();
@@ -48,9 +51,6 @@ export class SbpReportFieldsComponent {
       return field.name.toLowerCase().includes(query) || !!book?.name.toLowerCase().includes(query);
     });
   });
-
-  protected readonly dims = computed(() => this.found().filter((field) => field.t !== 'measure'));
-  protected readonly measures = computed(() => this.found().filter((field) => field.t === 'measure'));
 
   protected icon(field: SbpFieldView): string {
     if (field.t === 'period') return 'calendar_month';

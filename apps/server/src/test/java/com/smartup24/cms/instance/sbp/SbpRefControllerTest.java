@@ -379,6 +379,30 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         sendGet(admin, BASE + "/-1/rows", 404);
     }
 
+    @Test
+    @DisplayName("строка без своего названия: принимается, когда название складывается из колонки «Тип»")
+    void rowNamedByItsColumns() throws Exception {
+        Session admin = login(adminLogin);
+        long ref = createRef(
+                admin, refBody("TEST Офисы " + suffix, 5, false, List.of(textColumn("Тип", 50), textColumn("Город", 50))));
+        List<Number> ids = read(sendGet(admin, BASE + "/" + ref, 200), "$.columns[*].id");
+        String type = String.valueOf(ids.get(0));
+        String city = String.valueOf(ids.get(1));
+        String rows = BASE + "/" + ref + "/rows";
+
+        assertThat(send(admin, post(rows), rowBody("1", "", Map.of(type, "TEST головной офис")))
+                        .getStatus())
+                .isEqualTo(201);
+        // The other column gives no name: the row stays without one.
+        var nameless = send(admin, post(rows), rowBody("2", "", Map.of(city, "TEST город")));
+        assertThat(nameless.getStatus()).isEqualTo(422);
+        assertThat((List<String>) read(nameless, "$.errors[*].messageKey")).containsExactly("error.sbp.row_name_required");
+        // Two rows without a name and with the same values are twins.
+        var twin = send(admin, post(rows), rowBody("3", " ", Map.of(type, "TEST головной офис")));
+        assertThat(twin.getStatus()).isEqualTo(422);
+        assertThat((List<String>) read(twin, "$.errors[*].messageKey")).containsExactly("error.sbp.row_twin");
+    }
+
     private long createRef(Session s, Map<String, Object> body) throws Exception {
         var created = send(s, post(BASE), body);
         assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);

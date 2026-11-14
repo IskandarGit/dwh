@@ -240,6 +240,19 @@ public final class SbpBooks {
         return name;
     }
 
+    /**
+     * Whether a column of a book takes part in the full name of its rows — the suffix, the purpose, the type or the
+     * note: a row with such a value has a name even when its own name is empty.
+     */
+    public static boolean givesName(String columnName) {
+        for (Pattern part : List.of(SUFFIX, PURPOSE, TYPE, NOTE)) {
+            if (part.matcher(columnName).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String value(Book book, BookRow row, Pattern colName) {
         for (BookCol col : book.cols()) {
             if (colName.matcher(col.name()).find()) {
@@ -364,10 +377,10 @@ public final class SbpBooks {
             }
             for (BookCol col : book.cols()) {
                 Long target = col.target();
-                if (col.kind() == Kind.REF
-                        && target != null
-                        && target == book.id()
-                        && REPORT_BRANCH.matcher(col.name()).find()) {
+                boolean toItself = col.kind() == Kind.REF && target != null && target == book.id();
+                // The screen of books lets no book link to itself, so there the column of the report branch is a
+                // text that holds the code of a row of the same book, as the column of other codes is.
+                if ((toItself || col.kind() == Kind.TEXT) && REPORT_BRANCH.matcher(col.name()).find()) {
                     for (BookRow row : book.rows()) {
                         String other = row.vals().getOrDefault(col.key(), "");
                         if (!other.isEmpty() && !other.equals(row.code()) && codes.contains(other)) {

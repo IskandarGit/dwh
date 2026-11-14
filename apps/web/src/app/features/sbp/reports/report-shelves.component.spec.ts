@@ -54,7 +54,13 @@ describe('SbpReportShelvesComponent', () => {
     const setups = allByTestId(fixture, 'sbp-rpt-chip-setup');
     expect(setups.every((button) => button.classList.contains('smt-button--ghost'))).toBe(true);
     // rows 1, cols 1, values 3: the second value is the fourth chip.
-    expect(setups.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'true', 'false']);
+    expect(setups.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'false',
+      'true',
+      'false',
+    ]);
     setups[0].click();
     allByTestId(fixture, 'sbp-rpt-chip-remove')[2].click();
 
@@ -103,7 +109,9 @@ describe('SbpReportShelvesComponent', () => {
     const { fixture, seen } = await render();
 
     expect(byTestId(fixture, 'sbp-rpt-sub-rows')!.hasAttribute('smt-checkbox')).toBe(true);
-    fixture.debugElement.query(By.css('[data-testid="sbp-rpt-sub-rows"]')).triggerEventHandler('smtCheckedChange', false);
+    fixture.debugElement
+      .query(By.css('[data-testid="sbp-rpt-sub-rows"]'))
+      .triggerEventHandler('smtCheckedChange', false);
 
     expect(seen.subRows).toEqual([false]);
   });

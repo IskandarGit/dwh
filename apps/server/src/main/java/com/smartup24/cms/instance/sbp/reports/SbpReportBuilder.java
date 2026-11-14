@@ -384,7 +384,7 @@ final class SbpReportBuilder {
             String agg = value.aggOr(SbpReportSpec.AGG_SUM);
             return value.name()
                     + (agg.equals(SbpReportSpec.AGG_SUM) ? "" : ", " + texts.of("agg." + agg))
-                    + (value.divOr1() > 1 ? ", " + texts.of("unit." + value.divOr1()) : "");
+                    + (value.divOr1() > 1 ? ", " + texts.of("unit.x" + value.divOr1()) : "");
         }
         if (SbpReportSpec.T_LEVEL.equals(value.t())) {
             String prefix = SbpReportSpec.AGG_COUNT.equals(value.agg()) ? "value.rows" : "value.uniq";
@@ -615,7 +615,7 @@ final class SbpReportBuilder {
                     : new Part(String.valueOf(y), texts.fill("period.no_month", Map.of("y", y)), y + "-00", false);
         }
         String key = y + "-" + SbpLenta.pad2(period.m());
-        return new Part(key, texts.of("month." + period.m()) + " " + y, key, false);
+        return new Part(key, texts.month(period.m()) + " " + y, key, false);
     }
 
     private String quarterLabel(String key, int quarter, int year) {
@@ -626,10 +626,10 @@ final class SbpReportBuilder {
     private Part ytdPart(String monthKey) {
         String year = monthKey.substring(0, YEAR_CHARS);
         int month = Integer.parseInt(monthKey.substring(MONTH_FROM));
-        String first = texts.of("month.1");
+        String first = texts.month(1);
         String label = month == 1
                 ? first + " " + year
-                : first + "–" + texts.of("month." + month).toLowerCase(Locale.ROOT) + " " + year;
+                : first + "–" + texts.monthInside(month) + " " + year;
         return new Part(monthKey, label, monthKey, false);
     }
 

@@ -27,14 +27,14 @@ public class SbpReportRepository {
             exists (select 1 from sbp_report_roles rr where rr.report_id = r.id) as shared
             """;
 
-    /** A report a person may open: own, or shared with a role the person holds. */
+    /** A report a person may open: own, or shared with one of the roles the person holds. */
     private static final String VISIBLE = """
             (r.owner_id = :userId or exists (
-                select 1 from sbp_report_roles rr
-                join md_user_roles ur on ur.role_id = rr.role_id
-                join md_roles role on role.id = rr.role_id and role.state = 'A'
-                where rr.report_id = r.id and ur.user_id = :userId))
+                select 1 from sbp_report_roles rr where rr.report_id = r.id and rr.role_id in (:roleIds)))
             """;
+
+    /** Stands for "no roles" in a list of roles: no role has this number. */
+    private static final long NO_ROLE = -1;
 
     private final JdbcClient jdbc;
     private final JsonColumns json;
@@ -59,23 +59,34 @@ public class SbpReportRepository {
             Instant modifiedAt,
             boolean shared) {}
 
-    /** The reports a person may open, the newest first; {@code owner} narrows them to own or to shared ones. */
-    public List<Stored> page(long userId, @Nullable String owner, @Nullable Long beforeId, int limit) {
-        return jdbc.sql("select " + COLUMNS + " from sbp_reports r join md_users u on u.id = r.owner_id where "
+    /**
+     * The reports a person may open, the newest first; {@code owner} narrows them to own or to shared ones.
+     *
+     * @param roleIds the roles in use the person holds
+     */
+    public List<Stored> page(
+            long userId, List<Long> roleIds, @Nullable String owner, @Nullable Long beforeId, int limit) {
+        return jdbc.sql("select " + COLUMNS + " from sbp_reports r join md_pub_users u on u.id = r.owner_id where "
                         + VISIBLE + scope(owner)
                         + " and (cast(:before as bigint) is null or r.id < :before) order by r.id desc limit :limit")
                 .param("userId", userId)
+                .param("roleIds", roles(roleIds))
                 .param("before", beforeId)
                 .param("limit", limit)
                 .query(this::map)
                 .list();
     }
 
-    public long count(long userId, @Nullable String owner) {
+    public long count(long userId, List<Long> roleIds, @Nullable String owner) {
         return jdbc.sql("select count(*) from sbp_reports r where " + VISIBLE + scope(owner))
                 .param("userId", userId)
+                .param("roleIds", roles(roleIds))
                 .query(Long.class)
                 .single();
+    }
+
+    private static List<Long> roles(List<Long> roleIds) {
+        return roleIds.isEmpty() ? List.of(NO_ROLE) : roleIds;
     }
 
     private static String scope(@Nullable String owner) {
@@ -86,11 +97,12 @@ public class SbpReportRepository {
     }
 
     /** A report a person may open; empty — there is none, or it is not shared with the person. */
-    public Optional<Stored> find(long id, long userId) {
-        return jdbc.sql("select " + COLUMNS + " from sbp_reports r join md_users u on u.id = r.owner_id where r.id = :id"
-                        + " and " + VISIBLE)
+    public Optional<Stored> find(long id, long userId, List<Long> roleIds) {
+        return jdbc.sql("select " + COLUMNS + " from sbp_reports r join md_pub_users u on u.id = r.owner_id"
+                        + " where r.id = :id and " + VISIBLE)
                 .param("id", id)
                 .param("userId", userId)
+                .param("roleIds", roles(roleIds))
                 .query(this::map)
                 .optional();
     }
@@ -104,44 +116,41 @@ public class SbpReportRepository {
                 .optional();
     }
 
-    public long insert(long ownerId, String name, Spec spec, String actor) {
+    public long insert(long ownerId, String name, Spec spec) {
         return jdbc.sql("""
-                        insert into sbp_reports (owner_id, name, spec, created_by, modified_by)
-                        values (:ownerId, :name, cast(:spec as jsonb), :actor, :actor)
+                        insert into sbp_reports (owner_id, name, spec)
+                        values (:ownerId, :name, cast(:spec as jsonb))
                         returning id
                         """)
                 .param("ownerId", ownerId)
                 .param("name", name)
                 .param("spec", json.write(spec))
-                .param("actor", actor)
                 .query(Long.class)
                 .single();
     }
 
-    public int update(long id, String name, Spec spec, String actor) {
+    public int update(long id, String name, Spec spec) {
         return jdbc.sql("""
                         update sbp_reports
                         set name = :name, spec = cast(:spec as jsonb), lock_version = lock_version + 1,
-                            modified_at = now(), modified_by = :actor
+                            modified_at = now()
                         where id = :id
                         """)
                 .param("id", id)
                 .param("name", name)
                 .param("spec", json.write(spec))
-                .param("actor", actor)
                 .update();
     }
 
     /** Moves the revision of a report on, when it still stands at {@code revision}. */
-    public int touch(long id, long revision, String actor) {
+    public int touch(long id, long revision) {
         return jdbc.sql("""
                         update sbp_reports
-                        set lock_version = lock_version + 1, modified_at = now(), modified_by = :actor
+                        set lock_version = lock_version + 1, modified_at = now()
                         where id = :id and lock_version = :revision
                         """)
                 .param("id", id)
                 .param("revision", revision)
-                .param("actor", actor)
                 .update();
     }
 
@@ -165,16 +174,6 @@ public class SbpReportRepository {
                     .param("role", role)
                     .update();
         }
-    }
-
-    /** Every one of the roles is there and in use. */
-    public boolean rolesActive(List<Long> roles) {
-        return roles.isEmpty()
-                || jdbc.sql("select count(*) from md_roles where id in (:ids) and state = 'A'")
-                                .param("ids", roles)
-                                .query(Long.class)
-                                .single()
-                        == roles.size();
     }
 
     /**

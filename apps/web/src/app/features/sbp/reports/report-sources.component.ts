@@ -108,9 +108,7 @@ export class SbpReportSourcesComponent {
   /** Opens the choice of the row the whole file belongs to: the rows of the book are read once it is asked for. */
   protected startEdit(source: SbpSourceView, line: SbpDimLine): void {
     this.editing.set(this.editKey(source, line));
-    this.keyOptions.set(
-      line.constCode ? [{ id: line.constCode, label: line.constLabel ?? line.constCode }] : [],
-    );
+    this.keyOptions.set(line.constCode ? [{ id: line.constCode, label: line.constLabel ?? line.constCode }] : []);
     this.keyLoading.set(true);
     this.loads
       .keyOptions(source.loadId, line.bookId)

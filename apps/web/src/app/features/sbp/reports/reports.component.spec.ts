@@ -78,7 +78,13 @@ describe('SbpReportsComponent', () => {
     expect(asked).toEqual([emptySpec()]);
     expect(api.list).toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('ui-page-header')).not.toBeNull();
-    for (const part of ['app-sbp-report-saved', 'app-sbp-report-fields', 'app-sbp-report-shelves', 'app-sbp-report-table', 'app-sbp-report-sources']) {
+    for (const part of [
+      'app-sbp-report-saved',
+      'app-sbp-report-fields',
+      'app-sbp-report-shelves',
+      'app-sbp-report-table',
+      'app-sbp-report-sources',
+    ]) {
       expect(fixture.nativeElement.querySelector(part), part).not.toBeNull();
     }
     expect(allByTestId(fixture, 'sbp-rpt-field').length).toBe(4);
@@ -102,7 +108,10 @@ describe('SbpReportsComponent', () => {
 
   it('opens the setting of a chip under the shelves and closes it by the same button', async () => {
     const { fixture, child } = await render();
-    child('app-sbp-report-fields').triggerEventHandler('put', { field: aField({ t: 'measure', name: 'Plan' }), shelf: 'values' });
+    child('app-sbp-report-fields').triggerEventHandler('put', {
+      field: aField({ t: 'measure', name: 'Plan' }),
+      shelf: 'values',
+    });
     await settle(fixture);
 
     child('app-sbp-report-shelves').triggerEventHandler('setup', { shelf: 'values', i: 0 });
@@ -201,7 +210,10 @@ describe('SbpReportsComponent', () => {
 
   it('downloads the table of the counted report; counts it again when the server no longer keeps it', async () => {
     const { fixture, api, child } = await render();
-    child('app-sbp-report-fields').triggerEventHandler('put', { field: aField({ t: 'measure', name: 'Plan' }), shelf: 'values' });
+    child('app-sbp-report-fields').triggerEventHandler('put', {
+      field: aField({ t: 'measure', name: 'Plan' }),
+      shelf: 'values',
+    });
     await settle(fixture);
     const counts = api.screen.mock.calls.length;
     api.excel.mockReturnValueOnce(throwError(() => ({ status: 404, title: 'gone' })));

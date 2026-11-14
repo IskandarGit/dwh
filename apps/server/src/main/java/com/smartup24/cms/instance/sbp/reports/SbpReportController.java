@@ -4,13 +4,11 @@ import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.annotation.RequiresPermission;
 import com.smartup24.cms.instance.common.security.SecurityContext;
 import com.smartup24.cms.instance.common.web.AnswersRevision;
-import com.smartup24.cms.instance.common.web.Created;
 import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.Download;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.ReportItem;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.ReportView;
-import com.smartup24.cms.instance.sbp.reports.SbpReportService.Saved;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.Sharing;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.ExplainView;
@@ -140,16 +138,12 @@ public class SbpReportController {
 
     @Operation(
             summary = "Save a report",
-            description = "Keeps a report of the person under a name. A name the person already has a report under "
-                    + "writes over that report (200); a new name makes a new report (201).")
+            description = "Keeps a report of the person under a name: a new name makes a new report, a name the "
+                    + "person already has a report under writes over that report and moves its revision on.")
     @PostMapping
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<ReportView> save(@RequestBody SaveRequest request) {
-        Saved saved = service.save(request.name(), request.spec(), userId());
-        if (saved.created()) {
-            return Created.at("/api/v1/sbp/reports/{id}", saved.report().id(), saved.report());
-        }
-        return ResponseEntity.ok(saved.report());
+        return ResponseEntity.ok(service.save(request.name(), request.spec(), userId()));
     }
 
     @Operation(summary = "Remove a saved report", description = "Removes a report; only its owner may.")

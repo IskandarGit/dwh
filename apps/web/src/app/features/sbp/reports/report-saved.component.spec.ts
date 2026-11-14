@@ -10,7 +10,14 @@ import { SbpReportItem, SbpSavedReport } from './sbp-reports.api';
 import { aSaved } from './sbp-reports-testing';
 
 const LIST: SbpReportItem[] = [
-  { id: 3, name: 'By districts', mine: true, shared: false, ownerName: 'TEST author', modifiedAt: '2026-11-14T10:00:00Z' },
+  {
+    id: 3,
+    name: 'By districts',
+    mine: true,
+    shared: false,
+    ownerName: 'TEST author',
+    modifiedAt: '2026-11-14T10:00:00Z',
+  },
   { id: 4, name: 'By banks', mine: false, shared: true, ownerName: 'TEST other', modifiedAt: '2026-11-14T11:00:00Z' },
 ];
 

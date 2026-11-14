@@ -20,7 +20,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * Reads what reports are counted from — the loaded loads with their rows and the reference books — and keeps the
@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
  * the rows of every load each time would be the slow part. The state of the loads and the books is told by one
  * digest; another digest means the ribbon is built again.
  */
-@Component
+@Service
 public class SbpReportDataService {
 
     private static final Logger log = LoggerFactory.getLogger(SbpReportDataService.class);

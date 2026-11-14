@@ -113,7 +113,7 @@ export class SbpReportItemSetupComponent {
   );
 
   protected readonly unitOptions = computed<SMTSelectOption<number>[]>(() =>
-    UNITS.map((id) => ({ id, label: this.i18n.translate(`sbp.reports.unit.${id}`) })),
+    UNITS.map((id) => ({ id, label: this.i18n.translate(`sbp.reports.unit.x${id}`) })),
   );
 
   protected readonly countOptions = computed<SMTSelectOption<SbpAgg>[]>(() => [

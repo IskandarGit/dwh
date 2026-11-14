@@ -1,0 +1,473 @@
+package com.smartup24.cms.instance.sbp.reports;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import com.jayway.jsonpath.JsonPath;
+import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
+import com.smartup24.cms.instance.kauth.api.KauthPref;
+import com.smartup24.cms.instance.md.service.MdUserService;
+import com.smartup24.cms.instance.support.EmbeddedPostgresTest;
+import jakarta.servlet.http.Cookie;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.dhatim.fastexcel.Workbook;
+import org.dhatim.fastexcel.Worksheet;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * HTTP check of reports: a report is counted from a file loaded through the data API and a reference book made
+ * through the books API; it is saved, opened, shared with a role and removed. Only TEST data.
+ */
+class SbpReportControllerTest extends EmbeddedPostgresTest {
+
+    private static final String BASE = "/api/v1/sbp/reports";
+    private static final String LOADS = "/api/v1/sbp/loads";
+    private static final String REFS = "/api/v1/sbp/refs";
+    private static final String PASSWORD = "StrongPassword2026!";
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final String SHEET = "TEST свод";
+
+    @Autowired
+    private WebApplicationContext wac;
+
+    @Autowired
+    private MdUserService users;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    private MockMvc mvc;
+    private String adminLogin;
+    private String otherAdminLogin;
+    private String readerLogin;
+    private String suffix;
+
+    private record Session(Cookie session, Cookie csrf) {}
+
+    @BeforeEach
+    void setUp() {
+        DefaultMockMvcBuilder builder = MockMvcBuilders.webAppContextSetup(wac).apply(springSecurity());
+        IdempotencyFilter idempotency =
+                wac.getBeanProvider(IdempotencyFilter.class).getIfAvailable();
+        if (idempotency != null) {
+            builder.addFilters(idempotency);
+        }
+        mvc = builder.build();
+        suffix = UUID.randomUUID().toString().substring(0, 8).toLowerCase(Locale.ROOT);
+        adminLogin = "sbp-rep-admin-" + suffix;
+        otherAdminLogin = "sbp-rep-other-" + suffix;
+        readerLogin = "sbp-rep-reader-" + suffix;
+        createUser(adminLogin, "chief_admin");
+        createUser(otherAdminLogin, "admin");
+        createUser(readerLogin, "user");
+    }
+
+    @Test
+    @DisplayName("отчёт считается по загруженному файлу и справочнику: поля, полки, таблица, «откуда данные», «из чего сложилось», Excel")
+    void countsReportFromLoadAndBook() throws Exception {
+        Session admin = login(adminLogin);
+        long branches = loadedFile(admin);
+        String dim = String.valueOf(branches);
+        String measure = "сони " + suffix;
+
+        var empty = send(admin, post(BASE + "/screen?lang=ru"), Map.of());
+        assertThat(empty.getStatus()).as(empty.getContentAsString()).isEqualTo(200);
+        assertThat((Boolean) read(empty, "$.hasLoads")).isTrue();
+        assertThat((String) read(empty, "$.table.error")).isEqualTo("no_values");
+        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'level')].dim")).contains(dim);
+        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'measure')].name")).contains(measure);
+        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'period')].name")).containsExactly("Период");
+
+        Map<String, Object> spec = spec(dim, measure);
+        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
+        String rows = "$.table.lines[?(@.kind == 'row')]";
+        assertThat((List<List<String>>) read(counted, rows + ".labels"))
+                .as("the names come from the book, in its order")
+                .containsExactly(List.of("TEST отделение 1 " + suffix), List.of("TEST отделение 2 " + suffix));
+        assertThat((List<String>) read(counted, "$.table.cols[*].label")).containsExactly("Май 2026", "Итого");
+        assertThat((List<Number>) read(counted, "$.table.lines[0].cells[1]"))
+                .as("the total stands first")
+                .containsExactly(65.0);
+        assertThat((List<Number>) read(counted, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
+        assertThat((String) read(counted, "$.shelves.rows[0].label")).isEqualTo("Отделение (TEST " + suffix + ")");
+        assertThat((String) read(counted, "$.shelves.cols[0].hint")).isEqualTo("по месяцам");
+        assertThat((Integer) read(counted, "$.table.usedFileRows")).isEqualTo(3);
+        assertThat((Integer) read(counted, "$.sources.files")).isGreaterThanOrEqualTo(1);
+        String mine = "$.sources.list[?(@.file == 'TEST выгрузка " + suffix + ".xlsx')]";
+        assertThat((List<Integer>) read(counted, mine + ".used")).containsExactly(3);
+        assertThat((List<String>) read(counted, mine + ".dims[0].state")).containsExactly("column");
+        assertThat((List<String>) read(counted, mine + ".period.selected")).containsExactly("E");
+        assertThat((List<String>) read(counted, mine + ".totalState"))
+                .as("the file has no row of totals")
+                .containsExactly("none");
+
+        String rowKey = ((List<String>) read(counted, rows + ".key")).getFirst();
+        Map<String, Object> cell = new LinkedHashMap<>();
+        cell.put("spec", spec);
+        cell.put("rowKey", rowKey);
+        cell.put("colKey", "2026-05");
+        cell.put("value", 0);
+        var explained = send(admin, post(BASE + "/explain?lang=ru"), cell);
+        assertThat(explained.getStatus()).as(explained.getContentAsString()).isEqualTo(200);
+        assertThat((Integer) read(explained, "$.parts[0].n")).isEqualTo(2);
+        assertThat((List<Integer>) read(explained, "$.parts[0].rows[*].rowNo")).containsExactly(5, 7);
+        assertThat((List<String>) read(explained, "$.parts[0].rows[*].sheet")).containsOnly(SHEET);
+        cell.put("rowKey", "нет такой");
+        assertThat(send(admin, post(BASE + "/explain"), cell).getStatus()).isEqualTo(404);
+
+        String token = read(counted, "$.token");
+        var excel = mvc.perform(get(BASE + "/excel")
+                        .param("token", token)
+                        .param("name", "TEST отчёт")
+                        .cookie(admin.session(), admin.csrf()))
+                .andReturn()
+                .getResponse();
+        assertThat(excel.getStatus()).isEqualTo(200);
+        assertThat(excel.getContentType()).isEqualTo(XLSX);
+        assertThat(excel.getHeader("Content-Disposition")).contains("xlsx");
+        assertThat(excel.getContentAsByteArray().length).isGreaterThan(1000);
+        var gone = mvc.perform(get(BASE + "/excel").param("token", "нет").cookie(admin.session(), admin.csrf()))
+                .andReturn()
+                .getResponse();
+        assertThat(gone.getStatus()).isEqualTo(404);
+        assertThat((String) read(gone, "$.messageKey")).isEqualTo("error.sbp.report_count_gone");
+    }
+
+    @Test
+    @DisplayName("правка справочника видна в отчёте сразу: названия берутся из справочника как он есть сейчас")
+    void bookChangeIsSeenAtOnce() throws Exception {
+        Session admin = login(adminLogin);
+        long branches = loadedFile(admin);
+        Map<String, Object> spec = spec(String.valueOf(branches), "сони " + suffix);
+        String rows = "$.table.lines[?(@.kind == 'row')]";
+        var before = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat((List<Number>) read(before, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
+
+        Long rowId = jdbc.sql("select id from sbp_ref_rows where ref_id = :ref and code = 'F2'")
+                .param("ref", branches)
+                .query(Long.class)
+                .single();
+        var removed = send(admin, delete(REFS + "/" + branches + "/rows/" + rowId), null);
+        assertThat(removed.getStatus()).as(removed.getContentAsString()).isLessThan(300);
+
+        var after = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat((List<List<String>>) read(after, rows + ".labels"))
+                .as("the row of the removed code is no longer loaded")
+                .containsExactly(List.of("TEST отделение 1 " + suffix));
+        assertThat((List<Number>) read(after, "$.table.lines[0].cells[1]")).containsExactly(45.0);
+    }
+
+    @Test
+    @DisplayName("отчёт сохраняется под названием: новое название — новый отчёт, то же — запись поверх; список, открытие, удаление — автору")
+    void savesOpensAndRemoves() throws Exception {
+        Session admin = login(adminLogin);
+        Session other = login(otherAdminLogin);
+        Map<String, Object> spec = spec("1", "TEST показатель");
+        String name = "TEST отчёт " + suffix;
+
+        var created = send(admin, post(BASE), Map.of("name", " " + name + " ", "spec", spec));
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(200);
+        long id = ((Number) read(created, "$.id")).longValue();
+        assertThat((String) read(created, "$.name")).isEqualTo(name);
+        assertThat((Boolean) read(created, "$.mine")).isTrue();
+        assertThat((Boolean) read(created, "$.shared")).isFalse();
+        assertThat((Integer) read(created, "$.revision")).isZero();
+        assertThat((String) read(created, "$.spec.rows[0].dim")).isEqualTo("1");
+
+        Map<String, Object> changed = spec("2", "TEST показатель");
+        var again = send(admin, post(BASE), Map.of("name", name.toUpperCase(Locale.ROOT), "spec", changed));
+        assertThat(again.getStatus()).as("the same name, whatever the case, writes over").isEqualTo(200);
+        assertThat(((Number) read(again, "$.id")).longValue()).isEqualTo(id);
+        assertThat((Integer) read(again, "$.revision")).isEqualTo(1);
+        assertThat((String) read(again, "$.spec.rows[0].dim")).isEqualTo("2");
+
+        var list = sendGet(admin, BASE);
+        assertThat((List<Integer>) read(list, "$.items[*].id")).contains((int) id);
+        assertThat((List<Boolean>) read(list, "$.items[?(@.id == " + id + ")].mine")).containsExactly(true);
+        assertThat((List<Integer>) read(sendGet(admin, BASE + "?owner=mine"), "$.items[*].id")).contains((int) id);
+        assertThat((List<Integer>) read(sendGet(admin, BASE + "?owner=shared"), "$.items[*].id"))
+                .doesNotContain((int) id);
+        assertRefused(send(admin, get(BASE + "?owner=чужие"), null), "error.sbp.report_owner_invalid");
+        assertRefused(send(admin, get(BASE + "?limit=0"), null), "error.sbp.report_limit_range");
+
+        assertThat(send(other, get(BASE + "/" + id), null).getStatus())
+                .as("a report nobody shared is its owner's alone")
+                .isEqualTo(404);
+        assertThat((List<Integer>) read(sendGet(other, BASE), "$.items[*].id")).doesNotContain((int) id);
+        assertThat(send(other, delete(BASE + "/" + id), null).getStatus()).isEqualTo(404);
+
+        assertRefused(send(admin, post(BASE), Map.of("name", "  ", "spec", spec)), "error.sbp.report_name_required");
+        assertRefused(
+                send(admin, post(BASE), Map.of("name", "я".repeat(201), "spec", spec)), "error.sbp.report_name_too_long");
+
+        assertThat(send(admin, delete(BASE + "/" + id), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, get(BASE + "/" + id), null).getStatus()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("доступ по ролям: без ролей отчёт видит только автор; с ролью — её люди открывают, но не меняют и не удаляют")
+    void sharesWithRoles() throws Exception {
+        Session admin = login(adminLogin);
+        Session other = login(otherAdminLogin);
+        Session reader = login(readerLogin);
+        var created = send(admin, post(BASE), Map.of("name", "TEST общий " + suffix, "spec", spec("1", "TEST")));
+        long id = ((Number) read(created, "$.id")).longValue();
+        String sharing = BASE + "/" + id + "/sharing";
+        long userRole = roleId("user");
+        long adminRole = roleId("admin");
+
+        var initial = send(admin, get(sharing), null);
+        assertThat(initial.getStatus()).as(initial.getContentAsString()).isEqualTo(200);
+        assertThat((List<Integer>) read(initial, "$.roleIds")).isEmpty();
+        assertThat(initial.getHeader("ETag")).isNotNull();
+
+        assertThat(send(admin, put(sharing), Map.of("roleIds", List.of(userRole))).getStatus())
+                .as("the revision the owner saw is required")
+                .isEqualTo(428);
+        assertThat(send(admin, put(sharing).header("If-Match", "\"7\""), Map.of("roleIds", List.of(userRole)))
+                        .getStatus())
+                .as("a stale revision")
+                .isEqualTo(409);
+        assertRefused(
+                send(admin, put(sharing).header("If-Match", "\"0\""), Map.of("roleIds", List.of(999_999_999L))),
+                "error.sbp.report_role_invalid");
+        List<Long> tooMany = new ArrayList<>();
+        for (long role = 1; role <= SbpReportService.MAX_ROLES + 1; role++) {
+            tooMany.add(role);
+        }
+        assertRefused(
+                send(admin, put(sharing).header("If-Match", "\"0\""), Map.of("roleIds", tooMany)),
+                "error.sbp.report_roles_limit");
+
+        var shared = send(admin, put(sharing).header("If-Match", "\"0\""), Map.of("roleIds", List.of(userRole, adminRole)));
+        assertThat(shared.getStatus()).as(shared.getContentAsString()).isEqualTo(200);
+        assertThat((Integer) read(shared, "$.revision")).isEqualTo(1);
+        assertThat((List<Integer>) read(shared, "$.roleIds")).containsExactlyInAnyOrder((int) userRole, (int) adminRole);
+
+        var seen = sendGet(reader, BASE + "/" + id);
+        assertThat((Boolean) read(seen, "$.mine")).isFalse();
+        assertThat((Boolean) read(seen, "$.shared")).isTrue();
+        assertThat((String) read(seen, "$.ownerName")).isEqualTo("TEST " + adminLogin);
+        assertThat((List<Integer>) read(sendGet(reader, BASE + "?owner=shared"), "$.items[*].id")).contains((int) id);
+        assertThat(send(reader, post(BASE), Map.of("name", "TEST свой", "spec", spec("1", "TEST"))).getStatus())
+                .as("a person who may only look saves no report")
+                .isEqualTo(403);
+        assertThat(send(reader, delete(BASE + "/" + id), null).getStatus()).isEqualTo(403);
+        assertThat(send(reader, get(sharing), null).getStatus())
+                .as("sharing is for the owner with the right to change settings")
+                .isEqualTo(403);
+
+        assertThat(send(other, get(BASE + "/" + id), null).getStatus()).isEqualTo(200);
+        var refused = send(other, delete(BASE + "/" + id), null);
+        assertThat(refused.getStatus()).as("only the owner removes").isEqualTo(403);
+        assertThat((String) read(refused, "$.messageKey")).isEqualTo("error.sbp.report_not_owner");
+        assertThat(send(other, get(sharing), null).getStatus()).isEqualTo(403);
+        var copy = send(other, post(BASE), Map.of("name", "TEST общий " + suffix, "spec", spec("2", "TEST")));
+        assertThat(copy.getStatus()).as("saving a shared report makes a report of one's own").isEqualTo(200);
+        assertThat(((Number) read(copy, "$.id")).longValue()).isNotEqualTo(id);
+
+        var revoked = send(admin, put(sharing).header("If-Match", "\"1\""), Map.of("roleIds", List.of()));
+        assertThat(revoked.getStatus()).isEqualTo(200);
+        assertThat(send(reader, get(BASE + "/" + id), null).getStatus())
+                .as("no roles — the owner's alone again")
+                .isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("только просмотр: отчёт считается, но не сохраняется; без входа обращения закрыты")
+    void rights() throws Exception {
+        Session reader = login(readerLogin);
+        var counted = send(reader, post(BASE + "/screen?lang=ru"), Map.of("spec", spec("1", "TEST")));
+        assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
+        assertThat(mvc.perform(get(BASE)).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(mvc.perform(post(BASE + "/screen").contentType("application/json").content("{}"))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus())
+                .isIn(401, 403);
+    }
+
+    /** A book of two branches and a file of three rows loaded against it; answers with the number of the book. */
+    private long loadedFile(Session admin) throws Exception {
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", "Отделение (TEST " + suffix + ")");
+        book.put("descr", "TEST");
+        book.put("codeLen", 20);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("columns", List.of());
+        var made = send(admin, post(REFS), book);
+        assertThat(made.getStatus()).as(made.getContentAsString()).isEqualTo(201);
+        long branches = ((Number) read(made, "$.id")).longValue();
+        for (int number = 1; number <= 2; number++) {
+            var row = send(
+                    admin,
+                    post(REFS + "/" + branches + "/rows"),
+                    Map.of("code", "F" + number, "name", "TEST отделение " + number + " " + suffix, "vals", Map.of()));
+            assertThat(row.getStatus()).as(row.getContentAsString()).isEqualTo(201);
+        }
+
+        var request = multipart(LOADS).file(new MockMultipartFile("file", "TEST выгрузка " + suffix + ".xlsx", XLSX, workbook()));
+        request.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());
+        var uploaded = mvc.perform(request).andReturn().getResponse();
+        assertThat(uploaded.getStatus()).as(uploaded.getContentAsString()).isEqualTo(201);
+        long load = ((Number) read(uploaded, "$.id")).longValue();
+        var linked = send(
+                admin,
+                put(LOADS + "/" + load + "/columns"),
+                Map.of("columns", List.of(Map.of("letters", "B", "role", "ref:" + branches, "by", "code"))));
+        assertThat(linked.getStatus()).as(linked.getContentAsString()).isEqualTo(200);
+        var loaded = send(admin, post(LOADS + "/" + load + "/load?lang=ru"), null);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
+        assertThat((Integer) read(loaded, "$.loaded")).isEqualTo(3);
+        return branches;
+    }
+
+    /** Three rows of two branches: 10, 20 and 35 on one day of May; the header is two rows tall. */
+    private byte[] workbook() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Workbook book = new Workbook(out, "sbp-test", "1.0");
+        Worksheet main = book.newWorksheet(SHEET);
+        main.value(0, 0, "TEST свод за месяц");
+        main.value(2, 0, "Т/р");
+        main.value(2, 1, "Отделение");
+        main.value(2, 2, "План " + suffix);
+        main.value(2, 4, "Сана");
+        main.value(3, 2, "сони " + suffix);
+        main.value(3, 3, "суммаси " + suffix);
+        main.range(2, 0, 3, 0).merge();
+        main.range(2, 1, 3, 1).merge();
+        main.range(2, 2, 2, 3).merge();
+        main.range(2, 4, 3, 4).merge();
+        for (int row = 0; row < 3; row++) {
+            main.value(4 + row, 0, row + 1);
+            main.value(4 + row, 1, "F" + (row == 1 ? 2 : 1));
+            main.value(4 + row, 2, row == 2 ? 35 : 10 * (row + 1));
+            main.value(4 + row, 3, row == 2 ? 3500.25 : 1000.5 * (row + 1));
+            main.value(4 + row, 4, LocalDate.of(2026, 5, 1));
+            main.style(4 + row, 4).format("dd.MM.yyyy").set();
+        }
+        book.finish();
+        return out.toByteArray();
+    }
+
+    /** A report of a cut by the period with one measure. */
+    private static Map<String, Object> spec(String dim, String measure) {
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("rows", List.of(Map.of("t", "level", "dim", dim)));
+        spec.put("cols", List.of(Map.of("t", "period")));
+        spec.put("values", List.of(Map.of("t", "measure", "name", measure, "agg", "sum", "div", 1)));
+        spec.put("filters", List.of());
+        spec.put("levels", Map.of());
+        spec.put("periodKind", "month");
+        spec.put("subRows", true);
+        spec.put("subCols", true);
+        return spec;
+    }
+
+    private long roleId(String pcode) {
+        return jdbc.sql("select id from md_roles where pcode = :role")
+                .param("role", pcode)
+                .query(Long.class)
+                .single();
+    }
+
+    private static void assertRefused(MockHttpServletResponse response, String key) throws Exception {
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(422);
+        assertThat((String) read(response, "$.messageKey")).isEqualTo(key);
+    }
+
+    private void createUser(String login, String role) {
+        Long systemId = jdbc.sql("select id from md_users where login = 'system'")
+                .query(Long.class)
+                .single();
+        users.createUser(
+                "TEST " + login,
+                login,
+                login + "@test.local",
+                null,
+                PASSWORD,
+                null,
+                "ru",
+                "UTC",
+                null,
+                Map.of(),
+                false,
+                false,
+                List.of(roleId(role)),
+                systemId);
+    }
+
+    private Session login(String login) throws Exception {
+        var response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType("application/json")
+                        .content(json(Map.of("login", login, "password", PASSWORD, "deviceInfo", "test"))))
+                .andReturn()
+                .getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        Cookie session = response.getCookie(KauthPref.SESSION_COOKIE_NAME);
+        assertThat(session).as("session cookie").isNotNull();
+        Cookie csrf = response.getCookie("XSRF-TOKEN");
+        if (csrf == null) {
+            var handshake = mvc.perform(get("/api/v1/auth/me").cookie(session))
+                    .andReturn()
+                    .getResponse();
+            assertThat(handshake.getStatus()).isEqualTo(200);
+            csrf = handshake.getCookie("XSRF-TOKEN");
+        }
+        assertThat(csrf).as("XSRF-TOKEN cookie").isNotNull();
+        return new Session(session, csrf);
+    }
+
+    private MockHttpServletResponse send(Session s, MockHttpServletRequestBuilder request, Object body)
+            throws Exception {
+        request.cookie(s.session(), s.csrf()).header("X-XSRF-TOKEN", s.csrf().getValue());
+        if (body != null) {
+            request.contentType("application/json").content(json(body));
+        }
+        var response = mvc.perform(request).andReturn().getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isNotEqualTo(500);
+        return response;
+    }
+
+    private MockHttpServletResponse sendGet(Session s, String url) throws Exception {
+        var response =
+                mvc.perform(get(url).cookie(s.session(), s.csrf())).andReturn().getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        return response;
+    }
+
+    private static <T> T read(MockHttpServletResponse response, String path) throws Exception {
+        return JsonPath.read(response.getContentAsString(StandardCharsets.UTF_8), path);
+    }
+
+    private static String json(Object value) {
+        return new ObjectMapper().writeValueAsString(value);
+    }
+}
