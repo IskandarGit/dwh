@@ -148,7 +148,14 @@
 </ng-template>
 <ng-template #codeCell let-row>
   <span data-testid="sbp-row">
-    <span data-testid="sbp-row-code">{{ row.code }}</span>
+    @if (canEdit()) {
+      <!-- The code is the way into the row from the keyboard: Tab comes to it, Enter opens the row. -->
+      <button type="button" class="sbp-link sbp-link--button" data-testid="sbp-row-code" (click)="editRow(row)">
+        {{ row.code }}
+      </button>
+    } @else {
+      <span data-testid="sbp-row-code">{{ row.code }}</span>
+    }
   </span>
 </ng-template>
 

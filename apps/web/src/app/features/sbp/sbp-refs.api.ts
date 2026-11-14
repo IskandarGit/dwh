@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { ApiService } from '@core/services/api.service';
+import { SbpHttp } from './sbp-http';
 import { KeysetPage } from '@core/models/common.models';
 
 /** What a column of a reference book holds. */
@@ -158,7 +158,7 @@ const LIST_LIMIT = 1000;
 /** The reference book API of module sbp. Errors are shown by the screen, next to what caused them. */
 @Injectable({ providedIn: 'root' })
 export class SbpRefsApiService {
-  private readonly api = inject(ApiService);
+  private readonly api = inject(SbpHttp);
 
   /** Every book in use (or archived): the list comes in one page, a department has tens of books. */
   list(archived = false): Observable<SbpRefItem[]> {

@@ -23,7 +23,6 @@ final class SbpText {
 
     private static final Map<String, String> WORDS = words();
     private static final Pattern SPACES = Pattern.compile(WS + "+");
-    private static final Pattern EDGES = Pattern.compile("^" + WS + "+|" + WS + "+$");
     private static final Pattern QUOTES = Pattern.compile("[«»\"'‘’]");
     private static final Pattern LATIN_WORD = Pattern.compile("[a-z]+");
     private static final Pattern LOOSE_GAPS = Pattern.compile(WS + "+|[-–.]+");
@@ -47,8 +46,32 @@ final class SbpText {
         return trim(text).isEmpty();
     }
 
+    /** Cuts the white space of both ends. Runs on every cell of a sheet, so it walks the ends without a pattern. */
     static String trim(String text) {
-        return EDGES.matcher(text).replaceAll("");
+        int from = 0;
+        int to = text.length();
+        while (from < to && space(text.charAt(from))) {
+            from++;
+        }
+        while (to > from && space(text.charAt(to - 1))) {
+            to--;
+        }
+        return from == 0 && to == text.length() ? text : text.substring(from, to);
+    }
+
+    /** The characters of {@link #WS}. */
+    private static boolean space(char c) {
+        return c == 0x20
+                || (c >= 0x09 && c <= 0x0d)
+                || c == 0xa0
+                || c == 0x1680
+                || (c >= 0x2000 && c <= 0x200a)
+                || c == 0x2028
+                || c == 0x2029
+                || c == 0x202f
+                || c == 0x205f
+                || c == 0x3000
+                || c == 0xfeff;
     }
 
     static String[] spaceSplit(String text) {

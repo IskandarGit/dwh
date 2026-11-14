@@ -61,8 +61,8 @@ describe('SbpDataListComponent', () => {
     for (const action of actions) {
       expect(action?.classList.contains('smt-button')).toBe(true);
       expect(action?.classList.contains('smt-button--sm')).toBe(true);
-      // What leads away is quiet, what removes is marked as dangerous — in both tables alike.
-      const look = action?.tagName === 'A' ? 'smt-button--ghost' : 'smt-button--danger';
+      // What leads away is outlined, what removes is marked as dangerous — in both tables alike.
+      const look = action?.tagName === 'A' ? 'smt-button--secondary' : 'smt-button--danger';
       expect(action?.classList.contains(look)).toBe(true);
     }
     // The card is opened one way only: by the name of the file.

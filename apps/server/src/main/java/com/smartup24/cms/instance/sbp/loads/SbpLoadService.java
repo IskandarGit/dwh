@@ -117,8 +117,17 @@ public class SbpLoadService {
      * Takes the file: it must be a readable xlsx workbook. The first sheet is chosen at once when it holds
      * anything, and the header is looked for on it.
      */
+    /** The name of a file without the folders a sender may put before it. */
+    static String baseName(@Nullable String sent) {
+        if (sent == null) {
+            return "";
+        }
+        int slash = Math.max(sent.lastIndexOf('/'), sent.lastIndexOf((char) 0x5c));
+        return sent.substring(slash + 1).strip();
+    }
+
     public LoadView create(Upload upload, long userId) {
-        String name = upload.fileName() == null ? "" : upload.fileName().strip();
+        String name = baseName(upload.fileName());
         if (!upload.present() || name.isEmpty()) {
             throw SbpLoadErrors.fileRequired();
         }
@@ -127,6 +136,10 @@ public class SbpLoadService {
         }
         if (name.length() > SbpPref.FILE_NAME_MAX) {
             throw SbpLoadErrors.fileNameTooLong(SbpPref.FILE_NAME_MAX);
+        }
+        // A file is brought either to take the place of a load or as its new period, never both.
+        if (upload.replaceOf() != null && upload.periodOf() != null) {
+            throw SbpLoadErrors.originMissing();
         }
         Long originId = upload.replaceOf() != null ? upload.replaceOf() : upload.periodOf();
         String originKind = originId == null

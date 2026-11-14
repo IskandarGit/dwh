@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { KeysetPage } from '@core/models/common.models';
-import { ApiService } from '@core/services/api.service';
+import { SbpHttp } from './sbp-http';
 
 /** `draft` — the file is brought, the rows are not loaded yet; `loaded` — they are. */
 export type SbpLoadStatus = 'draft' | 'loaded';
@@ -369,7 +369,7 @@ const LIST_LIMIT = 1000;
 /** The data load API of module sbp. Errors are shown by the screen, next to what caused them. */
 @Injectable({ providedIn: 'root' })
 export class SbpLoadsApiService {
-  private readonly api = inject(ApiService);
+  private readonly api = inject(SbpHttp);
 
   /** The loads, the newest first, in one page. */
   list(): Observable<SbpLoadItem[]> {

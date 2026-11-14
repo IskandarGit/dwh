@@ -9,6 +9,13 @@ export const sbpRefMatcher: UrlMatcher = (segments) => {
   return { consumed: segments, posParams: { id: segments[2] } };
 };
 
+/** `/sbp/data/upload/:id` with a numeric id: the wizard of one load. Anything else there is no page of ours. */
+export const sbpLoadMatcher: UrlMatcher = (segments) => {
+  if (segments.length !== 4 || segments[0].path !== 'sbp' || segments[1].path !== 'data') return null;
+  if (segments[2].path !== 'upload' || !/^[1-9]\d{0,15}$/.test(segments[3].path)) return null;
+  return { consumed: segments, posParams: { id: segments[3] } };
+};
+
 const canView = [moduleActiveGuard('sbp'), permissionGuard('sbp.refs', 'view')];
 const canViewLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'view')];
 const canEditLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'edit')];
@@ -46,8 +53,7 @@ export const SBP_ROUTES: Routes = [
     loadComponent: () => import('./loads/upload.component').then((m) => m.SbpUploadComponent),
   },
   {
-    path: 'sbp/data/upload/:id',
-    pathMatch: 'full',
+    matcher: sbpLoadMatcher,
     // A person who may only look opens a loaded load: its card and its check; the wizard itself sends a draft back.
     canActivate: canViewLoads,
     loadComponent: () => import('./loads/upload.component').then((m) => m.SbpUploadComponent),
