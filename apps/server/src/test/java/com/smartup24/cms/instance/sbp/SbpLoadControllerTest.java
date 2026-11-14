@@ -723,8 +723,25 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
                         .single())
                 .isEqualTo(1);
 
+        // Two files brought for one load, loaded one after the other: the second takes the place of the first.
+        var one = uploadFor(admin, "TEST замена первая.xlsx", file, "replaceOf", third);
+        var two = uploadFor(admin, "TEST замена вторая.xlsx", file, "replaceOf", third);
+        long fourth = ((Number) read(one, "$.id")).longValue();
+        long fifth = ((Number) read(two, "$.id")).longValue();
+        assertThat(send(admin, post(BASE + "/" + fourth + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+        assertThat((String) read(sendGet(admin, BASE + "/" + fifth), "$.origin.fileName"))
+                .as("the second file is now brought for the load that took the place")
+                .isEqualTo("TEST замена первая.xlsx");
+        assertThat(send(admin, post(BASE + "/" + fifth + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+        assertThat(mvcGet(admin, BASE + "/" + third).getStatus()).isEqualTo(404);
+        assertThat(mvcGet(admin, BASE + "/" + fourth).getStatus())
+                .as("the same data is not kept twice")
+                .isEqualTo(404);
+        assertThat((List<Integer>) read(sendGet(admin, BASE), "$.items[?(@.id == " + fifth + ")].formLoads"))
+                .containsExactly(2);
+
         assertThat(send(admin, delete(BASE + "/" + first), null).getStatus()).isEqualTo(204);
-        assertThat(send(admin, delete(BASE + "/" + third), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + fifth), null).getStatus()).isEqualTo(204);
     }
 
     @Test

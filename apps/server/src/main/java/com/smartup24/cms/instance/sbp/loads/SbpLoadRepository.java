@@ -264,6 +264,14 @@ public class SbpLoadRepository {
         jdbc.sql("select id from sbp_loads where id = :id for update").param("id", id).query(Long.class).optional();
     }
 
+    /** The files brought for one load become files brought for another. */
+    public int moveOrigin(long from, long to) {
+        return jdbc.sql("update sbp_loads set origin_id = :to where origin_id = :from and id <> :to")
+                .param("from", from)
+                .param("to", to)
+                .update();
+    }
+
     public int delete(long id) {
         return jdbc.sql("delete from sbp_loads where id = :id").param("id", id).update();
     }

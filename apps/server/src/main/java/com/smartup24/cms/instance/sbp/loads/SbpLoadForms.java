@@ -63,6 +63,9 @@ public class SbpLoadForms {
         if (origin != null) {
             extras.copyKeys(origin.id(), load.id());
             if (SbpLoadRepository.ORIGIN_REPLACE.equals(load.originKind())) {
+                // Other files brought for the load that goes away are now brought for the one in its place:
+                // loaded later, they replace it instead of standing next to it with the same data.
+                loads.moveOrigin(origin.id(), load.id());
                 loads.delete(origin.id());
             }
         }

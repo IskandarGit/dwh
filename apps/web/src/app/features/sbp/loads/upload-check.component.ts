@@ -160,10 +160,35 @@ export class SbpUploadCheckComponent {
   /** Loads the rows; the wizard calls it from its foot. */
   loadRows(): void {
     if (this.busy() || !canLoad(this.view())) return;
-    this.run(this.api.loadRows(this.loadId(), this.lang()), (view) => {
+    const id = this.loadId();
+    const loaded = (view: SbpCheckView): void => {
       this.justLoaded.set(true);
       this.done.emit(view);
-    });
+    };
+    this.busy.set(true);
+    this.errors.set([]);
+    this.api
+      .loadRows(id, this.lang())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.busy.set(false);
+          this.view.set(view);
+          this.ready.emit(canLoad(view));
+          loaded(view);
+        },
+        error: (problem: ProblemDetail) => {
+          this.busy.set(false);
+          // The rows are in already: the answer to the first press was lost on the way. The person is shown
+          // the outcome, not a refusal.
+          if (problem.messageKey === 'error.sbp.load_already_loaded') {
+            this.run(this.api.check(id, this.lang()), loaded);
+            return;
+          }
+          this.errors.set(problemLines(problem));
+          this.ready.emit(canLoad(this.view()));
+        },
+      });
   }
 
   protected recheck(): void {

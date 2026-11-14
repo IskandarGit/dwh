@@ -257,12 +257,13 @@ public class SbpLoadCheckService {
             if (load.originId() != null) {
                 loads.lock(load.originId());
             }
-            Load origin = forms.origin(load);
-            // The load this file was brought for went away while the file was being set up: somebody else
-            // took its place first. Loading this one too would keep the same data twice.
-            if (load.originId() != null && origin == null) {
-                throw SbpLoadErrors.originMissing();
+            // Read anew under the lock: while this file waited, another one may have taken the place of the load
+            // it was brought for — then this file is brought for that newer load.
+            Load current = loads.find(id).orElse(load);
+            if (current.originId() != null && !current.originId().equals(load.originId())) {
+                loads.lock(current.originId());
             }
+            Load origin = forms.origin(current);
             // The source of the period a person chose in the wizard stays; else the one chosen for the load this
             // file is brought for, when the new columns still have it; else the one the program chooses.
             boolean chosen = load.periodSource() != null && !period.selected().equals(period.byDefault());

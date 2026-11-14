@@ -107,6 +107,29 @@ describe('SbpUploadCheckComponent', () => {
     expect(ready).toEqual([true, true]);
   });
 
+  it('shows the outcome when the rows were loaded by a press whose answer was lost', async () => {
+    const { fixture, api } = await render();
+    const done: SbpCheckView[] = [];
+    fixture.componentInstance.done.subscribe((view) => done.push(view));
+    api.loadRows.mockReturnValueOnce(
+      throwError(() => ({
+        title: 'x',
+        status: 422,
+        code: 'validation_failed',
+        detail: 'already',
+        messageKey: 'error.sbp.load_already_loaded',
+      })),
+    );
+    api.check.mockReturnValueOnce(of({ ...aCheckView(), status: 'loaded' as const }));
+
+    fixture.componentInstance.loadRows();
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-check-errors')).toBeNull();
+    expect(byTestId(fixture, 'sbp-check-done')).not.toBeNull();
+    expect(done.length).toBe(1);
+  });
+
   it('says a clean file has nothing left out and marks the outcome as a success', async () => {
     const { fixture } = await render(aCheckView({ loaded: 10, rejectedCount: 0, rejected: [] }));
 
