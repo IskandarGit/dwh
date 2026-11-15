@@ -479,6 +479,7 @@ final class SbpReportScreen {
             String totalState = !info.hasTotal ? "none" : info.totalCols == 0 ? "empty" : info.totalBad > 0 ? "bad" : "ok";
             views.add(new SourceView(
                     source.id(),
+                    source.load().revision(),
                     source.load().fileName(),
                     source.sheet(),
                     source.cut(),

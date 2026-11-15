@@ -64,4 +64,26 @@ describe('SbpLoadsApiService', () => {
       { notifyError: false, ifMatch: null },
     );
   });
+
+  it('makes a change from the revision another screen read the load at', async () => {
+    const http = { put: vi.fn(() => of(aCard({ revision: 6 }))) };
+    const api = setup(http);
+
+    api.readAt(7, 5);
+    await firstValueFrom(api.setKey(7, 2, '01'));
+    await firstValueFrom(api.setKey(7, 2, '02'));
+
+    expect(http.put).toHaveBeenNthCalledWith(
+      1,
+      '/sbp/loads/7/keys/2',
+      { code: '01' },
+      { notifyError: false, ifMatch: 5 },
+    );
+    expect(http.put).toHaveBeenNthCalledWith(
+      2,
+      '/sbp/loads/7/keys/2',
+      { code: '02' },
+      { notifyError: false, ifMatch: 6 },
+    );
+  });
 });

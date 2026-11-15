@@ -47,6 +47,7 @@ async function render(rights: string[] = ['sbp.reports.edit', 'sbp.loads.edit', 
     setKey: vi.fn(() => of({})),
     clearKey: vi.fn(() => of({})),
     keyOptions: vi.fn(() => of([])),
+    readAt: vi.fn(),
   };
   const drawer = { open: vi.fn() };
   TestBed.configureTestingModule({
@@ -163,6 +164,8 @@ describe('SbpReportsComponent', () => {
     child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: null });
     await settle(fixture);
 
+    expect(loads.readAt).toHaveBeenCalledWith(7, 3);
+    expect(loads.readAt.mock.invocationCallOrder[0]).toBeLessThan(loads.setPeriod.mock.invocationCallOrder[0]);
     expect(loads.setPeriod).toHaveBeenCalledWith(7, 'load', expect.any(String));
     expect(loads.setKey).toHaveBeenCalledWith(7, 13, '312');
     expect(loads.clearKey).toHaveBeenCalledWith(7, 13);

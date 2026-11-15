@@ -486,6 +486,14 @@ export class SbpLoadsApiService {
     return this.api.delete<void>(`${LOADS}/${id}`, { notifyError: false });
   }
 
+  /**
+   * Takes the revision a load was read at by another screen: a report shows its loads without reading each of them
+   * here, and a change of a load made from the report is made from the revision the report was counted at.
+   */
+  readAt(id: number, revision: number): void {
+    this.revisions.set(id, revision);
+  }
+
   /** Remembers the revision an answer about a load carries. */
   private seen<T extends { revision: number }>(id: number): (source: Observable<T>) => Observable<T> {
     return tap((answer) => this.revisions.set(id, answer.revision));

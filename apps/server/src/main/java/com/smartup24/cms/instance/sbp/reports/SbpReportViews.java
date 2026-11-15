@@ -129,6 +129,7 @@ public final class SbpReportViews {
     /**
      * A load under the table: how it took part in the report.
      *
+     * @param revision the revision of the load: a change of its period or of its key from the report names it
      * @param inReport the load is counted in the report shown
      * @param grey the load does not take part: another cut of its sheet does
      * @param reasons why it does not
@@ -142,6 +143,7 @@ public final class SbpReportViews {
      */
     public record SourceView(
             long loadId,
+            long revision,
             String file,
             String sheet,
             int cut,

@@ -161,6 +161,43 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     }
 
     @Test
+    @DisplayName("загрузка правится из отчёта от версии, которую отчёт показал: с ней — принято, с устаревшей — отказ 409, без неё — 428")
+    void loadIsChangedFromTheRevisionTheReportShows() throws Exception {
+        Session admin = login(adminLogin);
+        long branches = loadedFile(admin);
+        Map<String, Object> spec = spec(String.valueOf(branches), "сони " + suffix);
+        String mine = "$.sources.list[?(@.file == 'TEST выгрузка " + suffix + ".xlsx')]";
+
+        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
+        long load = ((List<Number>) read(counted, mine + ".loadId")).getFirst().longValue();
+        long shown = ((List<Number>) read(counted, mine + ".revision")).getFirst().longValue();
+        long kept = jdbc.sql("select lock_version from sbp_loads where id = :id")
+                .param("id", load)
+                .query(Long.class)
+                .single();
+        assertThat(shown).as("the report shows the revision the load has").isEqualTo(kept);
+
+        String period = LOADS + "/" + load + "/period?lang=ru";
+        assertThat(send(admin, put(period), Map.of("source", "load")).getStatus())
+                .as("a change that names no revision")
+                .isEqualTo(428);
+        var changed = send(admin, put(period).header("If-Match", "\"" + shown + "\""), Map.of("source", "load"));
+        assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
+        assertThat(send(admin, put(period).header("If-Match", "\"" + shown + "\""), Map.of("source", "E"))
+                        .getStatus())
+                .as("a change from the revision the load no longer has")
+                .isEqualTo(409);
+
+        var again = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat((List<String>) read(again, mine + ".period.selected")).containsExactly("load");
+        long next = ((List<Number>) read(again, mine + ".revision")).getFirst().longValue();
+        assertThat(next).as("the report counted anew shows the new revision").isGreaterThan(shown);
+        var back = send(admin, put(period).header("If-Match", "\"" + next + "\""), Map.of("source", "E"));
+        assertThat(back.getStatus()).as(back.getContentAsString()).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("правка справочника видна в отчёте сразу: названия берутся из справочника как он есть сейчас")
     void bookChangeIsSeenAtOnce() throws Exception {
         Session admin = login(adminLogin);

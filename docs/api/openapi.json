@@ -30769,6 +30769,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "shadow" : {
             "type" : "string"
           },

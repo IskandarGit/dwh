@@ -186,11 +186,13 @@ export class SbpReportsComponent {
 
   /** The source of the period is a setting of the load itself: it is kept there, and the report is counted anew. */
   protected onPeriod(period: SbpPeriodChosen): void {
+    this.changeFromShown(period.loadId);
     this.changeLoad(this.loads.setPeriod(period.loadId, period.source, this.i18n.currentLang()));
   }
 
   /** What the whole file belongs to is a setting of the load itself too. */
   protected onKey(key: SbpKeyChosen): void {
+    this.changeFromShown(key.loadId);
     this.changeLoad(
       key.code === null
         ? this.loads.clearKey(key.loadId, key.bookId)
@@ -353,6 +355,12 @@ export class SbpReportsComponent {
         },
         error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
       });
+  }
+
+  /** A change of a load from the report is made from the revision the load had when the report shown was counted. */
+  private changeFromShown(loadId: number): void {
+    const source = this.view()?.sources.list.find((one) => one.loadId === loadId);
+    if (source) this.loads.readAt(loadId, source.revision);
   }
 
   private changeLoad(change: Observable<unknown>): void {

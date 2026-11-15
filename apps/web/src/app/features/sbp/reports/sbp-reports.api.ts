@@ -163,6 +163,8 @@ export interface SbpPeriodLine {
 /** A load under the table: how it took part in the report. */
 export interface SbpSourceView {
   loadId: number;
+  /** The revision of the load: a change of its period or of its key from the report names it. */
+  revision: number;
   file: string;
   sheet: string;
   cut: number;

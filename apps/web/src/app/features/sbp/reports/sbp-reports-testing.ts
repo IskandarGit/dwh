@@ -101,6 +101,7 @@ export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
 export function aSource(patch: Partial<SbpSourceView> = {}): SbpSourceView {
   return {
     loadId: 7,
+    revision: 3,
     file: 'TEST-fact.xlsx',
     sheet: 'Sheet1',
     cut: 0,
