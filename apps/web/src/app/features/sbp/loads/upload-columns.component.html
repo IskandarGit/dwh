@@ -138,181 +138,185 @@
           </tr>
         </thead>
         <tbody>
-          @for (column of shown(); track column.letters + ':' + redraw()) {
-            <tr
-              data-testid="sbp-cols-row"
-              [class.sbp-cols__skipped]="column.hidden"
-              [attr.data-letters]="column.letters"
-            >
-              <td>
-                <span
-                  smt-checkbox
-                  data-testid="sbp-cols-mark"
-                  [smtAriaLabel]="'sbp.cols.mark' | t: { col: column.letters }"
-                  [checked]="marked().has(column.letters)"
-                  (smtCheckedChange)="toggleMark(column, $event)"
-                  >{{ column.letters }}</span
-                >
-              </td>
-              <td>
-                <smt-input
-                  class="sbp-cols__name"
-                  smtTestId="sbp-cols-name"
-                  [maxLength]="1000"
-                  [smtAriaLabel]="'sbp.cols.name_of' | t: { col: column.letters }"
-                  [attr.title]="column.name !== column.fileName && !column.junk ? column.fileName : null"
-                  [placeholder]="column.junk ? ('sbp.upload.col_unnamed' | t) : ''"
-                  [value]="column.junk && column.name === column.fileName ? '' : column.name"
-                  [disabled]="busy()"
-                  (change)="onName(column, $event)"
-                />
-              </td>
-              <td>
-                <smt-select
-                  data-testid="sbp-cols-what"
-                  [ariaLabel]="'sbp.cols.what_of' | t: { col: column.letters }"
-                  [disabled]="busy()"
-                  [options]="whatOptions()[column.letters] ?? plainOptions()"
-                  [allowClear]="false"
-                  [value]="choice(column)"
-                  (valueChange)="onChoice(column, $event)"
-                ></smt-select>
-                @if (column.junk; as junk) {
-                  <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-junk">
-                    @if (junk.args['few']) {
-                      {{ 'sbp.cols.note.no_name_few' | t: junk.args }}
-                    } @else {
-                      {{ 'sbp.cols.note.no_name' | t }}
+          @for (turn of [redraw()]; track turn) {
+            @for (column of shown(); track column.letters) {
+              <tr
+                data-testid="sbp-cols-row"
+                [class.sbp-cols__skipped]="column.hidden"
+                [attr.data-letters]="column.letters"
+              >
+                <td>
+                  <span
+                    smt-checkbox
+                    data-testid="sbp-cols-mark"
+                    [smtAriaLabel]="'sbp.cols.mark' | t: { col: column.letters }"
+                    [checked]="marked().has(column.letters)"
+                    (smtCheckedChange)="toggleMark(column, $event)"
+                    >{{ column.letters }}</span
+                  >
+                </td>
+                <td>
+                  <smt-input
+                    class="sbp-cols__name"
+                    smtTestId="sbp-cols-name"
+                    [maxLength]="1000"
+                    [smtAriaLabel]="'sbp.cols.name_of' | t: { col: column.letters }"
+                    [attr.title]="column.name !== column.fileName && !column.junk ? column.fileName : null"
+                    [placeholder]="column.junk ? ('sbp.upload.col_unnamed' | t) : ''"
+                    [value]="column.junk && column.name === column.fileName ? '' : column.name"
+                    [disabled]="busy()"
+                    (change)="onName(column, $event)"
+                  />
+                </td>
+                <td>
+                  <smt-select
+                    data-testid="sbp-cols-what"
+                    [ariaLabel]="'sbp.cols.what_of' | t: { col: column.letters }"
+                    [disabled]="busy()"
+                    [options]="whatOptions()[column.letters] ?? plainOptions()"
+                    [allowClear]="false"
+                    [value]="choice(column)"
+                    (valueChange)="onChoice(column, $event)"
+                  ></smt-select>
+                  @if (column.junk; as junk) {
+                    <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-junk">
+                      @if (junk.args['few']) {
+                        {{ 'sbp.cols.note.no_name_few' | t: junk.args }}
+                      } @else {
+                        {{ 'sbp.cols.note.no_name' | t }}
+                      }
+                    </div>
+                  }
+                  @if (!column.hidden && column.role === 'calc' && column.formula; as formula) {
+                    <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-formula">
+                      {{ 'sbp.cols.note.formula_fit' | t: { ok: formula.ok, rows: formula.rows } }}
+                    </div>
+                  }
+                  @if (!column.hidden && column.role === 'text') {
+                    @if (column.note; as note) {
+                      <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-note">
+                        @if (note.code === 'key_exists' && note.args['keyBook']) {
+                          {{ 'sbp.cols.note.key_exists_via' | t: note.args }}
+                        } @else {
+                          {{ 'sbp.cols.note.' + note.code | t: note.args }}
+                        }
+                      </div>
                     }
-                  </div>
-                }
-                @if (!column.hidden && column.role === 'calc' && column.formula; as formula) {
-                  <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-formula">
-                    {{ 'sbp.cols.note.formula_fit' | t: { ok: formula.ok, rows: formula.rows } }}
-                  </div>
-                }
-                @if (!column.hidden && column.role === 'text') {
-                  @if (column.note; as note) {
-                    <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-note">
-                      @if (note.code === 'key_exists' && note.args['keyBook']) {
-                        {{ 'sbp.cols.note.key_exists_via' | t: note.args }}
-                      } @else {
-                        {{ 'sbp.cols.note.' + note.code | t: note.args }}
-                      }
-                    </div>
-                  }
-                  @if (column.formulaSheets.length) {
-                    <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-sheets">
-                      {{ 'sbp.cols.note.formula_sheets' | t: { sheets: column.formulaSheets.join(', ') } }}
-                    </div>
-                  }
-                }
-                @if (!column.hidden && column.role === 'num') {
-                  <div class="sbp-inline sbp-cols__under">
-                    <span class="sbp-muted">{{ 'sbp.cols.unit' | t }}</span>
-                    <smt-select
-                      class="sbp-select"
-                      data-testid="sbp-cols-unit"
-                      [ariaLabel]="'sbp.cols.unit' | t"
-                      [disabled]="busy()"
-                      [options]="unitOptions()"
-                      [allowClear]="false"
-                      [value]="column.unit"
-                      (valueChange)="onUnit(column, $event)"
-                    ></smt-select>
-                  </div>
-                }
-                @if (link(column)) {
-                  @if (column.sibling; as sibling) {
-                    <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-sibling">
-                      @if (sibling.args['found'] === sibling.args['total']) {
-                        {{ 'sbp.cols.note.sibling_all' | t: sibling.args }}
-                      } @else {
-                        {{ 'sbp.cols.note.sibling_some' | t: sibling.args }}
-                      }
-                    </div>
-                  }
-                  @if (book(column); as target) {
-                    @if (target.rolesOn) {
-                      <div class="sbp-inline sbp-cols__under">
-                        <span class="sbp-muted">{{ 'sbp.cols.book_role' | t }}</span>
-                        <smt-select
-                          class="sbp-select"
-                          data-testid="sbp-cols-book-role"
-                          [ariaLabel]="'sbp.cols.book_role' | t"
-                          [disabled]="busy()"
-                          [options]="roleOptions()[target.id] ?? []"
-                          [allowClear]="false"
-                          [value]="roleId(column)"
-                          (valueChange)="onBookRole(column, $event)"
-                        ></smt-select>
+                    @if (column.formulaSheets.length) {
+                      <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-sheets">
+                        {{ 'sbp.cols.note.formula_sheets' | t: { sheets: column.formulaSheets.join(', ') } }}
                       </div>
                     }
                   }
-                }
-              </td>
-              <td>
-                @if (link(column)) {
-                  <smt-select
-                    data-testid="sbp-cols-by"
-                    [ariaLabel]="'sbp.cols.by_of' | t: { col: column.letters }"
-                    [disabled]="busy()"
-                    [options]="byOptions()"
-                    [allowClear]="false"
-                    [value]="column.by === 'name' ? 'name' : 'code'"
-                    (valueChange)="onBy(column, $event)"
-                  ></smt-select>
-                }
-              </td>
-              <td>
-                @if (link(column)) {
-                  @if (emptyCells(column) > 0) {
-                    <div data-testid="sbp-cols-empty">
-                      @if (sheet.cut > 0) {
-                        {{ 'sbp.cols.empty.count_cut' | t: { n: emptyCells(column), cut: sheet.cut } }}
-                      } @else {
-                        {{ 'sbp.cols.empty.count' | t: { n: emptyCells(column) } }}
-                      }
-                      @if (!column.fb) {
-                        —
-                        <span class="sbp-warn-text">
-                          {{ (column.req !== false ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty') | t }}
-                        </span>
-                      }
+                  @if (!column.hidden && column.role === 'num') {
+                    <div class="sbp-inline sbp-cols__under">
+                      <span class="sbp-muted">{{ 'sbp.cols.unit' | t }}</span>
+                      <smt-select
+                        class="sbp-select"
+                        data-testid="sbp-cols-unit"
+                        [ariaLabel]="'sbp.cols.unit' | t"
+                        [disabled]="busy()"
+                        [options]="unitOptions()"
+                        [allowClear]="false"
+                        [value]="column.unit"
+                        (valueChange)="onUnit(column, $event)"
+                      ></smt-select>
                     </div>
-                    <smt-select
-                      class="sbp-cols__under"
-                      data-testid="sbp-cols-backup"
-                      [ariaLabel]="'sbp.cols.backup_of' | t: { col: column.letters }"
-                      [placeholder]="'sbp.cols.empty.keep' | t"
-                      [emptyLabel]="'sbp.cols.empty.keep' | t"
-                      [disabled]="busy()"
-                      [options]="backupOptions()[column.letters] ?? []"
-                      [value]="column.fb || null"
-                      (valueChange)="onBackup(column, $event)"
-                    ></smt-select>
-                  } @else {
-                    <span class="sbp-muted">—</span>
                   }
-                }
-              </td>
-              <td>
-                @if (link(column)) {
-                  <span
-                    smt-checkbox
-                    smtHideLabel
-                    data-testid="sbp-cols-req"
-                    [smtAriaLabel]="'sbp.cols.req_of' | t: { col: column.letters }"
-                    [checked]="column.req !== false"
-                    [disabled]="busy()"
-                    (smtCheckedChange)="onReq(column, $event)"
-                  ></span>
-                }
-              </td>
-              <td class="sbp-muted sbp-cols__examples" [attr.title]="column.examples.join(' · ')">
-                {{ column.examples.join(' · ') }}
-              </td>
-            </tr>
+                  @if (link(column)) {
+                    @if (column.sibling; as sibling) {
+                      <div class="sbp-muted sbp-cols__under" data-testid="sbp-cols-sibling">
+                        @if (sibling.args['found'] === sibling.args['total']) {
+                          {{ 'sbp.cols.note.sibling_all' | t: sibling.args }}
+                        } @else {
+                          {{ 'sbp.cols.note.sibling_some' | t: sibling.args }}
+                        }
+                      </div>
+                    }
+                    @if (book(column); as target) {
+                      @if (target.rolesOn) {
+                        <div class="sbp-inline sbp-cols__under">
+                          <span class="sbp-muted">{{ 'sbp.cols.book_role' | t }}</span>
+                          <smt-select
+                            class="sbp-select"
+                            data-testid="sbp-cols-book-role"
+                            [ariaLabel]="'sbp.cols.book_role' | t"
+                            [disabled]="busy()"
+                            [options]="roleOptions()[target.id] ?? []"
+                            [allowClear]="false"
+                            [value]="roleId(column)"
+                            (valueChange)="onBookRole(column, $event)"
+                          ></smt-select>
+                        </div>
+                      }
+                    }
+                  }
+                </td>
+                <td>
+                  @if (link(column)) {
+                    <smt-select
+                      data-testid="sbp-cols-by"
+                      [ariaLabel]="'sbp.cols.by_of' | t: { col: column.letters }"
+                      [disabled]="busy()"
+                      [options]="byOptions()"
+                      [allowClear]="false"
+                      [value]="column.by === 'name' ? 'name' : 'code'"
+                      (valueChange)="onBy(column, $event)"
+                    ></smt-select>
+                  }
+                </td>
+                <td>
+                  @if (link(column)) {
+                    @if (emptyCells(column) > 0) {
+                      <div data-testid="sbp-cols-empty">
+                        @if (sheet.cut > 0) {
+                          {{ 'sbp.cols.empty.count_cut' | t: { n: emptyCells(column), cut: sheet.cut } }}
+                        } @else {
+                          {{ 'sbp.cols.empty.count' | t: { n: emptyCells(column) } }}
+                        }
+                        @if (!column.fb) {
+                          —
+                          <span class="sbp-warn-text">
+                            {{
+                              (column.req !== false ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty') | t
+                            }}
+                          </span>
+                        }
+                      </div>
+                      <smt-select
+                        class="sbp-cols__under"
+                        data-testid="sbp-cols-backup"
+                        [ariaLabel]="'sbp.cols.backup_of' | t: { col: column.letters }"
+                        [placeholder]="'sbp.cols.empty.keep' | t"
+                        [emptyLabel]="'sbp.cols.empty.keep' | t"
+                        [disabled]="busy()"
+                        [options]="backupOptions()[column.letters] ?? []"
+                        [value]="column.fb || null"
+                        (valueChange)="onBackup(column, $event)"
+                      ></smt-select>
+                    } @else {
+                      <span class="sbp-muted">—</span>
+                    }
+                  }
+                </td>
+                <td>
+                  @if (link(column)) {
+                    <span
+                      smt-checkbox
+                      smtHideLabel
+                      data-testid="sbp-cols-req"
+                      [smtAriaLabel]="'sbp.cols.req_of' | t: { col: column.letters }"
+                      [checked]="column.req !== false"
+                      [disabled]="busy()"
+                      (smtCheckedChange)="onReq(column, $event)"
+                    ></span>
+                  }
+                </td>
+                <td class="sbp-muted sbp-cols__examples" [attr.title]="column.examples.join(' · ')">
+                  {{ column.examples.join(' · ') }}
+                </td>
+              </tr>
+            }
           }
           @if (foldSkipped() && counts().skip) {
             <tr>

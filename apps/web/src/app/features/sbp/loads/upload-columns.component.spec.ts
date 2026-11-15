@@ -105,6 +105,7 @@ describe('SbpUploadColumnsComponent', () => {
   it('shows the refusal of the server in an alert of the kit and changes nothing', async () => {
     const { fixture, api } = await render();
     api.changeColumns.mockReturnValueOnce(throwError(() => ({ status: 422, detail: 'Так нельзя' })));
+    const before: unknown = row(fixture, 'A').nativeElement;
 
     row(fixture, 'A').query(By.css('[data-testid="sbp-cols-req"]')).triggerEventHandler('smtCheckedChange', false);
     await settle(fixture);
@@ -112,5 +113,7 @@ describe('SbpUploadColumnsComponent', () => {
     expect(byTestId(fixture, 'sbp-cols-errors')?.tagName).toBe('SMT-ALERT');
     expect(textOf(byTestId(fixture, 'sbp-cols-errors'))).toContain('Так нельзя');
     expect(allByTestId(fixture, 'sbp-cols-row').length).toBe(3);
+    // The rows are drawn anew: a field shows what the load holds, not the refused input.
+    expect(row(fixture, 'A').nativeElement).not.toBe(before);
   });
 });
