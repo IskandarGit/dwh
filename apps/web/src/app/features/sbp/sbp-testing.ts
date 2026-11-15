@@ -69,6 +69,7 @@ export function aLoadItem(patch: Partial<SbpLoadItem> = {}): SbpLoadItem {
 export function aLoad(patch: Partial<SbpLoad> = {}): SbpLoad {
   return {
     id: 7,
+    revision: 3,
     status: 'draft',
     fileName: 'TEST-load.xlsx',
     fileSize: 1024,
@@ -82,6 +83,7 @@ export function aLoad(patch: Partial<SbpLoad> = {}): SbpLoad {
 export function aCard(patch: Partial<SbpLoadCard> = {}): SbpLoadCard {
   return {
     loadId: 7,
+    revision: 3,
     fileName: 'TEST-load.xlsx',
     sheet: 'Sheet1',
     loadedAt: '2026-11-13T10:05:00Z',
@@ -125,6 +127,7 @@ export function aLoadColumn(letters: string, role: string, patch: Partial<SbpLoa
 export function aColumnsView(patch: Partial<SbpColumnsView> = {}): SbpColumnsView {
   return {
     loadId: 7,
+    revision: 3,
     changed: false,
     columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('B', 'num'), aLoadColumn('C', 'text', { hidden: true })],
     dataRows: 10,
@@ -141,6 +144,7 @@ export function aColumnsView(patch: Partial<SbpColumnsView> = {}): SbpColumnsVie
 export function aCheckView(patch: Partial<SbpCheckView> = {}): SbpCheckView {
   return {
     loadId: 7,
+    revision: 3,
     status: 'draft',
     fileName: 'TEST-load.xlsx',
     sheet: 'Sheet1',

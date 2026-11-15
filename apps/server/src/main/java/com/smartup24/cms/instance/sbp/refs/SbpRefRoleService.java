@@ -53,11 +53,15 @@ public class SbpRefRoleService {
         return books.get(refId);
     }
 
-    /** Renames a role; for the main one ({@link #MAIN_ROLE}) an empty name is allowed. */
+    /**
+     * Renames a role; for the main one ({@link #MAIN_ROLE}) an empty name is allowed. The change is made from the
+     * revision the book was read at.
+     */
     @Transactional
-    public RefView rename(long refId, long roleId, @Nullable String name, long userId) {
+    public RefView rename(long refId, long roleId, @Nullable String name, long revision, long userId) {
         AuditActor actor = actor(userId);
         Ref ref = books.requireLive(refId);
+        claim(refId, revision, actor);
         if (roleId == MAIN_ROLE) {
             roles.setMainRole(refId, checkName(ref, name, MAIN_ROLE, false), actor.name());
             return books.get(refId);
@@ -89,12 +93,21 @@ public class SbpRefRoleService {
         return books.get(refId);
     }
 
+    /** Switches the roles of a book on or off, from the revision the book was read at. */
     @Transactional
-    public RefView setRolesOn(long refId, boolean on, long userId) {
+    public RefView setRolesOn(long refId, boolean on, long revision, long userId) {
         AuditActor actor = actor(userId);
         books.requireLive(refId);
+        claim(refId, revision, actor);
         roles.setRolesOn(refId, on, actor.name());
         return books.get(refId);
+    }
+
+    /** Refuses a change made from a revision that is no longer the book's. */
+    private void claim(long refId, long revision, AuditActor actor) {
+        if (roles.claim(refId, revision, actor.name()) == 0) {
+            throw SbpRefErrors.stale();
+        }
     }
 
     private AuditActor actor(long userId) {

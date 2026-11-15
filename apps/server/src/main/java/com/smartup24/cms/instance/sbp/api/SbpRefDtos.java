@@ -1,5 +1,6 @@
 package com.smartup24.cms.instance.sbp.api;
 
+import com.smartup24.cms.instance.common.web.Revisioned;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RefSummary;
@@ -230,10 +231,13 @@ public final class SbpRefDtos {
      *
      * @param labels for the columns that point at another book: column id -> the name of the row behind the code
      */
-    public record RowResponse(long id, String code, String name, Map<String, Object> vals, Map<String, String> labels) {
+    public record RowResponse(
+            long id, long revision, String code, String name, Map<String, Object> vals, Map<String, String> labels)
+            implements Revisioned {
 
         public static RowResponse of(RowView v) {
-            return new RowResponse(v.row().id(), v.row().code(), v.row().name(), v.row().vals(), v.labels());
+            return new RowResponse(
+                    v.row().id(), v.row().revision(), v.row().code(), v.row().name(), v.row().vals(), v.labels());
         }
     }
 }

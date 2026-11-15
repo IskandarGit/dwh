@@ -2,6 +2,7 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.instance.common.web.Revisioned;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
@@ -118,12 +119,14 @@ public class SbpLoadCardService {
     /**
      * The card of a loaded load.
      *
+     * @param revision the revision of the load: a change of a key names it
      * @param hints the books a row of which fits the load: one row — the program will set it itself once a report
      *     asks for the book; two and more — a person chooses
      * @param books the books a key may be set in
      */
     public record CardView(
             long loadId,
+            long revision,
             String fileName,
             @Nullable String sheet,
             @Nullable Instant loadedAt,
@@ -134,7 +137,8 @@ public class SbpLoadCardService {
             List<Hint> hints,
             List<BookRef> books,
             @Nullable Origin origin,
-            int formLoads) {}
+            int formLoads)
+            implements Revisioned {}
 
     public KeysetPage<Item> page(@Nullable Integer limit, @Nullable String cursor) {
         KeysetPage<Load> page = files.page(limit, cursor);
@@ -189,8 +193,11 @@ public class SbpLoadCardService {
         return card(load, columns.books());
     }
 
-    /** Sets what the whole file belongs to in a book: the row with this code. */
-    public CardView setKey(long id, long bookId, @Nullable String code, long userId) {
+    /**
+     * Sets what the whole file belongs to in a book: the row with this code. The change is made from the revision
+     * the load was read at.
+     */
+    public CardView setKey(long id, long bookId, @Nullable String code, long revision, long userId) {
         Load load = requireLoaded(id);
         SbpBooks books = columns.books();
         Book book = books.book(bookId);
@@ -201,8 +208,11 @@ public class SbpLoadCardService {
         if (books.row(book, wanted) == null) {
             throw SbpLoadErrors.keyRowMissing(wanted);
         }
-        inTransaction(userId, () -> extras.putKey(id, bookId, wanted, null));
-        return card(load, books);
+        inTransaction(userId, actor -> {
+            SbpLoadErrors.saved(loads.claim(id, revision, actor));
+            extras.putKey(id, bookId, wanted, null);
+        });
+        return card(requireLoaded(id), books);
     }
 
     /** Takes the key of a book away; the program does not set it by itself again. */
@@ -212,7 +222,7 @@ public class SbpLoadCardService {
         if (books.book(bookId) == null) {
             throw SbpLoadErrors.keyBookMissing();
         }
-        inTransaction(userId, () -> extras.putKey(id, bookId, null, null));
+        inTransaction(userId, actor -> extras.putKey(id, bookId, null, null));
         return card(load, books);
     }
 
@@ -264,6 +274,7 @@ public class SbpLoadCardService {
         int formLoads = formNo == null ? 1 : loads.formSizes(List.of(formNo)).getOrDefault(formNo, 1);
         return new CardView(
                 load.id(),
+                load.revision(),
                 load.fileName(),
                 load.sheet(),
                 load.loadedAt(),
@@ -373,10 +384,12 @@ public class SbpLoadCardService {
         return load;
     }
 
-    private void inTransaction(long userId, Runnable write) {
+    /** Runs a write under the name of the user: the write gets that name. */
+    private void inTransaction(long userId, java.util.function.Consumer<String> write) {
         tx.executeWithoutResult(status -> {
-            actors.apply(actors.user(userId));
-            write.run();
+            var actor = actors.user(userId);
+            actors.apply(actor);
+            write.accept(actor.name());
         });
     }
 }

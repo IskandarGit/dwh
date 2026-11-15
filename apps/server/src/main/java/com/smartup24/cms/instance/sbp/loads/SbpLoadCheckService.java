@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.instance.common.web.Revisioned;
 import com.smartup24.cms.instance.md.service.MdI18nService;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.LinkStat;
@@ -147,6 +148,7 @@ public class SbpLoadCheckService {
      * @param rejectedCount how many are not, for a reason of their own
      * @param rejected those rows: the first ones, or all when asked
      * @param totals the rows of totals: not loaded
+     * @param revision the revision of the load: a change of it names it
      * @param calc the columns the file works out itself: not loaded
      * @param cut the cut that is loaded, from 1; 0 — the sheet has no cuts
      * @param otherCutRows how many rows lie in the other cuts
@@ -155,6 +157,7 @@ public class SbpLoadCheckService {
      */
     public record CheckView(
             long loadId,
+            long revision,
             String status,
             String fileName,
             @Nullable String sheet,
@@ -173,7 +176,8 @@ public class SbpLoadCheckService {
             @Nullable TotalCheck totalCheck,
             Period period,
             List<Conflict> conflicts,
-            Map<String, String> columnNames) {}
+            Map<String, String> columnNames)
+            implements Revisioned {}
 
     /** A file to hand to the browser. */
     public record Download(String fileName, byte[] content) {}
@@ -215,15 +219,18 @@ public class SbpLoadCheckService {
                 total == null ? 0 : total.bad());
     }
 
-    /** Sets where the period of the rows comes from: "header", "load" or the letters of a date column. */
-    public CheckView setPeriod(long id, @Nullable String source, @Nullable String lang, long userId) {
+    /**
+     * Sets where the period of the rows comes from: "header", "load" or the letters of a date column. The change is
+     * made from the revision the load was read at.
+     */
+    public CheckView setPeriod(long id, @Nullable String source, long revision, @Nullable String lang, long userId) {
         Subject subject = subject(files.require(id), columns.books());
         String wanted = source == null ? "" : source.strip();
         Period period = SbpCheck.period(SbpCheck.loaded(subject.columns()), null);
         if (period.options().stream().noneMatch(option -> option.source().equals(wanted))) {
             throw SbpLoadErrors.periodInvalid();
         }
-        inTransaction(userId, actor -> loads.period(id, wanted, actor.name()));
+        inTransaction(userId, actor -> SbpLoadErrors.saved(loads.period(id, wanted, revision, actor.name())));
         Subject changed = new Subject(
                 files.require(id),
                 subject.columns(),
@@ -406,6 +413,7 @@ public class SbpLoadCheckService {
                 .toList();
         return new CheckView(
                 load.id(),
+                load.revision(),
                 load.status(),
                 load.fileName(),
                 load.sheet(),

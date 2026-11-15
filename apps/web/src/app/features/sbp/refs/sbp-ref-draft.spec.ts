@@ -28,6 +28,7 @@ const column = (patch: Partial<SbpColumn>): SbpColumn => ({
 
 const row = (vals: SbpRow['vals'], labels: SbpRow['labels'] = {}): SbpRow => ({
   id: 1,
+  revision: 2,
   code: '00014',
   name: 'TEST row',
   vals,

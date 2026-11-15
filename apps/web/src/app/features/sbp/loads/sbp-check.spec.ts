@@ -23,6 +23,7 @@ const link = (patch: Partial<SbpCheckLink>): SbpCheckLink => ({
 
 const view = (patch: Partial<SbpCheckView>): SbpCheckView => ({
   loadId: 1,
+  revision: 1,
   status: 'draft',
   fileName: 'TEST.xlsx',
   sheet: 'TEST',
@@ -157,6 +158,7 @@ describe('canLoad', () => {
 describe('canOpenStep', () => {
   const load = (patch: Partial<SbpLoad>): SbpLoad => ({
     id: 1,
+    revision: 1,
     status: 'draft',
     fileName: 'TEST.xlsx',
     fileSize: 1,

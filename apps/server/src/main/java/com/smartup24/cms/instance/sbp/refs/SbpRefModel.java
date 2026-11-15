@@ -74,7 +74,7 @@ public final class SbpRefModel {
     /** A role a person added to a book; the main role is not one of these, it is {@code Ref.mainRole}. */
     public record Role(long id, long refId, String name) {}
 
-    public record Row(long id, long refId, String code, String name, Map<String, Object> vals) {}
+    public record Row(long id, long refId, String code, String name, Map<String, Object> vals, long revision) {}
 
     public record RefSummary(long id, String name, String descr, long rowCount, Instant modifiedAt, boolean archived) {}
 

@@ -5,7 +5,6 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
@@ -147,6 +146,38 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         assertThat(send(reader, post(BASE + "/" + bank + "/archive"), null).getStatus())
                 .isEqualTo(403);
         assertThat(mvc.perform(get(BASE)).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("версия записи: строку меняют от её версии — без неё 428, с устаревшей 409 и строка прежняя")
+    void rowNamesItsRevision() throws Exception {
+        Session admin = login(adminLogin);
+        long ref = createRef(admin, refBody("TEST Версии строк " + suffix, 5, false, List.of()));
+        var created = send(admin, post(BASE + "/" + ref + "/rows"), rowBody("A", "TEST первая", Map.of()));
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+        Number rowId = read(created, "$.id");
+        long revision = ((Number) read(created, "$.revision")).longValue();
+        String url = BASE + "/" + ref + "/rows/" + rowId;
+
+        assertThat(send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url), rowBody("A", "TEST без версии", Map.of()))
+                        .getStatus())
+                .as("no revision named")
+                .isEqualTo(428);
+        var saved = send(
+                admin,
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url).header("If-Match", "\"" + revision + "\""),
+                rowBody("A", "TEST вторая", Map.of()));
+        assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
+        assertThat(((Number) read(saved, "$.revision")).longValue()).isGreaterThan(revision);
+
+        var stale = send(
+                admin,
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url).header("If-Match", "\"" + revision + "\""),
+                rowBody("A", "TEST третья", Map.of()));
+        assertThat(stale.getStatus()).as("the row has moved on").isEqualTo(409);
+        assertThat((String) read(sendGet(admin, BASE + "/" + ref + "/rows", 200), "$.items[0].name"))
+                .as("a refused change changes nothing")
+                .isEqualTo("TEST вторая");
     }
 
     @Test
@@ -475,6 +506,11 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         }
         assertThat(csrf).as("XSRF-TOKEN cookie").isNotNull();
         return new Session(session, csrf);
+    }
+
+    /** A PUT from the revision the record has now, as a screen that has just read it sends. */
+    private MockHttpServletRequestBuilder put(String url) {
+        return SbpTestRequests.put(jdbc, url);
     }
 
     private MockHttpServletResponse send(Session s, MockHttpServletRequestBuilder request, Object body)

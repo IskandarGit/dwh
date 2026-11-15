@@ -2,6 +2,7 @@ package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
@@ -80,15 +81,18 @@ public class SbpRefRowService {
         return one(refId, id);
     }
 
+    /** Replaces a row from the revision it was read at. */
     @Transactional
-    public RowView update(long refId, long rowId, RowDraft draft, long userId) {
+    public RowView update(long refId, long rowId, RowDraft draft, long revision, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
         Ref ref = books.requireLive(refId);
         Row current = rows.find(refId, rowId).orElseThrow(SbpRefErrors::rowNotFound);
         RowData data = validator.check(ref, refs.columns(refId), draft, current);
         try {
-            rows.update(refId, rowId, data, actor.name());
+            if (rows.update(refId, rowId, data, revision, actor.name()) == 0) {
+                throw Revisions.conflict();
+            }
         } catch (DuplicateKeyException e) {
             throw codeTaken(data.code(), e);
         }

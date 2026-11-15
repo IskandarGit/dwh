@@ -65,7 +65,7 @@ export class SbpRefRolesComponent {
 
   protected toggle(on: boolean): void {
     this.edit.set(null);
-    this.send(this.api.setRolesOn(this.ref().id, on));
+    this.send(this.api.setRolesOn(this.ref().id, on, this.ref().lockVersion));
   }
 
   protected startAdd(): void {
@@ -93,7 +93,9 @@ export class SbpRefRolesComponent {
     if (!edit) return;
     const refId = this.ref().id;
     this.send(
-      edit.roleId === 'new' ? this.api.addRole(refId, edit.name) : this.api.renameRole(refId, edit.roleId, edit.name),
+      edit.roleId === 'new'
+        ? this.api.addRole(refId, edit.name)
+        : this.api.renameRole(refId, edit.roleId, edit.name, this.ref().lockVersion),
     );
   }
 

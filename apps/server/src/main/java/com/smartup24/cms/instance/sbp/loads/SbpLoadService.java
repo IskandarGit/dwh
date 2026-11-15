@@ -163,14 +163,17 @@ public class SbpLoadService {
                             actor.name()));
             if (scan.lastRow() > 0) {
                 Header guess = SbpHeaderGuess.guess(SbpLoadViews.head(scan), scan.merges());
-                inTransaction(userId, actor -> loads.place(id, first, guess, actor.name()));
+                inTransaction(userId, actor -> loads.place(id, first, guess, null, actor.name()));
             }
             return view(require(id), file.path());
         }
     }
 
-    /** Chooses the sheet and looks for its header; a sheet that holds nothing is refused. */
-    public LoadView chooseSheet(long id, @Nullable String sheetName, long userId) {
+    /**
+     * Chooses the sheet and looks for its header; a sheet that holds nothing is refused. The change is made from the
+     * revision the load was read at.
+     */
+    public LoadView chooseSheet(long id, @Nullable String sheetName, long revision, long userId) {
         Load load = requireDraft(id);
         String sheet = sheetName == null ? "" : sheetName;
         if (!load.sheets().contains(sheet)) {
@@ -182,16 +185,19 @@ public class SbpLoadService {
                 throw SbpLoadErrors.sheetEmpty(sheet);
             }
             Header guess = SbpHeaderGuess.guess(SbpLoadViews.head(scan), scan.merges());
-            inTransaction(userId, actor -> loads.place(id, sheet, guess, actor.name()));
+            SbpLoadErrors.saved(
+                    inTransaction(userId, actor -> loads.place(id, sheet, guess, revision, actor.name())));
             return view(require(id), file.path());
         }
     }
 
     /**
      * Sets the place of the header as a person says it: the first cell ("B3") and the last row. The header must
-     * lie on the sheet, within the rows where a header is looked for, and hold a name for at least one column.
+     * lie on the sheet, within the rows where a header is looked for, and hold a name for at least one column. The
+     * change is made from the revision the load was read at.
      */
-    public LoadView setHeader(long id, @Nullable String firstCell, @Nullable Integer lastRow, long userId) {
+    public LoadView setHeader(
+            long id, @Nullable String firstCell, @Nullable Integer lastRow, long revision, long userId) {
         Load load = requireDraft(id);
         String sheet = load.sheet();
         if (sheet == null) {
@@ -211,7 +217,10 @@ public class SbpLoadService {
             }
             // The same header said again changes nothing: what was said of the columns stays.
             if (!header.equals(load.header())) {
-                inTransaction(userId, actor -> loads.place(id, sheet, header, actor.name()));
+                SbpLoadErrors.saved(
+                        inTransaction(userId, actor -> loads.place(id, sheet, header, revision, actor.name())));
+            } else {
+                SbpLoadErrors.saved(load.revision() == revision ? 1 : 0);
             }
             return view(require(id), file.path());
         }

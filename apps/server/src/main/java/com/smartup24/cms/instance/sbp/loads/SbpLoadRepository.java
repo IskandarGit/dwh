@@ -23,7 +23,7 @@ public class SbpLoadRepository {
 
     private static final String COLUMNS = "id, status, file_id, file_name, file_sha256, file_size, sheets, sheet,"
             + " header_top, header_bottom, header_left, modified_at, columns, cut, period_source, cuts,"
-            + " form_no, origin_id, origin_kind, period_chosen, above, loaded_at";
+            + " form_no, origin_id, origin_kind, period_chosen, above, loaded_at, lock_version";
 
     private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {};
     private static final TypeReference<List<Column>> MARKUP = new TypeReference<>() {};
@@ -65,6 +65,7 @@ public class SbpLoadRepository {
      * @param periodChosen a person chose where the period comes from, not the program
      * @param above the text cells above the header as they were when the rows were loaded; null — a draft
      * @param loadedAt when the rows were loaded; null — a draft
+     * @param revision the revision a change of the load names: every change moves it on
      */
     public record Load(
             long id,
@@ -86,7 +87,8 @@ public class SbpLoadRepository {
             @Nullable String originKind,
             boolean periodChosen,
             @Nullable List<Above> above,
-            @Nullable Instant loadedAt) {
+            @Nullable Instant loadedAt,
+            long revision) {
 
         public boolean draft() {
             return STATUS_DRAFT.equals(status);
@@ -173,16 +175,18 @@ public class SbpLoadRepository {
 
     /**
      * Sets the sheet and the place of its header; a null header — the header is not set. What the columns hold is
-     * forgotten: it was said of another header.
+     * forgotten: it was said of another header. With a revision the change is made only from it: 0 — the load has
+     * moved on.
      */
-    public int place(long id, String sheet, @Nullable Header header, String actor) {
+    public int place(long id, String sheet, @Nullable Header header, @Nullable Long revision, String actor) {
         return jdbc.sql("""
                         update sbp_loads
                         set sheet = :sheet, header_top = :top, header_bottom = :bottom, header_left = :left,
                             columns = null, cut = null, period_source = null, modified_at = now(),
-                            modified_by = :actor
-                        where id = :id
+                            modified_by = :actor, lock_version = lock_version + 1
+                        where id = :id and (cast(:revision as integer) is null or lock_version = :revision)
                         """)
+                .param("revision", revision)
                 .param("id", id)
                 .param("sheet", sheet)
                 .param("top", header == null ? null : header.top() + 1)
@@ -192,13 +196,19 @@ public class SbpLoadRepository {
                 .update();
     }
 
-    /** Keeps what the columns hold and the chosen cut; null columns — back to the guess of the program. */
-    public int markup(long id, @Nullable List<Column> columns, @Nullable Integer cut, String actor) {
+    /**
+     * Keeps what the columns hold and the chosen cut; null columns — back to the guess of the program. With a
+     * revision the change is made only from it: 0 — the load has moved on.
+     */
+    public int markup(
+            long id, @Nullable List<Column> columns, @Nullable Integer cut, @Nullable Long revision, String actor) {
         return jdbc.sql("""
                         update sbp_loads
-                        set columns = cast(:columns as jsonb), cut = :cut, modified_at = now(), modified_by = :actor
-                        where id = :id
+                        set columns = cast(:columns as jsonb), cut = :cut, modified_at = now(), modified_by = :actor,
+                            lock_version = lock_version + 1
+                        where id = :id and (cast(:revision as integer) is null or lock_version = :revision)
                         """)
+                .param("revision", revision)
                 .param("id", id)
                 .param("columns", columns == null ? null : json.write(columns))
                 .param("cut", cut)
@@ -206,15 +216,19 @@ public class SbpLoadRepository {
                 .update();
     }
 
-    /** Keeps where the period of the rows comes from, as a person chose it; null — as the program chooses. */
-    public int period(long id, @Nullable String source, String actor) {
+    /**
+     * Keeps where the period of the rows comes from, as a person chose it; null — as the program chooses. The change
+     * is made only from the revision: 0 — the load has moved on.
+     */
+    public int period(long id, @Nullable String source, long revision, String actor) {
         return jdbc.sql("""
                         update sbp_loads
                         set period_source = :source, period_chosen = (status = 'loaded' and :source is not null),
-                            modified_at = now(), modified_by = :actor
-                        where id = :id
+                            modified_at = now(), modified_by = :actor, lock_version = lock_version + 1
+                        where id = :id and lock_version = :revision
                         """)
                 .param("id", id)
+                .param("revision", revision)
                 .param("source", source)
                 .param("actor", actor)
                 .update();
@@ -231,7 +245,7 @@ public class SbpLoadRepository {
                             columns = cast(:columns as jsonb), cut = :cut, cuts = cast(:cuts as jsonb),
                             period_source = :source, period_chosen = :chosen,
                             form_no = coalesce(cast(:formNo as bigint), id), above = cast(:above as jsonb),
-                            modified_at = now(), modified_by = :actor
+                            modified_at = now(), modified_by = :actor, lock_version = lock_version + 1
                         where id = :id and status = 'draft'
                         """)
                 .param("id", id)
@@ -257,6 +271,22 @@ public class SbpLoadRepository {
                 .query((rs, rowNum) -> sizes.put(rs.getLong("form_no"), rs.getInt("loads")))
                 .list();
         return sizes;
+    }
+
+    /**
+     * Moves the revision of a load on for a change kept outside its row, made from this revision: 0 — the load has
+     * moved on.
+     */
+    public int claim(long id, long revision, String actor) {
+        return jdbc.sql("""
+                        update sbp_loads
+                        set lock_version = lock_version + 1, modified_at = now(), modified_by = :actor
+                        where id = :id and lock_version = :revision
+                        """)
+                .param("id", id)
+                .param("revision", revision)
+                .param("actor", actor)
+                .update();
     }
 
     /** Holds a load till the end of the transaction, so that nobody else changes or removes it meanwhile. */
@@ -321,6 +351,7 @@ public class SbpLoadRepository {
                 rs.getString("origin_kind"),
                 rs.getBoolean("period_chosen"),
                 above == null ? null : json.read(above, ABOVE),
-                loadedAt == null ? null : loadedAt.toInstant());
+                loadedAt == null ? null : loadedAt.toInstant(),
+                rs.getLong("lock_version"));
     }
 }

@@ -64,6 +64,22 @@ public class SbpRefRoleRepository {
                 .update();
     }
 
+    /**
+     * Moves the revision of a live book on for a change of its roles made from this revision: 0 — the book has moved
+     * on.
+     */
+    public int claim(long refId, long revision, String actor) {
+        return jdbc.sql("""
+                        update sbp_refs
+                        set lock_version = lock_version + 1, modified_at = now(), modified_by = :actor
+                        where id = :id and lock_version = :revision and archived_at is null
+                        """)
+                .param("id", refId)
+                .param("revision", revision)
+                .param("actor", actor)
+                .update();
+    }
+
     /** The name of the main role of the book; an empty text means "no name". */
     public void setMainRole(long refId, String name, String actor) {
         jdbc.sql("update sbp_refs set main_role = :name, modified_at = now(), modified_by = :actor where id = :id")

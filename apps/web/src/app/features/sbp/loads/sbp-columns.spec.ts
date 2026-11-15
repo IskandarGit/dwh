@@ -40,6 +40,7 @@ const column = (letters: string, role: string, more: Partial<SbpLoadColumn> = {}
 
 const view = (columns: SbpLoadColumn[], more: Partial<SbpColumnsView> = {}): SbpColumnsView => ({
   loadId: 1,
+  revision: 1,
   changed: false,
   columns,
   dataRows: 3,

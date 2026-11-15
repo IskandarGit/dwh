@@ -209,10 +209,11 @@ export class SbpRefPageComponent {
     if (!edit || this.saving()) return;
     const request = rowRequest(edit, this.columns());
     this.saving.set(true);
+    const revision = this.rows().find((row) => row.id === edit.rowId)?.revision ?? null;
     const call =
       edit.rowId === null
         ? this.api.createRow(this.refId, request)
-        : this.api.updateRow(this.refId, edit.rowId, request);
+        : this.api.updateRow(this.refId, edit.rowId, request, revision);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (row) => {
         this.saving.set(false);

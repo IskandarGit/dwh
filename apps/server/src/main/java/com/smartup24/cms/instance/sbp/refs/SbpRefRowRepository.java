@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 public class SbpRefRowRepository {
 
-    private static final String ROW_COLUMNS = "id, ref_id, code, name, vals";
+    private static final String ROW_COLUMNS = "id, ref_id, code, name, vals, lock_version";
 
     /** Free search: the code, the name or any value of the row holds the text, case ignored. */
     private static final String SEARCH = """
@@ -139,7 +139,7 @@ public class SbpRefRowRepository {
         jdbc.sql("""
                         update sbp_ref_rows
                         set vals = jsonb_set(vals, array[cast(:key as text)], to_jsonb(cast(:newCode as text))),
-                            modified_at = now(), modified_by = :actor
+                            modified_at = now(), modified_by = :actor, lock_version = lock_version + 1
                         where ref_id = :refId and vals ->> :key = :oldCode
                         """)
                 .param("refId", refId)
@@ -165,13 +165,15 @@ public class SbpRefRowRepository {
                 .single();
     }
 
-    public int update(long refId, long rowId, RowData d, String actor) {
+    /** Replaces a row from the revision it was read at: 0 — the row has moved on. */
+    public int update(long refId, long rowId, RowData d, long revision, String actor) {
         return jdbc.sql("""
                         update sbp_ref_rows
                         set code = :code, name = :name, vals = cast(:vals as jsonb),
-                            modified_at = now(), modified_by = :actor
-                        where ref_id = :refId and id = :id
+                            modified_at = now(), modified_by = :actor, lock_version = lock_version + 1
+                        where ref_id = :refId and id = :id and lock_version = :revision
                         """)
+                .param("revision", revision)
                 .param("refId", refId)
                 .param("id", rowId)
                 .param("code", d.code())
@@ -201,6 +203,7 @@ public class SbpRefRowRepository {
                 rs.getLong("ref_id"),
                 rs.getString("code"),
                 rs.getString("name"),
-                json.readObject(rs.getString("vals")));
+                json.readObject(rs.getString("vals")),
+                rs.getLong("lock_version"));
     }
 }
