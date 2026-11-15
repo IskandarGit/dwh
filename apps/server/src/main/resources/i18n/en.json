@@ -1165,6 +1165,7 @@
   "iam.roles.area.ms_note": "Notes",
   "iam.roles.area.ms_notify": "Notifications",
   "iam.roles.area.ms_task": "Tasks and projects",
+  "iam.roles.area.sbp": "Reporting",
   "iam.roles.area.search": "Global search",
   "iam.roles.area.upl": "Data upload",
   "iam.roles.area.webhook": "Webhooks",

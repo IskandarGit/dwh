@@ -1167,6 +1167,7 @@ export const PACKAGED_RUSSIAN: Readonly<Record<string, string>> = Object.freeze(
   "iam.roles.area.ms_note": "Заметки",
   "iam.roles.area.ms_notify": "Уведомления",
   "iam.roles.area.ms_task": "Задачи и проекты",
+  "iam.roles.area.sbp": "Отчётность",
   "iam.roles.area.search": "Глобальный поиск",
   "iam.roles.area.upl": "Загрузка данных",
   "iam.roles.area.webhook": "Вебхуки",

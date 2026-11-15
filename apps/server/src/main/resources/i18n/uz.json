@@ -1165,6 +1165,7 @@
   "iam.roles.area.ms_note": "Eslatmalar",
   "iam.roles.area.ms_notify": "Bildirishnomalar",
   "iam.roles.area.ms_task": "Vazifalar va loyihalar",
+  "iam.roles.area.sbp": "Hisobotlar",
   "iam.roles.area.search": "Global qidiruv",
   "iam.roles.area.upl": "Maʼlumotlarni yuklash",
   "iam.roles.area.webhook": "Vebxuklar",
