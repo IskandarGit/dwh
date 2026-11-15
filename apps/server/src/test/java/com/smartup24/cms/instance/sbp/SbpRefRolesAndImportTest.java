@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
@@ -75,6 +74,37 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         readerLogin = "sbp-reader-" + suffix;
         createUser(adminLogin, "chief_admin");
         createUser(readerLogin, "user");
+    }
+
+    @Test
+    @DisplayName("версия записи: роль меняют от версии справочника — без неё 428, с устаревшей 409")
+    void rolesNameTheRevisionOfTheBook() throws Exception {
+        Session admin = login(adminLogin);
+        long bank = createRef(admin, "TEST Банк версий " + suffix, 5, true, List.of());
+        String roles = BASE + "/" + bank + "/roles";
+        Number revision = read(sendGet(admin, BASE + "/" + bank), "$.lockVersion");
+
+        assertThat(send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles + "/0"), Map.of("name", "TEST плательщик"))
+                        .getStatus())
+                .as("no revision named")
+                .isEqualTo(428);
+        var renamed = send(
+                admin,
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles + "/0").header("If-Match", "\"" + revision + "\""),
+                Map.of("name", "TEST плательщик"));
+        assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
+        assertThat(((Number) read(renamed, "$.lockVersion")).longValue())
+                .as("a change of a role moves the revision of the book on")
+                .isGreaterThan(revision.longValue());
+
+        var stale = send(
+                admin,
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles).header("If-Match", "\"" + revision + "\""),
+                Map.of("enabled", true));
+        assertThat(stale.getStatus()).as("the book has moved on").isEqualTo(409);
+        assertThat((Boolean) read(sendGet(admin, BASE + "/" + bank), "$.rolesOn"))
+                .as("a refused change changes nothing")
+                .isFalse();
     }
 
     @Test
@@ -243,7 +273,7 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
 
     // --- helpers
 
-    /** A workbook of two sheets: "TEST лист" with an empty first row, the header and the rows; "TEST второй" empty. */
+    /** A workbook of two sheets: the first with an empty first row, the header and the rows; the second empty. */
     private static byte[] workbook(List<String> header, List<List<Object>> rows) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Workbook book = new Workbook(out, "sbp-test", "1.0");
@@ -360,6 +390,11 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         }
         assertThat(csrf).as("XSRF-TOKEN cookie").isNotNull();
         return new Session(session, csrf);
+    }
+
+    /** A PUT from the revision the record has now, as a screen that has just read it sends. */
+    private MockHttpServletRequestBuilder put(String url) {
+        return SbpTestRequests.put(jdbc, url);
     }
 
     private MockHttpServletResponse send(Session s, MockHttpServletRequestBuilder request, Object body)

@@ -51,7 +51,8 @@ export type SMTButtonSize = 'sm' | 'md' | 'lg';
     '[class.smt-button--icon-only]': 'iconOnly()',
     '[attr.disabled]': 'nativeDisabled()',
     '[attr.aria-disabled]': 'anchorDisabled()',
-    '[attr.tabindex]': "anchorDisabled() ? '-1' : null",
+    // A link gets an explicit place in the Tab order: Safari skips links that have none.
+    '[attr.tabindex]': "anchorDisabled() ? '-1' : isAnchor ? '0' : null",
     '[attr.aria-busy]': "loading() ? 'true' : null",
   },
   template: `
@@ -90,7 +91,7 @@ export class SMTButtonComponent {
 
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
 
-  private readonly isAnchor = this.host.tagName === 'A';
+  protected readonly isAnchor = this.host.tagName === 'A';
 
   constructor() {
     // Captured on the link itself, so it runs before the click handlers bound in a template.

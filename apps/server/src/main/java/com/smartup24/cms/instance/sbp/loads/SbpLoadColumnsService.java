@@ -1,6 +1,9 @@
 package com.smartup24.cms.instance.sbp.loads;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.instance.common.web.Revisioned;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
@@ -12,6 +15,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Full;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Prepared;
@@ -22,6 +26,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefRepository;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRoleRepository;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRowRepository;
 import com.smartup24.cms.platform.api.actor.AuditActor;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -44,6 +49,21 @@ public class SbpLoadColumnsService {
             Set.of(SbpColumns.ROLE_NUM, SbpColumns.ROLE_DATE, SbpColumns.ROLE_ID, SbpColumns.ROLE_TEXT);
 
     private static final Set<Integer> UNITS = Set.of(1, 1000, 1_000_000);
+
+    /**
+     * The sheets read lately, by the file in the storage and the name of the sheet. The steps of the wizard — the
+     * columns, the check, the loading — read the same sheet one after another; a stored file never changes, so
+     * what was read once stays true. Few sheets are kept, for a short while, and the memory takes them back when
+     * it runs short.
+     */
+    private final Cache<String, Full> sheets = Caffeine.newBuilder()
+            .maximumSize(SHEETS_KEPT)
+            .expireAfterAccess(Duration.ofMinutes(SHEETS_KEPT_MINUTES))
+            .softValues()
+            .build();
+
+    private static final int SHEETS_KEPT = 3;
+    private static final int SHEETS_KEPT_MINUTES = 10;
 
     private final SbpLoadRepository loads;
     private final SbpLoadService files;
@@ -98,10 +118,12 @@ public class SbpLoadColumnsService {
      * @param totals the rows of totals: not loaded
      * @param cuts the cuts of the sheet; empty — the sheet is one piece
      * @param cut the cut that is loaded, from 1; 0 — the sheet has no cuts
+     * @param revision the revision of the load: a change of the columns names it
      * @param empty for a link column, by its letters: how many of the rows that are loaded have an empty cell in it
      */
     public record ColumnsView(
             long loadId,
+            long revision,
             boolean changed,
             List<Column> columns,
             int dataRows,
@@ -110,7 +132,8 @@ public class SbpLoadColumnsService {
             int cut,
             Map<String, Integer> empty,
             List<Conflict> conflicts,
-            List<BookOption> books) {}
+            List<BookOption> books)
+            implements Revisioned {}
 
     /** What a person changed in a column; a null field is left as it is. */
     public record ColumnEdit(
@@ -132,12 +155,12 @@ public class SbpLoadColumnsService {
             SbpBooks books = books();
             List<Column> stored = load.columns();
             List<Column> columns = known(load, sheet, books);
-            return view(load.id(), stored != null, columns, load.cut(), sheet, books);
+            return view(load.id(), load.revision(), stored != null, columns, load.cut(), sheet, books);
         });
     }
 
-    /** Applies what a person changed and keeps the columns. */
-    public ColumnsView change(long id, Edit edit, long userId) {
+    /** Applies what a person changed and keeps the columns, from the revision the load was read at. */
+    public ColumnsView change(long id, Edit edit, long revision, long userId) {
         Load load = files.requireDraft(id);
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
@@ -153,15 +176,16 @@ public class SbpLoadColumnsService {
             if (edit.cut() != null && (edit.cut() < 1 || edit.cut() > Math.max(1, cuts))) {
                 throw SbpLoadErrors.cutInvalid(Math.max(1, cuts));
             }
-            inTransaction(userId, actor -> loads.markup(id, columns, cut, actor.name()));
-            return view(id, true, columns, cut, sheet, books);
+            inTransaction(
+                    userId, actor -> SbpLoadErrors.saved(loads.markup(id, columns, cut, revision, actor.name())));
+            return view(id, revision + 1, true, columns, cut, sheet, books);
         });
     }
 
     /** Forgets what a person changed: back to the guess of the program. */
     public ColumnsView reset(long id, long userId) {
         files.requireDraft(id);
-        inTransaction(userId, actor -> loads.markup(id, null, null, actor.name()));
+        inTransaction(userId, actor -> loads.markup(id, null, null, null, actor.name()));
         return get(id);
     }
 
@@ -181,7 +205,11 @@ public class SbpLoadColumnsService {
             throw SbpLoadErrors.headerRequired();
         }
         try {
-            return Sheet.of(reader.full(file, name), header);
+            java.util.UUID fileId = load.fileId();
+            Full full = fileId == null
+                    ? reader.full(file, name)
+                    : sheets.get(fileId + "|" + name, key -> reader.full(file, name));
+            return Sheet.of(full, header);
         } catch (SbpLoadSheetReader.Unreadable unreadable) {
             RuntimeException error = SbpLoadErrors.unreadable();
             error.addSuppressed(unreadable);
@@ -333,7 +361,13 @@ public class SbpLoadColumnsService {
     }
 
     private static ColumnsView view(
-            long loadId, boolean changed, List<Column> columns, @Nullable Integer chosen, Sheet sheet, SbpBooks books) {
+            long loadId,
+            long revision,
+            boolean changed,
+            List<Column> columns,
+            @Nullable Integer chosen,
+            Sheet sheet,
+            SbpBooks books) {
         Prepared prepared = SbpTotals.prepare(columns, sheet);
         int cuts = prepared.cuts().size();
         int cut = cuts == 0 ? 0 : Math.min(Math.max(1, chosen == null ? 1 : chosen), cuts);
@@ -352,6 +386,7 @@ public class SbpLoadColumnsService {
         }
         return new ColumnsView(
                 loadId,
+                revision,
                 changed,
                 columns,
                 prepared.rows(),

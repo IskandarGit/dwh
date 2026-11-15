@@ -8,8 +8,8 @@ import { aRef, allByTestId, byTestId, permissions, settle, textOf } from '../sbp
 import { SbpRefPageComponent } from './ref-page.component';
 
 const rows = [
-  { id: 11, code: '01', name: 'TEST банк 1', vals: {} },
-  { id: 12, code: '02', name: 'TEST банк 2', vals: {} },
+  { id: 11, revision: 3, code: '01', name: 'TEST банк 1', vals: {} },
+  { id: 12, revision: 0, code: '02', name: 'TEST банк 2', vals: {} },
 ] as unknown as SbpRow[];
 
 async function render(options: { allowed?: boolean; ref?: SbpRef; query?: Record<string, string> } = {}) {
@@ -70,7 +70,7 @@ describe('SbpRefPageComponent', () => {
     byTestId(fixture, 'sbp-row-save')?.click();
     await settle(fixture);
 
-    expect(api.updateRow).toHaveBeenCalledWith(1, 11, { code: '01', name: 'TEST банк первый', vals: {} });
+    expect(api.updateRow).toHaveBeenCalledWith(1, 11, { code: '01', name: 'TEST банк первый', vals: {} }, 3);
     expect(byTestId(fixture, 'sbp-ref-notice')?.tagName).toBe('SMT-ALERT');
   });
 

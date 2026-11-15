@@ -2,6 +2,7 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.core.error.ErrorCode;
 import com.smartup24.cms.instance.common.error.ApiException;
+import com.smartup24.cms.instance.common.web.Revisions;
 import java.util.List;
 import java.util.Map;
 
@@ -120,6 +121,10 @@ public final class SbpLoadErrors {
         return ApiException.validation("error.sbp.load_origin_missing", Map.of(), List.of());
     }
 
+    public static ApiException manyReplacing(int count) {
+        return ApiException.validation("error.sbp.load_many_replacing", Map.of("n", count), List.of());
+    }
+
     public static ApiException notLoaded() {
         return ApiException.validation("error.sbp.load_not_loaded", Map.of(), List.of());
     }
@@ -138,6 +143,13 @@ public final class SbpLoadErrors {
 
     public static ApiException cursorInvalid() {
         return ApiException.validation("error.sbp.cursor_invalid", Map.of(), List.of());
+    }
+
+    /** A change that matched no row was made from a revision that is no longer the load's (409). */
+    public static void saved(int rows) {
+        if (rows == 0) {
+            throw Revisions.conflict();
+        }
     }
 
     public static ApiException limitRange(int max) {

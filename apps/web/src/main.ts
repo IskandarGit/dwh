@@ -1,9 +1,10 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { inject, provideAppInitializer } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { idempotencyKeyInterceptor } from './app/core/http/idempotency-key.interceptor';
 import { sessionExpiredInterceptor } from './app/core/http/session-expired.interceptor';
+import { tellScreenNotFetched } from './app/core/http/screen-load-error';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { I18nService } from './app/core/services/i18n.service';
@@ -13,7 +14,7 @@ import { SbpNavService } from './app/features/sbp/sbp-nav.service';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(routes, withComponentInputBinding(), withNavigationErrorHandler(tellScreenNotFetched)),
     provideHttpClient(
       withFetch(),
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),

@@ -48,6 +48,19 @@ class SchemaOrderTest {
             Map.entry("mf_record_files.record_id", "polymorphic: entity + record_id over the tables of every entity"),
             Map.entry("upl_sources.created_by", "the actor name of the foundation as text (user id or system)"),
             Map.entry("upl_sources.modified_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_refs.created_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_refs.modified_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_ref_rows.created_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_ref_rows.modified_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_ref_roles.created_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_ref_roles.modified_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_loads.created_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_loads.modified_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry("sbp_column_memos.modified_by", "the actor name of the foundation as text (user id or system)"),
+            Map.entry(
+                    "sbp_loads.file_id",
+                    "a file of the files module kept through its service, shared by loads of one content and let go"
+                            + " once the rows are loaded"),
             Map.entry(
                     "studio_automation_runs.record_id",
                     "the record a run acted on; the run log outlives a deleted record (ADR-0046)"),

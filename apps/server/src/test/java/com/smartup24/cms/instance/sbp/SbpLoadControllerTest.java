@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
@@ -153,6 +152,54 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         try (var stored = files.downloadFile(fileId)) {
             assertThat(stored.inputStream().readAllBytes()).isEqualTo(file);
         }
+    }
+
+    @Test
+    @DisplayName("версия записи: правка без версии — 428, с устаревшей — 409 и ничего не меняет, с текущей — проходит")
+    void changesNameTheRevision() throws Exception {
+        Session admin = login(adminLogin);
+        var uploaded = upload(admin, "TEST.xlsx", workbook());
+        long id = ((Number) read(uploaded, "$.id")).longValue();
+        long revision = ((Number) read(uploaded, "$.revision")).longValue();
+        assertThat(uploaded.getHeader("ETag")).isEqualTo("\"" + revision + "\"");
+        String sheetUrl = BASE + "/" + id + "/sheet";
+
+        assertThat(send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(sheetUrl), Map.of("sheet", NUMBERS))
+                        .getStatus())
+                .as("no revision named")
+                .isEqualTo(428);
+
+        var first = send(admin, plainPut(sheetUrl, revision), Map.of("sheet", NUMBERS));
+        assertThat(first.getStatus()).as(first.getContentAsString()).isEqualTo(200);
+        long moved = ((Number) read(first, "$.revision")).longValue();
+        assertThat(moved).as("a change moves the revision on").isGreaterThan(revision);
+
+        // The second screen still holds what it read before the first one saved.
+        assertThat(send(admin, plainPut(sheetUrl, revision), Map.of("sheet", MAIN)).getStatus())
+                .as("a change from a revision that is no longer the load's")
+                .isEqualTo(409);
+        assertThat((String) read(sendGet(admin, BASE + "/" + id), "$.sheet"))
+                .as("a refused change changes nothing")
+                .isEqualTo(NUMBERS);
+
+        var again = send(admin, plainPut(sheetUrl, moved), Map.of("sheet", MAIN));
+        assertThat(again.getStatus()).as(again.getContentAsString()).isEqualTo(200);
+        // The header and the columns of the sheet are changed from the revision of the load as well.
+        assertThat(send(admin, plainPut(BASE + "/" + id + "/header", moved), Map.of("firstCell", "A3", "lastRow", 4))
+                        .getStatus())
+                .isEqualTo(409);
+        assertThat(send(admin, plainPut(BASE + "/" + id + "/columns", moved), Map.of("columns", List.of()))
+                        .getStatus())
+                .isEqualTo(409);
+        var columns = sendGet(admin, BASE + "/" + id + "/columns");
+        assertThat(((Number) read(columns, "$.revision")).longValue())
+                .as("every view of the load carries its revision")
+                .isEqualTo(((Number) read(again, "$.revision")).longValue());
+    }
+
+    /** A PUT from a revision the test names itself. */
+    private static MockHttpServletRequestBuilder plainPut(String url, long revision) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url).header("If-Match", "\"" + revision + "\"");
     }
 
     @Test
@@ -380,9 +427,9 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
     // --- helpers
 
     /**
-     * Three sheets. "TEST свод": a title, a date stamp, a header of two rows with merged cells (A3:A4, B3:B4,
-     * C3:D3, E3:E4), three rows of data, and a stray value in column G without a name. "TEST числа": numbers only.
-     * "TEST пустой": nothing.
+     * Three sheets. {@link #MAIN}: a title, a date stamp, a header of two rows with merged cells (A3:A4, B3:B4,
+     * C3:D3, E3:E4), three rows of data, and a stray value in column G without a name. {@link #NUMBERS}: numbers
+     * only. {@link #EMPTY}: nothing.
      */
     @Test
     @DisplayName("проверка и загрузка: отклонённая строка с причиной, период, Excel, загрузка, пересчёт после правки справочника")
@@ -740,8 +787,26 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat((List<Integer>) read(sendGet(admin, BASE), "$.items[?(@.id == " + fifth + ")].formLoads"))
                 .containsExactly(2);
 
+        // A load two files are brought to take the place of is not removed by hand: both would be loaded next to
+        // each other with the same data.
+        long sixth = ((Number) read(uploadFor(admin, "TEST замена третья.xlsx", file, "replaceOf", fifth), "$.id"))
+                .longValue();
+        assertThat(send(admin, delete(BASE + "/" + fifth), null).getStatus())
+                .as("one file brought for the load does not hold it")
+                .isEqualTo(204);
+        assertThat(send(admin, post(BASE + "/" + sixth + "/load?lang=ru"), null).getStatus())
+                .as("the file loads as an ordinary one when its load was removed by hand")
+                .isEqualTo(200);
+        long seventh = ((Number) read(uploadFor(admin, "TEST замена 4.xlsx", file, "replaceOf", sixth), "$.id"))
+                .longValue();
+        long eighth = ((Number) read(uploadFor(admin, "TEST замена 5.xlsx", file, "replaceOf", sixth), "$.id"))
+                .longValue();
+        assertRefused(send(admin, delete(BASE + "/" + sixth), null), "error.sbp.load_many_replacing");
+        assertThat(send(admin, delete(BASE + "/" + eighth), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + sixth), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(BASE + "/" + seventh), null).getStatus()).isEqualTo(204);
+
         assertThat(send(admin, delete(BASE + "/" + first), null).getStatus()).isEqualTo(204);
-        assertThat(send(admin, delete(BASE + "/" + fifth), null).getStatus()).isEqualTo(204);
     }
 
     @Test
@@ -922,6 +987,11 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         }
         assertThat(csrf).as("XSRF-TOKEN cookie").isNotNull();
         return new Session(session, csrf);
+    }
+
+    /** A PUT from the revision the record has now, as a screen that has just read it sends. */
+    private MockHttpServletRequestBuilder put(String url) {
+        return SbpTestRequests.put(jdbc, url);
     }
 
     private MockHttpServletResponse send(Session s, MockHttpServletRequestBuilder request, Object body)

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Signal,
   TemplateRef,
   computed,
@@ -42,6 +43,9 @@ import {
  * here a load is opened, removed, replaced by a corrected file or continued by a file for a new period. The files
  * whose rows are not loaded yet are listed apart, as unfinished.
  */
+/** The width of the table of loads in pixels when its columns stand at their narrow widths; from it on they share. */
+const TABLE_WIDTH = 945;
+
 @Component({
   selector: 'app-sbp-data-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +62,8 @@ import {
   ],
   templateUrl: './data-list.component.html',
   styleUrl: '../sbp.css',
+  // A block of its own: the width of the place for the table is measured on it.
+  host: { style: 'display: block' },
 })
 export class SbpDataListComponent {
   private readonly api = inject(SbpLoadsApiService);
@@ -80,6 +86,9 @@ export class SbpDataListComponent {
   protected readonly loaded = signal(false);
   protected readonly errors = signal<string[]>([]);
 
+  /** There is room for the table of loads to stand whole. */
+  protected readonly wide = signal(true);
+
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly drafts = computed(() => this.items().filter((item) => item.status === 'draft'));
   protected readonly loads = computed(() => this.items().filter((item) => item.status !== 'draft'));
@@ -91,14 +100,20 @@ export class SbpDataListComponent {
     ariaLabel: this.i18n.translate('sbp.nav.data'),
     layout: 'fit',
     columns: {
-      // Widths in pixels: on a narrow screen (a tablet held upright) the table scrolls sideways instead of
-      // squeezing its columns to a few letters a line.
-      file: { ...this.column('sbp.data.col.file', this.fileCell), width: '230px' },
-      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: '150px' },
-      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: '160px' },
-      period: { ...this.column('sbp.data.col.period', this.periodCell), width: '140px' },
-      check: { ...this.column('sbp.data.col.check', this.checkCell), width: '140px' },
-      actions: { ...this.column('sbp.struct.col.actions', this.actionsCell), width: '310px', align: 'right' },
+      // Where the table has room the columns share its whole width: nothing is left empty at the right and the
+      // mark of the check is not cut; the buttons of a row stand in one line once the screen is wide enough for
+      // it, and in two lines before that. Where the table has no room (a tablet) every column keeps a width in
+      // pixels and the table scrolls sideways instead of squeezing its columns to a few letters a line.
+      file: { ...this.column('sbp.data.col.file', this.fileCell), width: this.width('17%', '190px') },
+      belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: this.width('12%', '130px') },
+      rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: this.width('13%', '135px') },
+      period: { ...this.column('sbp.data.col.period', this.periodCell), width: this.width('11%', '125px') },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: this.width('17%', '165px') },
+      actions: {
+        ...this.column('sbp.struct.col.actions', this.actionsCell),
+        width: this.width('30%', '200px'),
+        align: 'right',
+      },
     },
     columnsOrder: ['file', 'belongs', 'rows', 'period', 'check', 'actions'],
   }));
@@ -122,6 +137,11 @@ export class SbpDataListComponent {
 
   constructor() {
     this.reload();
+    if (typeof ResizeObserver !== 'function') return;
+    // The place for the table, not the window: the side menu may be folded or open.
+    const place = new ResizeObserver(([entry]) => this.wide.set(entry.contentRect.width >= TABLE_WIDTH));
+    place.observe(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    this.destroyRef.onDestroy(() => place.disconnect());
   }
 
   protected when(item: SbpLoadItem): string {
@@ -192,6 +212,11 @@ export class SbpDataListComponent {
         next: () => this.reload(),
         error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
       });
+  }
+
+  /** The width of a column: a share of the table on a wide screen, pixels on a narrow one. */
+  private width(share: string, pixels: string): string {
+    return this.wide() ? share : pixels;
   }
 
   private column(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<SbpLoadItem> {

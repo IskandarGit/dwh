@@ -5,7 +5,14 @@
     [count]="store.loaded() ? store.refs().length : null"
   >
     @if (canCreate()) {
-      <a smt-button smtVariant="primary" smtIcon="add" routerLink="/sbp/refs/new" data-testid="sbp-refs-new">
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="primary"
+        smtIcon="add"
+        routerLink="/sbp/refs/new"
+        data-testid="sbp-refs-new"
+      >
         {{ 'sbp.nav.ref_new' | t }}
       </a>
     }
@@ -41,13 +48,13 @@
     <span class="material-symbols-outlined sbp-empty__icon" aria-hidden="true">menu_book</span>
     <p class="sbp-empty__text" data-testid="sbp-refs-empty">{{ 'sbp.refs.empty' | t }}</p>
     @if (canCreate()) {
-      <a smt-button smtVariant="primary" routerLink="/sbp/refs/new">{{ 'sbp.nav.ref_new' | t }}</a>
+      <a tabindex="0" smt-button smtVariant="primary" routerLink="/sbp/refs/new">{{ 'sbp.nav.ref_new' | t }}</a>
     }
   </div>
 </ng-template>
 <ng-template #nameCell let-item>
   <span data-testid="sbp-refs-row">
-    <a class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
+    <a tabindex="0" class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
   </span>
 </ng-template>
 <ng-template #descrCell let-item>
@@ -58,7 +65,7 @@
 </ng-template>
 <ng-template #archiveNameCell let-item>
   <span data-testid="sbp-refs-archive-row">
-    <a class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
+    <a tabindex="0" class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
   </span>
 </ng-template>
 <ng-template #archiveActionsCell let-item>

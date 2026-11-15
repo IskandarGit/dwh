@@ -15,6 +15,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpSheet;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import java.time.Instant;
 import java.util.List;
+import com.smartup24.cms.instance.common.web.Revisioned;
 import org.jspecify.annotations.Nullable;
 
 /** Requests and responses of the data load API. */
@@ -186,21 +187,25 @@ public final class SbpLoadDtos {
      * @param sheets the names of the sheets of the file, in its order
      * @param sheet the chosen sheet; null — none chosen yet
      * @param origin the load the file is brought for: to take its place or as its new period
+     * @param revision the revision of the load: a change of it names it in If-Match
      */
     public record LoadResponse(
             long id,
+            long revision,
             String status,
             String fileName,
             long fileSize,
             List<String> sheets,
             @Nullable String sheet,
             @Nullable SheetResponse sheetView,
-            @Nullable Origin origin) {
+            @Nullable Origin origin)
+            implements Revisioned {
 
         public static LoadResponse of(LoadView view, @Nullable Origin origin) {
             Load load = view.load();
             return new LoadResponse(
                     load.id(),
+                    load.revision(),
                     load.status(),
                     load.fileName(),
                     load.fileSize(),

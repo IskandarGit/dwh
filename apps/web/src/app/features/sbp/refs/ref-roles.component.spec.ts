@@ -43,7 +43,7 @@ describe('SbpRefRolesComponent', () => {
     fixture.debugElement.query(By.css('smt-switch')).triggerEventHandler('smtUserChange', true);
     fixture.detectChanges();
 
-    expect(api.setRolesOn).toHaveBeenCalledWith(1, true);
+    expect(api.setRolesOn).toHaveBeenCalledWith(1, true, 1);
     expect(changed.length).toBe(1);
   });
 

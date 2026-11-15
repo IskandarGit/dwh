@@ -28,6 +28,7 @@ const view = (header: SbpHeaderPlace | null, guess: SbpHeaderPlace | null): SbpS
 
 const load = (sheet: string | null, sheetView: SbpSheetView | null): SbpLoad => ({
   id: 1,
+  revision: 1,
   status: 'draft',
   fileName: 'TEST.xlsx',
   fileSize: 10,

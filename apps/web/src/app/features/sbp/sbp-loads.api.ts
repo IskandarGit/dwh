@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { KeysetPage } from '@core/models/common.models';
 import { SbpHttp } from './sbp-http';
 
@@ -88,6 +88,8 @@ export interface SbpCardColumn {
 /** The card of a loaded load: what it holds and what the whole file belongs to. */
 export interface SbpLoadCard {
   loadId: number;
+  /** The revision of the load: a change of it is made from it (If-Match). */
+  revision: number;
   fileName: string;
   sheet: string | null;
   loadedAt?: string | null;
@@ -162,6 +164,8 @@ export interface SbpSheetView {
 /** A load with its file and, when a sheet is chosen, the sheet. */
 export interface SbpLoad {
   id: number;
+  /** The revision of the load: a change of it is made from it (If-Match). */
+  revision: number;
   status: SbpLoadStatus;
   fileName: string;
   fileSize: number;
@@ -243,6 +247,8 @@ export interface SbpBookOption {
 
 export interface SbpColumnsView {
   loadId: number;
+  /** The revision of the load: a change of it is made from it (If-Match). */
+  revision: number;
   /** A person changed the guess of the program. */
   changed: boolean;
   columns: SbpLoadColumn[];
@@ -339,6 +345,8 @@ export interface SbpPeriodOption {
 /** The check of the rows of a load: what is loaded, what is not and why. */
 export interface SbpCheckView {
   loadId: number;
+  /** The revision of the load: a change of it is made from it (If-Match). */
+  revision: number;
   status: SbpLoadStatus;
   fileName: string;
   sheet: string | null;
@@ -366,10 +374,27 @@ export interface SbpCheckView {
 const LOADS = '/sbp/loads';
 const LIST_LIMIT = 1000;
 
-/** The data load API of module sbp. Errors are shown by the screen, next to what caused them. */
+/**
+ * The data load API of module sbp. Errors are shown by the screen, next to what caused them.
+ *
+ * A change of a load is made from the revision the load was last read at: every answer about a load carries its
+ * revision, the service keeps the newest one per load and names it in `If-Match`. When somebody else changed the
+ * load since, the server refuses the change (409) and the screen shows the refusal.
+ */
 @Injectable({ providedIn: 'root' })
 export class SbpLoadsApiService {
   private readonly api = inject(SbpHttp);
+  private readonly revisions = new Map<number, number>();
+
+  /** Remembers the revision an answer about a load carries. */
+  private seen<T extends { revision: number }>(id: number): (source: Observable<T>) => Observable<T> {
+    return tap((answer) => this.revisions.set(id, answer.revision));
+  }
+
+  /** The options of a change of a load: no common error toast, and the revision the load was last read at. */
+  private from(id: number): { notifyError: false; ifMatch: number | null } {
+    return { notifyError: false, ifMatch: this.revisions.get(id) ?? null };
+  }
 
   /** The loads, the newest first, in one page. */
   list(): Observable<SbpLoadItem[]> {
@@ -379,7 +404,7 @@ export class SbpLoadsApiService {
   }
 
   get(id: number): Observable<SbpLoad> {
-    return this.api.get<SbpLoad>(`${LOADS}/${id}`, undefined, { notifyError: false });
+    return this.api.get<SbpLoad>(`${LOADS}/${id}`, undefined, { notifyError: false }).pipe(this.seen(id));
   }
 
   /**
@@ -390,12 +415,14 @@ export class SbpLoadsApiService {
     const form = new FormData();
     form.append('file', file);
     if (origin) form.append(origin.kind === 'replace' ? 'replaceOf' : 'periodOf', String(origin.id));
-    return this.api.post<SbpLoad>(LOADS, form, { notifyError: false });
+    return this.api
+      .post<SbpLoad>(LOADS, form, { notifyError: false })
+      .pipe(tap((load) => this.revisions.set(load.id, load.revision)));
   }
 
   /** The card of a loaded load. */
   card(id: number): Observable<SbpLoadCard> {
-    return this.api.get<SbpLoadCard>(`${LOADS}/${id}/card`, undefined, { notifyError: false });
+    return this.api.get<SbpLoadCard>(`${LOADS}/${id}/card`, undefined, { notifyError: false }).pipe(this.seen(id));
   }
 
   /** The first rows of a book to choose a key from. */
@@ -407,56 +434,56 @@ export class SbpLoadsApiService {
 
   /** Says that the whole file belongs to the row of the book with this code. */
   setKey(id: number, bookId: number, code: string): Observable<SbpLoadCard> {
-    return this.api.put<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { code }, { notifyError: false });
+    return this.api.put<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { code }, this.from(id)).pipe(this.seen(id));
   }
 
   /** Takes the key of a book away; the program does not set it by itself again. */
   clearKey(id: number, bookId: number): Observable<SbpLoadCard> {
-    return this.api.delete<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { notifyError: false });
+    return this.api.delete<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { notifyError: false }).pipe(this.seen(id));
   }
 
   chooseSheet(id: number, sheet: string): Observable<SbpLoad> {
-    return this.api.put<SbpLoad>(`${LOADS}/${id}/sheet`, { sheet }, { notifyError: false });
+    return this.api.put<SbpLoad>(`${LOADS}/${id}/sheet`, { sheet }, this.from(id)).pipe(this.seen(id));
   }
 
   setHeader(id: number, firstCell: string, lastRow: number | null): Observable<SbpLoad> {
-    return this.api.put<SbpLoad>(`${LOADS}/${id}/header`, { firstCell, lastRow }, { notifyError: false });
+    return this.api.put<SbpLoad>(`${LOADS}/${id}/header`, { firstCell, lastRow }, this.from(id)).pipe(this.seen(id));
   }
 
   /** What every column of the chosen sheet holds: as a person left it, or as the program guesses. */
   columns(id: number): Observable<SbpColumnsView> {
-    return this.api.get<SbpColumnsView>(`${LOADS}/${id}/columns`, undefined, { notifyError: false });
+    return this.api
+      .get<SbpColumnsView>(`${LOADS}/${id}/columns`, undefined, { notifyError: false })
+      .pipe(this.seen(id));
   }
 
   changeColumns(id: number, columns: SbpColumnChange[], cut?: number): Observable<SbpColumnsView> {
-    return this.api.put<SbpColumnsView>(`${LOADS}/${id}/columns`, { columns, cut }, { notifyError: false });
+    return this.api.put<SbpColumnsView>(`${LOADS}/${id}/columns`, { columns, cut }, this.from(id)).pipe(this.seen(id));
   }
 
   /** Forgets what a person changed: back to the guess of the program. */
   resetColumns(id: number): Observable<SbpColumnsView> {
-    return this.api.delete<SbpColumnsView>(`${LOADS}/${id}/columns`, { notifyError: false });
+    return this.api.delete<SbpColumnsView>(`${LOADS}/${id}/columns`, { notifyError: false }).pipe(this.seen(id));
   }
 
   /** The check of the rows; `all` — with every row that is not loaded, not the first ones only. */
   check(id: number, lang: string, all = false): Observable<SbpCheckView> {
-    return this.api.get<SbpCheckView>(`${LOADS}/${id}/check`, { lang, all }, { notifyError: false });
+    return this.api
+      .get<SbpCheckView>(`${LOADS}/${id}/check`, { lang, all }, { notifyError: false })
+      .pipe(this.seen(id));
   }
 
   setPeriod(id: number, source: string, lang: string): Observable<SbpCheckView> {
-    return this.api.put<SbpCheckView>(
-      `${LOADS}/${id}/period?lang=${encodeURIComponent(lang)}`,
-      { source },
-      { notifyError: false },
-    );
+    return this.api
+      .put<SbpCheckView>(`${LOADS}/${id}/period?lang=${encodeURIComponent(lang)}`, { source }, this.from(id))
+      .pipe(this.seen(id));
   }
 
   /** Loads the rows: after that the load cannot be set up anew. */
   loadRows(id: number, lang: string): Observable<SbpCheckView> {
-    return this.api.post<SbpCheckView>(
-      `${LOADS}/${id}/load?lang=${encodeURIComponent(lang)}`,
-      {},
-      { notifyError: false },
-    );
+    return this.api
+      .post<SbpCheckView>(`${LOADS}/${id}/load?lang=${encodeURIComponent(lang)}`, {}, { notifyError: false })
+      .pipe(this.seen(id));
   }
 
   /** The rows that are not loaded as an Excel file. */

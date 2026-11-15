@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.api;
 
 import com.smartup24.cms.instance.common.annotation.RequiresPermission;
+import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.api.SbpRefDtos.RefResponse;
 import com.smartup24.cms.instance.sbp.api.SbpRefDtos.RoleRequest;
@@ -8,12 +9,14 @@ import com.smartup24.cms.instance.sbp.api.SbpRefDtos.RolesOnRequest;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -46,9 +49,12 @@ public class SbpRefRoleController {
     @PutMapping
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<RefResponse> setRolesOn(
-            @PathVariable long refId, @Valid @RequestBody RolesOnRequest request) {
+            @PathVariable long refId,
+            @Valid @RequestBody RolesOnRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
         boolean on = Boolean.TRUE.equals(request.enabled());
-        return ResponseEntity.ok(RefResponse.of(service.setRolesOn(refId, on, SbpRefController.userId())));
+        return ResponseEntity.ok(RefResponse.of(
+                service.setRolesOn(refId, on, Revisions.required(ifMatch), SbpRefController.userId())));
     }
 
     @Operation(
@@ -57,9 +63,12 @@ public class SbpRefRoleController {
     @PutMapping("/{roleId}")
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<RefResponse> rename(
-            @PathVariable long refId, @PathVariable long roleId, @Valid @RequestBody RoleRequest request) {
-        return ResponseEntity.ok(
-                RefResponse.of(service.rename(refId, roleId, request.name(), SbpRefController.userId())));
+            @PathVariable long refId,
+            @PathVariable long roleId,
+            @Valid @RequestBody RoleRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(RefResponse.of(service.rename(
+                refId, roleId, request.name(), Revisions.required(ifMatch), SbpRefController.userId())));
     }
 
     @Operation(

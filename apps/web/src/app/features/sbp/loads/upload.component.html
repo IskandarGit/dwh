@@ -1,12 +1,12 @@
 <div class="sbp-page sbp-wizard" data-testid="sbp-upload">
   <nav class="sbp-crumbs" aria-label="breadcrumb">
-    <a class="sbp-link" routerLink="/sbp/data">{{ 'sbp.nav.data' | t }}</a>
+    <a tabindex="0" class="sbp-link" routerLink="/sbp/data">{{ 'sbp.nav.data' | t }}</a>
     <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
     <span class="sbp-crumbs__current">{{ 'sbp.upload.title' | t }}</span>
   </nav>
 
   <ui-page-header [title]="'sbp.upload.title' | t" [subtitle]="load()?.fileName ?? ''">
-    <a smt-button smtVariant="ghost" smtIcon="close" routerLink="/sbp/data" data-testid="sbp-upload-close">
+    <a tabindex="0" smt-button smtVariant="ghost" smtIcon="close" routerLink="/sbp/data" data-testid="sbp-upload-close">
       {{ 'common.close' | t }}
     </a>
   </ui-page-header>
@@ -220,7 +220,7 @@
 
   <div class="sbp-wizard__actions" data-testid="sbp-upload-actions">
     @if (isLoaded()) {
-      <a smt-button smtVariant="primary" routerLink="/sbp/data" data-testid="sbp-upload-to-list">
+      <a tabindex="0" smt-button smtVariant="primary" routerLink="/sbp/data" data-testid="sbp-upload-to-list">
         {{ 'sbp.check.to_list' | t }}
       </a>
     } @else {

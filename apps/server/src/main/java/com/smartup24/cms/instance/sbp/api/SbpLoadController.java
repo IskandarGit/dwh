@@ -3,6 +3,7 @@ package com.smartup24.cms.instance.sbp.api;
 import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.annotation.RequiresPermission;
 import com.smartup24.cms.instance.common.web.Created;
+import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.ColumnsRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.HeaderRequest;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -122,8 +124,12 @@ public class SbpLoadController {
                     + "refused.")
     @PutMapping("/{id}/sheet")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
-    public ResponseEntity<LoadResponse> chooseSheet(@PathVariable long id, @RequestBody SheetRequest request) {
-        return ResponseEntity.ok(response(service.chooseSheet(id, request.sheet(), SbpRefController.userId())));
+    public ResponseEntity<LoadResponse> chooseSheet(
+            @PathVariable long id,
+            @RequestBody SheetRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(response(
+                service.chooseSheet(id, request.sheet(), Revisions.required(ifMatch), SbpRefController.userId())));
     }
 
     @Operation(
@@ -132,9 +138,12 @@ public class SbpLoadController {
                     + "above and the columns to the left do not go into the load.")
     @PutMapping("/{id}/header")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
-    public ResponseEntity<LoadResponse> setHeader(@PathVariable long id, @RequestBody HeaderRequest request) {
-        return ResponseEntity.ok(
-                response(service.setHeader(id, request.firstCell(), request.lastRow(), SbpRefController.userId())));
+    public ResponseEntity<LoadResponse> setHeader(
+            @PathVariable long id,
+            @RequestBody HeaderRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(response(service.setHeader(
+                id, request.firstCell(), request.lastRow(), Revisions.required(ifMatch), SbpRefController.userId())));
     }
 
     @Operation(
@@ -154,8 +163,12 @@ public class SbpLoadController {
                     + "A link that turns to another book gets its settings anew by the values of the file.")
     @PutMapping("/{id}/columns")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
-    public ResponseEntity<ColumnsView> changeColumns(@PathVariable long id, @RequestBody ColumnsRequest request) {
-        return ResponseEntity.ok(columns.change(id, request.edit(), SbpRefController.userId()));
+    public ResponseEntity<ColumnsView> changeColumns(
+            @PathVariable long id,
+            @RequestBody ColumnsRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(
+                columns.change(id, request.edit(), Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(
@@ -191,8 +204,10 @@ public class SbpLoadController {
     public ResponseEntity<CheckView> setPeriod(
             @PathVariable long id,
             @RequestBody PeriodRequest request,
-            @RequestParam(required = false) @Nullable String lang) {
-        return ResponseEntity.ok(checks.setPeriod(id, request.source(), lang, SbpRefController.userId()));
+            @RequestParam(required = false) @Nullable String lang,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(checks.setPeriod(
+                id, request.source(), Revisions.required(ifMatch), lang, SbpRefController.userId()));
     }
 
     @Operation(
@@ -255,8 +270,12 @@ public class SbpLoadController {
     @PutMapping("/{id}/keys/{bookId}")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<CardView> setKey(
-            @PathVariable long id, @PathVariable long bookId, @RequestBody KeyRequest request) {
-        return ResponseEntity.ok(cards.setKey(id, bookId, request.code(), SbpRefController.userId()));
+            @PathVariable long id,
+            @PathVariable long bookId,
+            @RequestBody KeyRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(
+                cards.setKey(id, bookId, request.code(), Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(

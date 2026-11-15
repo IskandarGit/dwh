@@ -56,9 +56,12 @@ class PlatformModulesReservedTest {
 
     /**
      * Business modules of this repository that sit among the server's packages or built-in manifests and may receive
-     * delivered forms, each with the reason it is not a platform module. Empty today.
+     * delivered forms, each with the reason it is not a platform module.
      */
-    private static final Map<String, String> BUSINESS_MODULES = Map.of();
+    private static final Map<String, String> BUSINESS_MODULES = Map.of(
+            "sbp",
+            "reporting of one customer kind (reference books, data loads, reports): built on the platform, not a"
+                    + " part of it");
 
     /** Named permission areas of modules under the {@code ms} prefix (PermissionAreas). */
     private static final Set<String> NAMED_AREAS = Set.of("notes", "notify", "tasks");
