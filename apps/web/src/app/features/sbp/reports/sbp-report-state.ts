@@ -3,6 +3,7 @@ import {
   SbpFieldView,
   SbpPeriodKind,
   SbpReportSpec,
+  SbpScreenView,
   SbpShelf,
   SbpSpecField,
   SbpSpecFilter,
@@ -236,6 +237,11 @@ export function setCodes(spec: SbpReportSpec, at: number, codes: string[]): SbpR
 
 export function setRange(spec: SbpReportSpec, at: number, from: string, to: string): SbpReportSpec {
   return withItem<SbpSpecFilter>(spec, 'filters', at, (filter) => ({ ...filter, from: from.trim(), to: to.trim() }));
+}
+
+/** The revision a load had when the report shown was counted: a change of the load from the report names it. */
+export function shownRevision(view: SbpScreenView | null, loadId: number): number | null {
+  return view?.sources.list.find((one) => one.loadId === loadId)?.revision ?? null;
 }
 
 export function setPeriodKind(spec: SbpReportSpec, periodKind: SbpPeriodKind): SbpReportSpec {

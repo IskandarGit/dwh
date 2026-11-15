@@ -120,8 +120,12 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         assertThat((Boolean) read(fresh, "$.roles[0].main")).isTrue();
         assertThat((String) read(fresh, "$.roles[0].name")).isEmpty();
 
+        Number beforeRole = read(fresh, "$.lockVersion");
         var added = send(admin, post(roles), Map.of("name", " TEST получатель "));
         assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(200);
+        assertThat(((Number) read(added, "$.lockVersion")).longValue())
+                .as("a role added moves the revision of the book on: a screen that read it before is told so")
+                .isGreaterThan(beforeRole.longValue());
         assertThat((Boolean) read(added, "$.rolesOn")).as("adding a role switches roles on").isTrue();
         assertThat((String) read(added, "$.roles[1].name")).isEqualTo("TEST получатель");
         Number roleId = read(added, "$.roles[1].id");
@@ -154,8 +158,12 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
 
         assertThat(send(admin, delete(roles + "/0"), null).getStatus()).isEqualTo(409);
         assertThat(send(admin, delete(roles + "/999999999"), null).getStatus()).isEqualTo(404);
+        Number beforeRemoval = read(sendGet(admin, BASE + "/" + bank), "$.lockVersion");
         var removed = send(admin, delete(roles + "/" + roleId), null);
         assertThat(removed.getStatus()).as(removed.getContentAsString()).isEqualTo(200);
+        assertThat(((Number) read(removed, "$.lockVersion")).longValue())
+                .as("a role removed moves the revision of the book on")
+                .isGreaterThan(beforeRemoval.longValue());
         assertThat((List<?>) read(removed, "$.roles")).hasSize(1);
     }
 

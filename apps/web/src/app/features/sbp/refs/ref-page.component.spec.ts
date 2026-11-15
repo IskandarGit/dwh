@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SMTModalService } from '@shared/ui-kit/components/modal';
 import { SbpRef, SbpRefsApiService, SbpRow } from '../sbp-refs.api';
@@ -110,5 +110,26 @@ describe('SbpRefPageComponent', () => {
     const { fixture } = await render({ ref: aRef({ archived: true }) });
 
     expect(byTestId(fixture, 'sbp-ref-archived')?.tagName).toBe('SMT-BADGE');
+  });
+
+  it('closes the form and reads the rows anew when the row was changed elsewhere', async () => {
+    const { fixture, api } = await render();
+    api.updateRow.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 409, code: 'revision_conflict', detail: 'changed elsewhere' })),
+    );
+    const read = api.rows.mock.calls.length;
+
+    allByTestId(fixture, 'sbp-row')[0].click();
+    fixture.detectChanges();
+    const name = byTestId(fixture, 'sbp-row-name-input') as HTMLInputElement;
+    name.value = 'TEST банк первый';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    byTestId(fixture, 'sbp-row-save')?.click();
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-row-name-input')).toBeNull();
+    expect(api.rows.mock.calls.length).toBe(read + 1);
+    expect(textOf(byTestId(fixture, 'sbp-ref-notice'))).toContain('changed elsewhere');
+    expect(textOf(byTestId(fixture, 'sbp-ref-notice'))).toContain('sbp.common.stale_refreshed');
   });
 });

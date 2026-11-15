@@ -86,4 +86,21 @@ describe('SbpLoadsApiService', () => {
       { notifyError: false, ifMatch: 6 },
     );
   });
+
+  it('names the revision when the rows are loaded, a key is taken away and the columns are reset', async () => {
+    const http = {
+      post: vi.fn(() => of({ revision: 5 })),
+      delete: vi.fn(() => of(aCard({ revision: 6 }))),
+    };
+    const api = setup(http);
+
+    api.readAt(7, 4);
+    await firstValueFrom(api.loadRows(7, 'ru'));
+    await firstValueFrom(api.clearKey(7, 2));
+    await firstValueFrom(api.resetColumns(7));
+
+    expect(http.post).toHaveBeenCalledWith('/sbp/loads/7/load?lang=ru', {}, { notifyError: false, ifMatch: 4 });
+    expect(http.delete).toHaveBeenNthCalledWith(1, '/sbp/loads/7/keys/2', { notifyError: false, ifMatch: 5 });
+    expect(http.delete).toHaveBeenNthCalledWith(2, '/sbp/loads/7/columns', { notifyError: false, ifMatch: 6 });
+  });
 });

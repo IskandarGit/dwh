@@ -10,7 +10,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /**
  * Requests of the tests of module sbp. A change of a load, of a row of a book or of the roles of a book names the
  * revision it is made from; the tests that are not about revisions make a change as a screen that has just read
- * the record does — from the revision the record has now.
+ * the record does — from the revision the record has now. A request that names no record of these (a load removed,
+ * a role added) goes as it is.
  */
 public final class SbpTestRequests {
 
@@ -22,7 +23,21 @@ public final class SbpTestRequests {
 
     /** A PUT from the revision the record has now; a book itself names its revision in the body. */
     public static MockHttpServletRequestBuilder put(JdbcClient jdbc, String url) {
-        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.put(url);
+        return fromNow(jdbc, url, MockMvcRequestBuilders.put(url));
+    }
+
+    /** A POST from the revision the record has now: the rows of a load are loaded from the revision of the load. */
+    public static MockHttpServletRequestBuilder post(JdbcClient jdbc, String url) {
+        return fromNow(jdbc, url, MockMvcRequestBuilders.post(url));
+    }
+
+    /** A DELETE from the revision the record has now: a key of a load taken away, its columns reset. */
+    public static MockHttpServletRequestBuilder delete(JdbcClient jdbc, String url) {
+        return fromNow(jdbc, url, MockMvcRequestBuilders.delete(url));
+    }
+
+    private static MockHttpServletRequestBuilder fromNow(
+            JdbcClient jdbc, String url, MockHttpServletRequestBuilder request) {
         String table = null;
         Matcher id = LOAD.matcher(url);
         if (id.find()) {

@@ -59,7 +59,9 @@ public class SbpLoadForms {
      */
     public void loaded(
             Load load, List<Column> columns, List<Above> above, @Nullable Load origin, SbpBooks books, String actor) {
-        extras.saveMemo(sha256(SbpColumns.signature(columns)), columns, actor);
+        // The memory outlives the load: it keeps what a person set in the columns and none of the values of the file.
+        List<Column> settings = columns.stream().map(Column::withoutExamples).toList();
+        extras.saveMemo(sha256(SbpColumns.signature(columns)), settings, actor);
         if (origin != null) {
             extras.copyKeys(origin.id(), load.id());
             if (SbpLoadRepository.ORIGIN_REPLACE.equals(load.originKind())) {

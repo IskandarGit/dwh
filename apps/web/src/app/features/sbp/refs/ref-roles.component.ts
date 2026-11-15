@@ -3,14 +3,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
-import { TranslatePipe } from '@core/services/i18n.service';
+import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSwitchComponent } from '@shared/ui-kit/components/forms/switch';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { SbpRef, SbpRefsApiService, SbpRole } from '../sbp-refs.api';
-import { problemLines } from './sbp-ref-draft';
+import { isStale, problemLines, staleLines } from './sbp-ref-draft';
 
 const NAME_MAX = 60;
 
@@ -42,6 +42,7 @@ interface RoleEdit {
 })
 export class SbpRefRolesComponent {
   private readonly api = inject(SbpRefsApiService);
+  private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly ref = input.required<SbpRef>();
@@ -117,7 +118,23 @@ export class SbpRefRolesComponent {
       error: (problem: ProblemDetail) => {
         this.saving.set(false);
         this.errors.set(problemLines(problem));
+        if (isStale(problem)) this.readAnew(problem);
       },
     });
+  }
+
+  /** The book was changed elsewhere: it is read anew and handed to the page, and the refusal stays in view. */
+  private readAnew(problem: ProblemDetail): void {
+    this.api
+      .get(this.ref().id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ref) => {
+          this.edit.set(null);
+          this.changed.emit(ref);
+          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+        },
+        error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
+      });
   }
 }

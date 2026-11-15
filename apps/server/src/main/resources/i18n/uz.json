@@ -4606,6 +4606,7 @@
   "sbp.reports.ui.saved_note": "«{name}» hisoboti saqlandi: u «Saqlangan hisobotlar» ro'yxatida va sahifa yangilangandan keyin ham ochiladi",
   "sbp.reports.ui.deleted_note": "«{name}» hisoboti o'chirildi; uning maketi ekranda qoldi",
   "sbp.reports.ui.delete_confirm": "«{name}» hisoboti o'chirilsinmi?",
+  "sbp.common.stale_refreshed": "Ekrandagi ma'lumotlar yangilandi — ularni tekshirib, o'zgartirishni takrorlang",
   "sbp.common.yes": "ha",
   "sbp.common.no": "yo'q",
   "sbp.common.not_saved": "Saqlanmadi:",

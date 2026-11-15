@@ -146,6 +146,43 @@ export function structureRequest(draft: SbpStructureDraft, lockVersion?: number)
 }
 
 /** The reasons a save was refused, one line each, as the server worded them. */
+/** A change was refused because the record is no longer at the revision the screen read it at. */
+export function isStale(problem: ProblemDetail): boolean {
+  return (
+    problem.status === 409 && (problem.code === 'revision_conflict' || problem.messageKey === 'error.sbp.stale_version')
+  );
+}
+
+/** The refusal of a stale change in the words of the server, and that the screen has read the record anew. */
+export function staleLines(problem: ProblemDetail, refreshed: string): string[] {
+  return [...problemLines(problem), refreshed];
+}
+
+/** The same in one line, for a notice above a table. */
+export function staleText(problem: ProblemDetail, refreshed: string): string {
+  return staleLines(problem, refreshed).join('. ');
+}
+
+/** The form of a row after its save was refused: the words of the server and the fields they are about. */
+export function rowEditFailed(edit: SbpRowEdit | null, problem: ProblemDetail): SbpRowEdit | null {
+  return edit ? { ...edit, errors: problemLines(problem), fields: problemFields(problem) } : edit;
+}
+
+/** The words a cell of a row is shown with. */
+export function cellWords(i18n: { translate(key: string): string }): {
+  yes: string;
+  no: string;
+  missing: string;
+  unnamed: string;
+} {
+  return {
+    yes: i18n.translate('sbp.common.yes'),
+    no: i18n.translate('sbp.common.no'),
+    missing: i18n.translate('sbp.rows.link_missing'),
+    unnamed: i18n.translate('sbp.rows.unnamed'),
+  };
+}
+
 export function problemLines(problem: ProblemDetail): string[] {
   const lines = (problem.errors ?? []).map((e) => e.message).filter((line) => !!line);
   return lines.length ? lines : [problem.detail || problem.title];

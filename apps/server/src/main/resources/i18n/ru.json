@@ -4606,6 +4606,7 @@
   "sbp.reports.ui.saved_note": "Отчёт «{name}» сохранён: он в списке «Сохранённые отчёты» и откроется после обновления страницы",
   "sbp.reports.ui.deleted_note": "Отчёт «{name}» удалён; его макет остался на экране",
   "sbp.reports.ui.delete_confirm": "Удалить отчёт «{name}»?",
+  "sbp.common.stale_refreshed": "Данные на экране обновлены — проверьте их и повторите правку",
   "sbp.common.yes": "да",
   "sbp.common.no": "нет",
   "sbp.common.not_saved": "Не сохранено:",

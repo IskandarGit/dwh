@@ -20,7 +20,7 @@ import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
-import { problemLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
 import { SbpBookOption, SbpColumnChange, SbpColumnsView, SbpLoadColumn, SbpLoadsApiService } from '../sbp-loads.api';
 import {
   SBP_PLAIN_ROLES,
@@ -313,8 +313,25 @@ export class SbpUploadColumnsComponent {
         this.busy.set(false);
         this.errors.set(problemLines(problem));
         this.ready.emit(columnsReady(this.view()));
+        if (isStale(problem)) this.readAnew(problem);
       },
     });
+  }
+
+  /** The load was changed elsewhere: the columns are read anew and the refusal stays in view. */
+  private readAnew(problem: ProblemDetail): void {
+    this.api
+      .columns(this.loadId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.view.set(view);
+          this.marked.set(new Set());
+          this.ready.emit(columnsReady(view));
+          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+        },
+        error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
+      });
   }
 }
 

@@ -50,6 +50,8 @@ public class SbpRefRoleService {
         if (!ref.rolesOn()) {
             roles.setRolesOn(refId, true, actor.name());
         }
+        // A screen that read the book before the role came is told so when it changes the roles.
+        roles.touch(refId, actor.name());
         return books.get(refId);
     }
 
@@ -82,7 +84,7 @@ public class SbpRefRoleService {
      */
     @Transactional
     public RefView delete(long refId, long roleId, long userId) {
-        actor(userId);
+        AuditActor actor = actor(userId);
         books.requireLive(refId);
         if (roleId == MAIN_ROLE) {
             throw SbpRefErrors.roleMainKept();
@@ -90,6 +92,7 @@ public class SbpRefRoleService {
         if (roles.delete(refId, roleId) == 0) {
             throw SbpRefErrors.roleNotFound();
         }
+        roles.touch(refId, actor.name());
         return books.get(refId);
     }
 

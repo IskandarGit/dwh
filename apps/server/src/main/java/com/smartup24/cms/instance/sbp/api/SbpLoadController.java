@@ -176,8 +176,10 @@ public class SbpLoadController {
             description = "Forgets what a person changed in the columns: back to the guess of the program.")
     @DeleteMapping("/{id}/columns")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
-    public ResponseEntity<ColumnsView> resetColumns(@PathVariable long id) {
-        return ResponseEntity.ok(columns.reset(id, SbpRefController.userId()));
+    public ResponseEntity<ColumnsView> resetColumns(
+            @PathVariable long id,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(columns.reset(id, Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(
@@ -217,8 +219,10 @@ public class SbpLoadController {
     @PostMapping("/{id}/load")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<CheckView> load(
-            @PathVariable long id, @RequestParam(required = false) @Nullable String lang) {
-        return ResponseEntity.ok(checks.load(id, lang, SbpRefController.userId()));
+            @PathVariable long id,
+            @RequestParam(required = false) @Nullable String lang,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(checks.load(id, Revisions.required(ifMatch), lang, SbpRefController.userId()));
     }
 
     @Operation(
@@ -283,8 +287,12 @@ public class SbpLoadController {
             description = "Takes the key of a reference book away. The program does not set it by itself again.")
     @DeleteMapping("/{id}/keys/{bookId}")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
-    public ResponseEntity<CardView> clearKey(@PathVariable long id, @PathVariable long bookId) {
-        return ResponseEntity.ok(cards.clearKey(id, bookId, SbpRefController.userId()));
+    public ResponseEntity<CardView> clearKey(
+            @PathVariable long id,
+            @PathVariable long bookId,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(
+                cards.clearKey(id, bookId, Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(summary = "Remove a data load", description = "Removes a load with its rows and, while it is a draft, its file.")

@@ -2,10 +2,8 @@ package com.smartup24.cms.instance.sbp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
@@ -195,6 +193,105 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat(((Number) read(columns, "$.revision")).longValue())
                 .as("every view of the load carries its revision")
                 .isEqualTo(((Number) read(again, "$.revision")).longValue());
+    }
+
+    @Test
+    @DisplayName("версия записи: «Загрузить», сброс колонок и снятие ключа файла — без версии 428, с устаревшей 409 и ничего не меняют")
+    void loadingResettingAndClearingNameTheRevision() throws Exception {
+        Session admin = login(adminLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        long zones = book(admin, "Зона (TEST " + suffix + ")");
+        row(admin, zones, "Z1" + suffix, "TEST зона 1");
+        // A header of its own: the memory of columns this load leaves does not reach the files of other tests.
+        long id = ((Number) read(upload(admin, "TEST.xlsx", workbook("Мера " + suffix)), "$.id")).longValue();
+        String url = BASE + "/" + id;
+        var hidden = send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of("letters", "B", "hidden", true))));
+        assertThat(hidden.getStatus()).as(hidden.getContentAsString()).isEqualTo(200);
+        long seen = ((Number) read(sendGet(admin, url + "/check"), "$.revision")).longValue();
+
+        // Another person changes the columns after the first one read the check.
+        var other = send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of("letters", "B", "hidden", false))));
+        assertThat(other.getStatus()).as(other.getContentAsString()).isEqualTo(200);
+        long moved = ((Number) read(other, "$.revision")).longValue();
+
+        assertThat(send(admin, plain("POST", url + "/load", null), null).getStatus())
+                .as("loading names no revision")
+                .isEqualTo(428);
+        assertThat(send(admin, plain("POST", url + "/load", seen), null).getStatus())
+                .as("the rows are not loaded by columns the person did not see")
+                .isEqualTo(409);
+        assertThat((String) read(sendGet(admin, url), "$.status")).isEqualTo("draft");
+
+        assertThat(send(admin, plain("DELETE", url + "/columns", null), null).getStatus())
+                .as("the reset names no revision")
+                .isEqualTo(428);
+        assertThat(send(admin, plain("DELETE", url + "/columns", seen), null).getStatus())
+                .isEqualTo(409);
+        assertThat((Boolean) read(sendGet(admin, url + "/columns"), "$.changed"))
+                .as("a refused reset keeps what a person left in the columns")
+                .isTrue();
+        var reset = send(admin, plain("DELETE", url + "/columns", moved), null);
+        assertThat(reset.getStatus()).as(reset.getContentAsString()).isEqualTo(200);
+        assertThat(((Number) read(reset, "$.revision")).longValue())
+                .as("a reset moves the revision on")
+                .isGreaterThan(moved);
+
+        var loaded = send(admin, post(url + "/load?lang=ru"), null);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
+        var set = send(admin, put(url + "/keys/" + zones), Map.of("code", "Z1" + suffix));
+        assertThat(set.getStatus()).as(set.getContentAsString()).isEqualTo(200);
+        long withKey = ((Number) read(set, "$.revision")).longValue();
+
+        assertThat(send(admin, plain("DELETE", url + "/keys/" + zones, null), null).getStatus())
+                .as("taking a key away names no revision")
+                .isEqualTo(428);
+        assertThat(send(admin, plain("DELETE", url + "/keys/" + zones, withKey - 1), null)
+                        .getStatus())
+                .isEqualTo(409);
+        assertThat((List<String>) read(sendGet(admin, url + "/card"), "$.keys[*].code"))
+                .as("a refused change keeps the key")
+                .containsExactly("Z1" + suffix);
+        var cleared = send(admin, plain("DELETE", url + "/keys/" + zones, withKey), null);
+        assertThat(cleared.getStatus()).as(cleared.getContentAsString()).isEqualTo(200);
+        long without = ((Number) read(cleared, "$.revision")).longValue();
+        assertThat(without).as("a key taken away moves the revision on").isGreaterThan(withKey);
+        // A screen that counted its report before the key was taken away does not put the key back unknowingly.
+        assertThat(send(admin, plainPut(url + "/keys/" + zones, withKey), Map.of("code", "Z1" + suffix))
+                        .getStatus())
+                .isEqualTo(409);
+        assertThat((List<Object>) read(sendGet(admin, url + "/card"), "$.keys")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("память колонок хранит настройку человека, но не значения файла")
+    void columnMemoryKeepsNoValuesOfTheFile() throws Exception {
+        Session admin = login(adminLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        long id = ((Number) read(upload(admin, "TEST.xlsx", workbook("Мера " + suffix)), "$.id")).longValue();
+        String url = BASE + "/" + id;
+        var named = send(admin, put(url + "/columns"), Map.of("columns", List.of(Map.of("letters", "C", "name", "TEST имя " + suffix))));
+        assertThat(named.getStatus()).as(named.getContentAsString()).isEqualTo(200);
+        assertThat(send(admin, post(url + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+
+        String kept = jdbc.sql("select columns::text from sbp_column_memos where columns::text like :mark")
+                .param("mark", "%TEST имя " + suffix + "%")
+                .query(String.class)
+                .single();
+        Long withValues = jdbc.sql("select count(*) from sbp_column_memos memo, jsonb_array_elements(memo.columns) col"
+                        + " where memo.columns::text like :mark and jsonb_array_length(col -> 'examples') > 0")
+                .param("mark", "%TEST имя " + suffix + "%")
+                .query(Long.class)
+                .single();
+        assertThat(kept).as("what a person set in the columns is remembered").contains("TEST имя " + suffix);
+        assertThat(withValues).as("no value of the file is kept in the memory of columns").isZero();
+    }
+
+    /** A request from a revision the test names itself; null — none named. */
+    private static MockHttpServletRequestBuilder plain(String method, String url, Long revision) {
+        MockHttpServletRequestBuilder request = "POST".equals(method)
+                ? org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url)
+                : org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(url);
+        return revision == null ? request : request.header("If-Match", "\"" + revision + "\"");
     }
 
     /** A PUT from a revision the test names itself. */
@@ -992,6 +1089,16 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
     /** A PUT from the revision the record has now, as a screen that has just read it sends. */
     private MockHttpServletRequestBuilder put(String url) {
         return SbpTestRequests.put(jdbc, url);
+    }
+
+    /** A POST from the revision the record has now. */
+    private MockHttpServletRequestBuilder post(String url) {
+        return SbpTestRequests.post(jdbc, url);
+    }
+
+    /** A DELETE from the revision the record has now. */
+    private MockHttpServletRequestBuilder delete(String url) {
+        return SbpTestRequests.delete(jdbc, url);
     }
 
     private MockHttpServletResponse send(Session s, MockHttpServletRequestBuilder request, Object body)

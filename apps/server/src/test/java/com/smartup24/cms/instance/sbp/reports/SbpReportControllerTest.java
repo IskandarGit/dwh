@@ -411,7 +411,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 SbpTestRequests.put(jdbc, LOADS + "/" + load + "/columns"),
                 Map.of("columns", List.of(Map.of("letters", "B", "role", "ref:" + branches, "by", "code"))));
         assertThat(linked.getStatus()).as(linked.getContentAsString()).isEqualTo(200);
-        var loaded = send(admin, post(LOADS + "/" + load + "/load?lang=ru"), null);
+        var loaded = send(admin, SbpTestRequests.post(jdbc, LOADS + "/" + load + "/load?lang=ru"), null);
         assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
         assertThat((Integer) read(loaded, "$.loaded")).isEqualTo(3);
         return branches;

@@ -2,6 +2,7 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
 import com.smartup24.cms.instance.common.web.Revisioned;
+import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.md.service.MdI18nService;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.LinkStat;
@@ -249,8 +250,12 @@ public class SbpLoadCheckService {
      * Loads the rows: keeps them by the columns that are loaded, with the columns, the cut and the period as they
      * are now, and lets the file go.
      */
-    public CheckView load(long id, @Nullable String lang, long userId) {
+    public CheckView load(long id, long revision, @Nullable String lang, long userId) {
         Load load = files.requireDraft(id);
+        if (load.revision() != revision) {
+            // The rows are loaded by the columns the person saw in the check: not by what another one left since.
+            throw Revisions.conflict();
+        }
         Subject subject = subject(load, columns.books());
         Result result = subject.check();
         if (result.columns().isEmpty()) {
@@ -298,8 +303,11 @@ public class SbpLoadCheckService {
                     chosen,
                     origin == null ? null : origin.formNo(),
                     subject.above());
-            if (loads.finish(id, finish, actor.name()) == 0) {
-                throw SbpLoadErrors.alreadyLoaded();
+            if (loads.finish(id, finish, revision, actor.name()) == 0) {
+                boolean draft = loads.find(id)
+                        .map(now -> SbpLoadRepository.STATUS_DRAFT.equals(now.status()))
+                        .orElse(false);
+                throw draft ? Revisions.conflict() : SbpLoadErrors.alreadyLoaded();
             }
             rows.insert(id, subject.data());
             forms.loaded(load, subject.columns(), subject.above(), origin, subject.books(), actor.name());

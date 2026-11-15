@@ -30,16 +30,19 @@ import { SbpCellValue, SbpColumn, SbpRef, SbpRefsApiService, SbpRow } from '../s
 import { SbpRefsStore } from '../sbp-refs.store';
 import { SbpRefImportComponent } from './ref-import.component';
 import { SbpRefSetupComponent } from './ref-setup.component';
-import { cellSelectOptions, rowsTableConfig } from './sbp-ref-rows';
+import { cellSelectOptions, rowsLabels, rowsTableConfig } from './sbp-ref-rows';
 import {
   SbpLinkOption as LinkOption,
   SbpNotice as Notice,
   SbpRowEdit as RowEdit,
   cellText,
-  problemFields,
+  cellWords,
+  isStale,
   problemLines,
+  rowEditFailed,
   rowEditOf,
   rowRequest,
+  staleText,
 } from './sbp-ref-draft';
 
 const PAGE_SIZE = 200;
@@ -120,16 +123,7 @@ export class SbpRefPageComponent {
 
   /** The rows as the table of the kit shows them: the code, the name and every own column of the book. */
   protected readonly rowsConfig = computed(() =>
-    rowsTableConfig(
-      this.columns(),
-      (column, row) => this.cell(column, row),
-      {
-        title: this.i18n.translate('sbp.rows.title'),
-        code: this.i18n.translate('sbp.struct.code'),
-        name: this.i18n.translate('sbp.struct.name'),
-      },
-      this.codeCell,
-    ),
+    rowsTableConfig(this.columns(), (column, row) => this.cell(column, row), rowsLabels(this.i18n), this.codeCell),
   );
 
   private nextCursor: string | null = null;
@@ -151,12 +145,7 @@ export class SbpRefPageComponent {
   }
 
   protected cell(column: SbpColumn, row: SbpRow): string {
-    return cellText(column, row, {
-      yes: this.i18n.translate('sbp.common.yes'),
-      no: this.i18n.translate('sbp.common.no'),
-      missing: this.i18n.translate('sbp.rows.link_missing'),
-      unnamed: this.i18n.translate('sbp.rows.unnamed'),
-    });
+    return cellText(column, row, cellWords(this.i18n));
   }
 
   protected onSearch(text: string): void {
@@ -226,9 +215,15 @@ export class SbpRefPageComponent {
       },
       error: (problem: ProblemDetail) => {
         this.saving.set(false);
-        this.rowEdit.update((current) =>
-          current ? { ...current, errors: problemLines(problem), fields: problemFields(problem) } : current,
-        );
+        if (isStale(problem)) {
+          // Changed elsewhere: the form is closed, the rows are read anew — the next change starts from them.
+          const text = staleText(problem, this.i18n.translate('sbp.common.stale_refreshed'));
+          this.rowEdit.set(null);
+          this.notice.set({ tone: 'warning', text });
+          this.afterRowsChanged();
+          return;
+        }
+        this.rowEdit.update((current) => rowEditFailed(current, problem));
       },
     });
   }

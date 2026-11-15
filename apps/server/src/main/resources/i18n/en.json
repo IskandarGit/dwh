@@ -4606,6 +4606,7 @@
   "sbp.reports.ui.saved_note": "The report \"{name}\" is saved: it is in the list \"Saved reports\" and opens after the page is refreshed",
   "sbp.reports.ui.deleted_note": "The report \"{name}\" is removed; its layout stays on the screen",
   "sbp.reports.ui.delete_confirm": "Remove the report \"{name}\"?",
+  "sbp.common.stale_refreshed": "What is on the screen has been read anew — look at it and make the change again",
   "sbp.common.yes": "yes",
   "sbp.common.no": "no",
   "sbp.common.not_saved": "Not saved:",

@@ -26,7 +26,7 @@ import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/f
 import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { UiKpiCardComponent } from '@shared/ui/ui-kpi-card.component';
 import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
-import { problemLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
 import { SbpCheckView, SbpLoadsApiService, SbpPeriodOption, SbpRejectedRow } from '../sbp-loads.api';
 import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalState } from './sbp-check';
 
@@ -187,6 +187,9 @@ export class SbpUploadCheckComponent {
           }
           this.errors.set(problemLines(problem));
           this.ready.emit(canLoad(this.view()));
+          // Another person changed the columns after this check was read: the rows are not loaded by what the
+          // person did not see — the check is read anew.
+          if (isStale(problem)) this.readAnew(problem);
         },
       });
   }
@@ -280,7 +283,23 @@ export class SbpUploadCheckComponent {
         error: (problem: ProblemDetail) => {
           this.busy.set(false);
           this.errors.set(problemLines(problem));
+          if (isStale(problem)) this.readAnew(problem);
         },
+      });
+  }
+
+  /** The load was changed elsewhere: the check is read anew and the refusal stays in view. */
+  private readAnew(problem: ProblemDetail): void {
+    this.api
+      .check(this.loadId(), this.lang())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.view.set(view);
+          this.ready.emit(canLoad(view));
+          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+        },
+        error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
       });
   }
 
@@ -333,6 +352,7 @@ export class SbpUploadCheckComponent {
         this.errors.set(problemLines(problem));
         // What is on the screen stays as it was: rows that could be loaded before the refusal still can.
         this.ready.emit(canLoad(this.view()));
+        if (isStale(problem)) this.readAnew(problem);
       },
     });
   }

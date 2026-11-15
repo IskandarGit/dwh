@@ -254,4 +254,24 @@ describe('SbpReportsComponent', () => {
     expect(byTestId(fixture, 'sbp-rpt-src-period-select')).toBeNull();
     expect(allByTestId(fixture, 'sbp-rpt-src').length).toBe(1);
   });
+
+  it('counts the report anew when a load was changed elsewhere and keeps the refusal in view', async () => {
+    const { fixture, loads, asked, child } = await render();
+    const before = asked.length;
+    loads.setKey.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 409, code: 'revision_conflict', detail: 'changed elsewhere' })),
+    );
+
+    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
+    await settle(fixture);
+
+    expect(asked.length).toBe(before + 1);
+    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('changed elsewhere');
+    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('sbp.common.stale_refreshed');
+    // The next change is made from the revision the report counted anew shows.
+    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
+    await settle(fixture);
+    expect(loads.readAt).toHaveBeenCalledTimes(2);
+    expect(asked.length).toBe(before + 2);
+  });
 });

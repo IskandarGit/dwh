@@ -430,7 +430,7 @@ export class SbpLoadsApiService {
 
   /** Takes the key of a book away; the program does not set it by itself again. */
   clearKey(id: number, bookId: number): Observable<SbpLoadCard> {
-    return this.api.delete<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { notifyError: false }).pipe(this.seen(id));
+    return this.api.delete<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, this.from(id)).pipe(this.seen(id));
   }
 
   chooseSheet(id: number, sheet: string): Observable<SbpLoad> {
@@ -454,7 +454,7 @@ export class SbpLoadsApiService {
 
   /** Forgets what a person changed: back to the guess of the program. */
   resetColumns(id: number): Observable<SbpColumnsView> {
-    return this.api.delete<SbpColumnsView>(`${LOADS}/${id}/columns`, { notifyError: false }).pipe(this.seen(id));
+    return this.api.delete<SbpColumnsView>(`${LOADS}/${id}/columns`, this.from(id)).pipe(this.seen(id));
   }
 
   /** The check of the rows; `all` — with every row that is not loaded, not the first ones only. */
@@ -473,7 +473,7 @@ export class SbpLoadsApiService {
   /** Loads the rows: after that the load cannot be set up anew. */
   loadRows(id: number, lang: string): Observable<SbpCheckView> {
     return this.api
-      .post<SbpCheckView>(`${LOADS}/${id}/load?lang=${encodeURIComponent(lang)}`, {}, { notifyError: false })
+      .post<SbpCheckView>(`${LOADS}/${id}/load?lang=${encodeURIComponent(lang)}`, {}, this.from(id))
       .pipe(this.seen(id));
   }
 
@@ -490,8 +490,8 @@ export class SbpLoadsApiService {
    * Takes the revision a load was read at by another screen: a report shows its loads without reading each of them
    * here, and a change of a load made from the report is made from the revision the report was counted at.
    */
-  readAt(id: number, revision: number): void {
-    this.revisions.set(id, revision);
+  readAt(id: number, revision: number | null): void {
+    if (revision !== null) this.revisions.set(id, revision);
   }
 
   /** Remembers the revision an answer about a load carries. */

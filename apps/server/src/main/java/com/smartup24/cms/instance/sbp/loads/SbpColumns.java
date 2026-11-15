@@ -131,6 +131,13 @@ public final class SbpColumns {
             @Nullable Note sibling,
             @Nullable Note junk) {
 
+        /** The column as a person set it, without the values of the file shown as its examples. */
+        public Column withoutExamples() {
+            return new Column(
+                    index, letters, fileName, name, List.of(), role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk);
+        }
+
         public boolean link() {
             return role.startsWith(ROLE_REF);
         }

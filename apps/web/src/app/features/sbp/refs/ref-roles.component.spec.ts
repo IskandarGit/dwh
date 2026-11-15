@@ -21,6 +21,7 @@ function render(ref: SbpRef, disabled = false) {
     addRole: vi.fn(() => of(withRoles())),
     renameRole: vi.fn(() => of(withRoles())),
     deleteRole: vi.fn(() => of(aRef({ rolesOn: true }))),
+    get: vi.fn(() => of(withRoles())),
   };
   TestBed.configureTestingModule({
     imports: [SbpRefRolesComponent],
@@ -85,5 +86,20 @@ describe('SbpRefRolesComponent', () => {
     expect(byTestId(fixture, 'sbp-role-add')).toBeNull();
     expect(byTestId(fixture, 'sbp-role-rename-1')).toBeNull();
     expect(fixture.debugElement.query(By.css('smt-switch')).componentInstance.isDisabled()).toBe(true);
+  });
+
+  it('reads the book anew and hands it on when the book was changed elsewhere', () => {
+    const { fixture, api, changed } = render(aRef());
+    api.setRolesOn.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 409, code: 'revision_conflict', detail: 'changed elsewhere' })),
+    );
+
+    fixture.debugElement.query(By.css('smt-switch')).triggerEventHandler('smtUserChange', true);
+    fixture.detectChanges();
+
+    expect(api.get).toHaveBeenCalledWith(1);
+    expect(changed.length).toBe(1);
+    expect(textOf(byTestId(fixture, 'sbp-roles-errors'))).toContain('changed elsewhere');
+    expect(textOf(byTestId(fixture, 'sbp-roles-errors'))).toContain('sbp.common.stale_refreshed');
   });
 });

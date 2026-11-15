@@ -236,9 +236,9 @@ public class SbpLoadRepository {
 
     /**
      * The rows are loaded: the columns, the cut and the period are kept as they were at that moment, and the file is
-     * let go.
+     * let go. 0 — the load is loaded already or is no longer at this revision.
      */
-    public int finish(long id, Finish finish, String actor) {
+    public int finish(long id, Finish finish, long revision, String actor) {
         return jdbc.sql("""
                         update sbp_loads
                         set status = 'loaded', loaded_at = now(), file_id = null,
@@ -246,9 +246,10 @@ public class SbpLoadRepository {
                             period_source = :source, period_chosen = :chosen,
                             form_no = coalesce(cast(:formNo as bigint), id), above = cast(:above as jsonb),
                             modified_at = now(), modified_by = :actor, lock_version = lock_version + 1
-                        where id = :id and status = 'draft'
+                        where id = :id and status = 'draft' and lock_version = :revision
                         """)
                 .param("id", id)
+                .param("revision", revision)
                 .param("columns", json.write(finish.columns()))
                 .param("cut", finish.cut())
                 .param("cuts", json.write(finish.cuts()))

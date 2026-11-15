@@ -8,7 +8,7 @@ import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
-import { problemLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
 import { SbpLoadsApiService } from '../sbp-loads.api';
 import { SbpExplainData, SbpReportExplainComponent } from './report-explain.component';
 import { SbpFieldPut, SbpReportFieldsComponent } from './report-fields.component';
@@ -27,6 +27,7 @@ import {
   removeItem,
   reorderItems,
   setPath,
+  shownRevision,
   toggleField,
 } from './sbp-report-state';
 import {
@@ -186,13 +187,13 @@ export class SbpReportsComponent {
 
   /** The source of the period is a setting of the load itself: it is kept there, and the report is counted anew. */
   protected onPeriod(period: SbpPeriodChosen): void {
-    this.changeFromShown(period.loadId);
+    this.loads.readAt(period.loadId, shownRevision(this.view(), period.loadId));
     this.changeLoad(this.loads.setPeriod(period.loadId, period.source, this.i18n.currentLang()));
   }
 
   /** What the whole file belongs to is a setting of the load itself too. */
   protected onKey(key: SbpKeyChosen): void {
-    this.changeFromShown(key.loadId);
+    this.loads.readAt(key.loadId, shownRevision(this.view(), key.loadId));
     this.changeLoad(
       key.code === null
         ? this.loads.clearKey(key.loadId, key.bookId)
@@ -357,12 +358,6 @@ export class SbpReportsComponent {
       });
   }
 
-  /** A change of a load from the report is made from the revision the load had when the report shown was counted. */
-  private changeFromShown(loadId: number): void {
-    const source = this.view()?.sources.list.find((one) => one.loadId === loadId);
-    if (source) this.loads.readAt(loadId, source.revision);
-  }
-
   private changeLoad(change: Observable<unknown>): void {
     this.busy.set(true);
     change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -370,6 +365,10 @@ export class SbpReportsComponent {
       error: (problem: ProblemDetail) => {
         this.busy.set(false);
         this.errors.set(problemLines(problem));
+        // Changed elsewhere: the report is counted anew, the next change is made from the revision it shows.
+        if (isStale(problem)) {
+          this.recount(() => this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed'))));
+        }
       },
     });
   }

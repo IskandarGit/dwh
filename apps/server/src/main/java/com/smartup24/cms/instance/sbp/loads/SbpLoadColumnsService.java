@@ -183,9 +183,9 @@ public class SbpLoadColumnsService {
     }
 
     /** Forgets what a person changed: back to the guess of the program. */
-    public ColumnsView reset(long id, long userId) {
+    public ColumnsView reset(long id, long revision, long userId) {
         files.requireDraft(id);
-        inTransaction(userId, actor -> loads.markup(id, null, null, null, actor.name()));
+        inTransaction(userId, actor -> SbpLoadErrors.saved(loads.markup(id, null, null, revision, actor.name())));
         return get(id);
     }
 

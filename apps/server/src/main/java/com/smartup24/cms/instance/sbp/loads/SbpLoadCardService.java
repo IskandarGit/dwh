@@ -215,15 +215,22 @@ public class SbpLoadCardService {
         return card(requireLoaded(id), books);
     }
 
-    /** Takes the key of a book away; the program does not set it by itself again. */
-    public CardView clearKey(long id, long bookId, long userId) {
-        Load load = requireLoaded(id);
+    /**
+     * Takes the key of a book away; the program does not set it by itself again. The change is made from the
+     * revision the load was read at, as setting a key is: a screen that counted before it does not put the key back
+     * unknowingly.
+     */
+    public CardView clearKey(long id, long bookId, long revision, long userId) {
+        requireLoaded(id);
         SbpBooks books = columns.books();
         if (books.book(bookId) == null) {
             throw SbpLoadErrors.keyBookMissing();
         }
-        inTransaction(userId, actor -> extras.putKey(id, bookId, null, null));
-        return card(load, books);
+        inTransaction(userId, actor -> {
+            SbpLoadErrors.saved(loads.claim(id, revision, actor));
+            extras.putKey(id, bookId, null, null);
+        });
+        return card(requireLoaded(id), books);
     }
 
     /** The first rows of a book to choose a key from. */

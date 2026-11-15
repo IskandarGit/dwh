@@ -145,4 +145,22 @@ describe('SbpUploadCheckComponent', () => {
     expect(period.componentInstance.isDisabled()).toBe(true);
     expect(byTestId(fixture, 'sbp-check-loaded-note')).not.toBeNull();
   });
+
+  it('reads the check anew when the columns were changed elsewhere before the rows were loaded', async () => {
+    const { fixture, api } = await render();
+    const done: SbpCheckView[] = [];
+    fixture.componentInstance.done.subscribe((view) => done.push(view));
+    api.loadRows.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 409, code: 'revision_conflict', detail: 'changed elsewhere' })),
+    );
+    const read = api.check.mock.calls.length;
+
+    fixture.componentInstance.loadRows();
+    await settle(fixture);
+
+    expect(api.check.mock.calls.length).toBe(read + 1);
+    expect(done.length).toBe(0);
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('changed elsewhere');
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('sbp.common.stale_refreshed');
+  });
 });

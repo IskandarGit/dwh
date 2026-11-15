@@ -80,6 +80,18 @@ public class SbpRefRoleRepository {
                 .update();
     }
 
+    /** Moves the revision of a book on for a role added to it or removed from it. */
+    public void touch(long refId, String actor) {
+        jdbc.sql("""
+                        update sbp_refs
+                        set lock_version = lock_version + 1, modified_at = now(), modified_by = :actor
+                        where id = :id
+                        """)
+                .param("id", refId)
+                .param("actor", actor)
+                .update();
+    }
+
     /** The name of the main role of the book; an empty text means "no name". */
     public void setMainRole(long refId, String name, String actor) {
         jdbc.sql("update sbp_refs set main_role = :name, modified_at = now(), modified_by = :actor where id = :id")
