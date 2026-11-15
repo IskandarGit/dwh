@@ -44,7 +44,7 @@ import {
  * whose rows are not loaded yet are listed apart, as unfinished.
  */
 /** The width of the table of loads in pixels when its columns stand at their narrow widths; from it on they share. */
-const TABLE_WIDTH = 905;
+const TABLE_WIDTH = 945;
 
 @Component({
   selector: 'app-sbp-data-list',
@@ -108,7 +108,7 @@ export class SbpDataListComponent {
       belongs: { ...this.column('sbp.data.col.belongs', this.keysCell), width: this.width('12%', '130px') },
       rows: { ...this.column('sbp.data.col.rows', this.rowsCell), width: this.width('13%', '135px') },
       period: { ...this.column('sbp.data.col.period', this.periodCell), width: this.width('11%', '125px') },
-      check: { ...this.column('sbp.data.col.check', this.checkCell), width: this.width('17%', '125px') },
+      check: { ...this.column('sbp.data.col.check', this.checkCell), width: this.width('17%', '165px') },
       actions: {
         ...this.column('sbp.struct.col.actions', this.actionsCell),
         width: this.width('30%', '200px'),
