@@ -27,6 +27,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -226,17 +227,8 @@ public class SbpReportService {
             throw SbpReportErrors.nameTooLong(NAME_MAX);
         }
         Spec clean = SbpReportSpec.clean(spec);
-        return inTransaction(userId, actor -> {
-            Long existing = reports.idByName(userId, title).orElse(null);
-            long id;
-            if (existing == null) {
-                id = reports.insert(userId, title, clean);
-            } else {
-                id = existing;
-                reports.update(id, title, clean);
-            }
-            return get(id, userId);
-        });
+        String nameKey = title.toLowerCase(Locale.ROOT);
+        return inTransaction(userId, actor -> get(reports.save(userId, title, nameKey, clean), userId));
     }
 
     /** Removes a report; only its owner may. */

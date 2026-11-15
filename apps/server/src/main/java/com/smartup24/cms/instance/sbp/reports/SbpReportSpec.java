@@ -46,6 +46,14 @@ public final class SbpReportSpec {
     private static final Set<Integer> DIVS = Set.of(1, 1000, 1_000_000);
     private static final int TEXT_MAX = 500;
 
+    /** How long a code of a filter, a sign of a cut and the key of a path are at most. */
+    private static final int CODE_MAX = 200;
+
+    /** How many signs a cut has and how many loads it keeps a chosen path for at most. */
+    private static final int LABELS_MAX = 8;
+
+    private static final int PATHS_MAX = 500;
+
     private SbpReportSpec() {}
 
     /** A field on "rows" or "columns": a cut ({@code dim}) or the period. */
@@ -149,7 +157,7 @@ public final class SbpReportSpec {
         if (spec.levels() != null) {
             spec.levels().forEach((dim, level) -> {
                 if (dimOk(dim) && level != null && levels.size() < SHELF_MAX * 4) {
-                    levels.put(dim, level);
+                    levels.put(dim, level(level));
                 }
             });
         }
@@ -163,6 +171,28 @@ public final class SbpReportSpec {
                 kind,
                 !Boolean.FALSE.equals(spec.subRows()),
                 !Boolean.FALSE.equals(spec.subCols()));
+    }
+
+    /** How a cut is shown, with nothing longer or more numerous than a screen can send. */
+    private static Level level(Level level) {
+        List<String> labels = new ArrayList<>();
+        if (level.labels() != null) {
+            for (String label : level.labels()) {
+                if (label != null && !label.isEmpty() && label.length() <= CODE_MAX && labels.size() < LABELS_MAX) {
+                    labels.add(label);
+                }
+            }
+        }
+        Map<String, String> paths = new LinkedHashMap<>();
+        if (level.paths() != null) {
+            level.paths().forEach((load, path) -> {
+                boolean fits = load != null && path != null && load.length() <= CODE_MAX && path.length() <= CODE_MAX;
+                if (fits && paths.size() < PATHS_MAX) {
+                    paths.put(load, path);
+                }
+            });
+        }
+        return new Level(labels, SORT_CODE.equals(level.sort()) ? SORT_CODE : null, level.byLabel(), paths);
     }
 
     private static List<Field> fields(@Nullable List<Field> fields) {
@@ -233,9 +263,11 @@ public final class SbpReportSpec {
             if (T_PERIOD.equals(filter.t())) {
                 out.add(new Filter(T_PERIOD, null, null, cut(filter.fromOrEmpty()), cut(filter.toOrEmpty())));
             } else if (T_LEVEL.equals(filter.t()) && dimOk(filter.dim())) {
-                List<String> codes = filter.codesOrNone();
-                if (codes.size() > FILTER_CODES_MAX) {
-                    codes = codes.subList(0, FILTER_CODES_MAX);
+                List<String> codes = new ArrayList<>();
+                for (String code : filter.codesOrNone()) {
+                    if (code != null && code.length() <= CODE_MAX && codes.size() < FILTER_CODES_MAX) {
+                        codes.add(code);
+                    }
                 }
                 out.add(new Filter(T_LEVEL, filter.dim(), List.copyOf(codes), null, null));
             }

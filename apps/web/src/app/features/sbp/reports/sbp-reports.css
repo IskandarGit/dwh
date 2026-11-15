@@ -97,6 +97,15 @@
   padding-left: 1.75rem;
 }
 
+/* A role is named by a long line: it wraps beside its sign, not under it. */
+.sbp-rpt-field--sub .sbp-rpt-field__head {
+  align-items: flex-start;
+}
+
+.sbp-rpt-field--sub .sbp-rpt-field__name {
+  flex: 1 1 0;
+}
+
 .sbp-rpt-field__head {
   display: flex;
   flex-wrap: wrap;

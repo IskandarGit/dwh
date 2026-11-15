@@ -678,6 +678,10 @@ final class SbpReportBuilder {
         list.sort((one, other) -> {
             for (int at = 0; at < one.parts.size(); at++) {
                 int order = one.parts.get(at).sort().compareTo(other.parts.get(at).sort());
+                if (order == 0) {
+                    // Two rows signed alike are still two rows: each keeps its own rows under it.
+                    order = one.parts.get(at).key().compareTo(other.parts.get(at).key());
+                }
                 if (order != 0) {
                     return order;
                 }
@@ -797,16 +801,20 @@ final class SbpReportBuilder {
                 List<Part> colParts = parts(cols, levelParts(entry, use, false), entry);
                 use.used++;
                 use.usedRows.add(entry.k.n);
+                // With a running total an entry goes to several months, and still counts once in every total
+                // that stands above the months: the keys are gathered without repeats.
+                Set<String> rks = new LinkedHashSet<>();
                 for (List<Part> rparts : expand(rowParts, rowPeriodAt, monthKeys)) {
-                    List<String> rks = keys(rowKeys, rparts, subRows);
-                    for (List<Part> cparts : expand(colParts, colPeriodAt, monthKeys)) {
-                        List<String> cks = keys(colKeys, cparts, subCols);
-                        for (String rk : rks) {
-                            Map<String, Acc[]> byCol = cells.computeIfAbsent(rk, key -> new HashMap<>());
-                            for (String ck : cks) {
-                                add(byCol.computeIfAbsent(ck, key -> newAccs()), vis, entry, use, index);
-                            }
-                        }
+                    rks.addAll(keys(rowKeys, rparts, subRows));
+                }
+                Set<String> cks = new LinkedHashSet<>();
+                for (List<Part> cparts : expand(colParts, colPeriodAt, monthKeys)) {
+                    cks.addAll(keys(colKeys, cparts, subCols));
+                }
+                for (String rk : rks) {
+                    Map<String, Acc[]> byCol = cells.computeIfAbsent(rk, key -> new HashMap<>());
+                    for (String ck : cks) {
+                        add(byCol.computeIfAbsent(ck, key -> newAccs()), vis, entry, use, index);
                     }
                 }
             }

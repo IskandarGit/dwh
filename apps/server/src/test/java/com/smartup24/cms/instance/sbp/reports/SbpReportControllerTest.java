@@ -207,6 +207,24 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat((Integer) read(again, "$.revision")).isEqualTo(1);
         assertThat((String) read(again, "$.spec.rows[0].dim")).isEqualTo("2");
 
+        // A layout keeps nothing longer or more numerous than a screen sends: the rest is dropped on saving.
+        Map<String, Object> big = spec("1", "TEST показатель");
+        Map<String, String> paths = new LinkedHashMap<>();
+        for (int at = 0; at < 600; at++) {
+            paths.put(String.valueOf(at), "A");
+        }
+        paths.put("900", "я".repeat(300));
+        big.put("levels", Map.of("1", Map.of("labels", List.of("code", "я".repeat(300)), "paths", paths)));
+        big.put("filters", List.of(Map.of("t", "level", "dim", "1", "codes", List.of("K1", "я".repeat(300)))));
+        var trimmed = send(admin, post(BASE), Map.of("name", name + " большой", "spec", big));
+        assertThat(trimmed.getStatus()).as(trimmed.getContentAsString()).isEqualTo(200);
+        assertThat((Map<String, Object>) read(trimmed, "$.spec.levels['1'].paths")).hasSize(500);
+        assertThat((List<String>) read(trimmed, "$.spec.levels['1'].labels")).containsExactly("code");
+        assertThat((List<String>) read(trimmed, "$.spec.filters[0].codes")).containsExactly("K1");
+        long bigId = ((Number) read(trimmed, "$.id")).longValue();
+        assertThat(bigId).isNotEqualTo(id);
+        assertThat(send(admin, delete(BASE + "/" + bigId), null).getStatus()).isEqualTo(204);
+
         var list = sendGet(admin, BASE);
         assertThat((List<Integer>) read(list, "$.items[*].id")).contains((int) id);
         assertThat((List<Boolean>) read(list, "$.items[?(@.id == " + id + ")].mine")).containsExactly(true);

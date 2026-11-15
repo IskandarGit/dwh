@@ -107,39 +107,27 @@ public class SbpReportRepository {
                 .optional();
     }
 
-    /** The number of the report of an owner with this name, whatever the case of its letters. */
-    public Optional<Long> idByName(long ownerId, String name) {
-        return jdbc.sql("select id from sbp_reports where owner_id = :ownerId and lower(name) = lower(:name)")
-                .param("ownerId", ownerId)
-                .param("name", name)
-                .query(Long.class)
-                .optional();
-    }
-
-    public long insert(long ownerId, String name, Spec spec) {
+    /**
+     * Saves a report of an owner under a name: a new one, or over the one the owner has under that name whatever
+     * the case of its letters. One statement, so two savings at once never meet.
+     *
+     * @param nameKey the name in lower case: the base lowers Latin letters only, so the service lowers the name
+     */
+    public long save(long ownerId, String name, String nameKey, Spec spec) {
         return jdbc.sql("""
-                        insert into sbp_reports (owner_id, name, spec)
-                        values (:ownerId, :name, cast(:spec as jsonb))
+                        insert into sbp_reports (owner_id, name, name_key, spec)
+                        values (:ownerId, :name, :nameKey, cast(:spec as jsonb))
+                        on conflict (owner_id, name_key) do update
+                        set name = excluded.name, spec = excluded.spec,
+                            lock_version = sbp_reports.lock_version + 1, modified_at = now()
                         returning id
                         """)
                 .param("ownerId", ownerId)
                 .param("name", name)
+                .param("nameKey", nameKey)
                 .param("spec", json.write(spec))
                 .query(Long.class)
                 .single();
-    }
-
-    public int update(long id, String name, Spec spec) {
-        return jdbc.sql("""
-                        update sbp_reports
-                        set name = :name, spec = cast(:spec as jsonb), lock_version = lock_version + 1,
-                            modified_at = now()
-                        where id = :id
-                        """)
-                .param("id", id)
-                .param("name", name)
-                .param("spec", json.write(spec))
-                .update();
     }
 
     /** Moves the revision of a report on, when it still stands at {@code revision}. */

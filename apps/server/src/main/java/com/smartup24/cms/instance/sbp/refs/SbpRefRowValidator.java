@@ -98,7 +98,8 @@ public class SbpRefRowValidator {
     private static boolean namedByColumns(List<Column> columns, Map<String, Object> vals) {
         for (Column c : columns) {
             Object value = vals.get(c.key());
-            if (!c.hidden() && value != null && SbpBooks.givesName(c.name()) && !String.valueOf(value).isBlank()) {
+            boolean text = value != null && !(value instanceof Boolean) && !String.valueOf(value).isBlank();
+            if (!c.hidden() && text && SbpBooks.givesName(c.name())) {
                 return true;
             }
         }

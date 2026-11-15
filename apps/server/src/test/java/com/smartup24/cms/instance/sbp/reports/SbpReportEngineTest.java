@@ -293,6 +293,64 @@ class SbpReportEngineTest {
         assertThat(labels(running)).containsExactly("Итого", "Январь 2026", "Январь–февраль 2026");
         assertThat(cells(running, "2026-01")).containsExactly(80d);
         assertThat(cells(running, "2026-02")).containsExactly(280d);
+        assertThat(cells(running, SbpReportBuilder.TOTAL))
+                .as("the total is the sum of the year, not the sum of the running totals")
+                .containsExactly(280d);
+    }
+
+    @Test
+    @DisplayName("нарастающий итог: в «Итого» и в промежуточный итог строка файла входит один раз")
+    void runningTotalCountsOnceInTotals() {
+        List<Value> values = List.of(measure(PLAN_MEASURE));
+        Result across = build(
+                List.of(plan),
+                new Spec(List.of(level(DIM_BRANCH)), List.of(period()), values, List.of(), Map.of(), "ytd", true, true));
+        assertThat(across.cols()).extracting("label").containsExactly("Январь 2026", "Январь–февраль 2026", "Итого");
+        assertThat(cells(across, "F1")).containsExactly(100d, 300d, 300d);
+        assertThat(cells(across, SbpReportBuilder.TOTAL)).containsExactly(400d, 1000d, 1000d);
+
+        Result down = build(
+                List.of(plan),
+                new Spec(
+                        List.of(level(DIM_BRANCH), period()), List.of(), values, List.of(), Map.of(), "ytd", true, true));
+        List<Line> subtotals =
+                down.lines().stream().filter(line -> line.kind().equals("sub")).toList();
+        assertThat(subtotals).hasSize(2);
+        assertThat(subtotals.get(0).cells().getFirst()).as("the plan of F1 for the year").containsExactly(300d);
+        assertThat(subtotals.get(1).cells().getFirst()).containsExactly(700d);
+        assertThat(cells(down, SbpReportBuilder.TOTAL)).containsExactly(1000d);
+    }
+
+    @Test
+    @DisplayName("две строки с одинаковой подписью остаются двумя группами: у каждой свои строки и один промежуточный итог")
+    void rowsSignedAlikeStayTogether() throws Exception {
+        Path file = folder.resolve("TEST факт (два отделения).xlsx");
+        write(file, "Факт", sheet -> {
+            factHead(sheet);
+            fact(sheet, 1, "F1", LocalDate.of(2026, 1, 10), 10, "K-21", "R1", "R1");
+            fact(sheet, 2, "F3", LocalDate.of(2026, 1, 11), 20, "K-22", "R1", "R1");
+            fact(sheet, 3, "F1", LocalDate.of(2026, 2, 10), 30, "K-23", "R1", "R1");
+            fact(sheet, 4, "F3", LocalDate.of(2026, 2, 11), 40, "K-24", "R1", "R1");
+        });
+        Loaded two = factLoad(13, file, "TEST факт (два отделения).xlsx", Instant.parse("2026-03-06T10:00:00Z"));
+        // Both branches are signed with the name of their bank: the same sign for two rows of the book.
+        Level byBank = new Level(List.of(TO_BANK), null, null, null);
+        Result result = build(
+                List.of(two),
+                new Spec(
+                        List.of(level(DIM_BRANCH), period()),
+                        List.of(),
+                        List.of(measure(FACT_MEASURE)),
+                        List.of(),
+                        Map.of(DIM_BRANCH, byBank),
+                        "month",
+                        true,
+                        true));
+
+        assertThat(result.lines()).extracting("kind").containsExactly("total", "row", "row", "sub", "row", "row", "sub");
+        assertThat(result.lines()).extracting(line -> line.labels().getFirst()).contains("TEST банк Альфа");
+        assertThat(result.lines().get(3).cells().getFirst()).as("the subtotal of F1").containsExactly(40d);
+        assertThat(result.lines().get(6).cells().getFirst()).as("the subtotal of F3").containsExactly(60d);
     }
 
     @Test

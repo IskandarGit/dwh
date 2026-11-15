@@ -10,6 +10,8 @@ create table sbp_reports (
   id bigint generated always as identity primary key,
   owner_id bigint not null,
   name text not null,
+  -- The name in lower case, written by the server: the base lowers Latin letters only.
+  name_key text not null,
   spec jsonb not null,
   lock_version integer not null default 0,
   created_at timestamptz not null default now(),
@@ -19,7 +21,7 @@ create table sbp_reports (
   constraint sbp_reports_ck_spec check (jsonb_typeof(spec) = 'object')
 );
 -- One report per name for an owner: saving under the same name writes over it.
-create unique index sbp_reports_owner_id_name_uq on sbp_reports (owner_id, lower(name));
+create unique index sbp_reports_owner_id_name_key_uq on sbp_reports (owner_id, name_key);
 
 create table sbp_report_roles (
   report_id bigint not null,
