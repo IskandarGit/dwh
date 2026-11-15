@@ -42,7 +42,6 @@ import {
   rowEditFailed,
   rowEditOf,
   rowRequest,
-  staleText,
 } from './sbp-ref-draft';
 
 const PAGE_SIZE = 200;
@@ -217,9 +216,8 @@ export class SbpRefPageComponent {
         this.saving.set(false);
         if (isStale(problem)) {
           // Changed elsewhere: the form is closed, the rows are read anew — the next change starts from them.
-          const text = staleText(problem, this.i18n.translate('sbp.common.stale_refreshed'));
           this.rowEdit.set(null);
-          this.notice.set({ tone: 'warning', text });
+          this.notice.set({ tone: 'warning', text: this.i18n.translate('sbp.common.stale_refreshed') });
           this.afterRowsChanged();
           return;
         }

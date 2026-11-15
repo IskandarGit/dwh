@@ -22,7 +22,7 @@ import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SMTModalService } from '@shared/ui-kit/components/modal';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
-import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import {
   SbpCardColumn,
   SbpKeyOption,
@@ -254,18 +254,18 @@ export class SbpLoadCardComponent {
   private fail(problem: ProblemDetail): void {
     this.busy.set(false);
     this.errors.set(problemLines(problem));
-    if (isStale(problem)) this.readAnew(problem);
+    if (isStale(problem)) this.readAnew();
   }
 
   /** The load was changed elsewhere: the card is read anew and the refusal stays in view. */
-  private readAnew(problem: ProblemDetail): void {
+  private readAnew(): void {
     this.api
       .card(this.loadId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (card) => {
           this.card.set(card);
-          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+          this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]);
         },
         error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
       });

@@ -28,7 +28,7 @@ import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.t
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
-import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpLoad, SbpLoadOrigin, SbpLoadsApiService, SbpSheetColumn, SbpSheetView } from '../sbp-loads.api';
 import { showStep } from '../sbp-steps';
 import { SbpLoadCardComponent } from './load-card.component';
@@ -329,13 +329,13 @@ export class SbpUploadComponent {
       error: (problem: ProblemDetail) => {
         this.busy.set(null);
         this.errors.set(problemLines(problem));
-        if (isStale(problem)) this.readAnew(problem);
+        if (isStale(problem)) this.readAnew();
       },
     });
   }
 
   /** The load was changed elsewhere: the screen reads it anew and keeps the refusal in view. */
-  private readAnew(problem: ProblemDetail): void {
+  private readAnew(): void {
     const id = this.load()?.id;
     if (id === undefined) return;
     this.api
@@ -345,7 +345,7 @@ export class SbpUploadComponent {
         next: (load) => {
           this.load.set(load);
           this.showSavedPlace();
-          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+          this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]);
         },
         error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
       });

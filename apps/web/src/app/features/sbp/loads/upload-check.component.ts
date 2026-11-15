@@ -26,7 +26,7 @@ import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/f
 import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { UiKpiCardComponent } from '@shared/ui/ui-kpi-card.component';
 import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
-import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpCheckView, SbpLoadsApiService, SbpPeriodOption, SbpRejectedRow } from '../sbp-loads.api';
 import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalState } from './sbp-check';
 
@@ -75,6 +75,8 @@ export class SbpUploadCheckComponent {
   protected readonly view = signal<SbpCheckView | null>(null);
   protected readonly busy = signal(false);
   protected readonly errors = signal<string[]>([]);
+  /** Moves on with every refused change: the select of the period is drawn anew and shows what the load holds. */
+  protected readonly redraw = signal(0);
   /** Every row that is not loaded is shown, not the first ones only. */
   protected readonly showAll = signal(false);
   /** The rows were loaded on this screen just now. */
@@ -189,7 +191,7 @@ export class SbpUploadCheckComponent {
           this.ready.emit(canLoad(this.view()));
           // Another person changed the columns after this check was read: the rows are not loaded by what the
           // person did not see — the check is read anew.
-          if (isStale(problem)) this.readAnew(problem);
+          if (isStale(problem)) this.readAnew();
         },
       });
   }
@@ -283,13 +285,13 @@ export class SbpUploadCheckComponent {
         error: (problem: ProblemDetail) => {
           this.busy.set(false);
           this.errors.set(problemLines(problem));
-          if (isStale(problem)) this.readAnew(problem);
+          if (isStale(problem)) this.readAnew();
         },
       });
   }
 
   /** The load was changed elsewhere: the check is read anew and the refusal stays in view. */
-  private readAnew(problem: ProblemDetail): void {
+  private readAnew(): void {
     this.api
       .check(this.loadId(), this.lang())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -297,7 +299,7 @@ export class SbpUploadCheckComponent {
         next: (view) => {
           this.view.set(view);
           this.ready.emit(canLoad(view));
-          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+          this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]);
         },
         error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
       });
@@ -350,9 +352,10 @@ export class SbpUploadCheckComponent {
       error: (problem: ProblemDetail) => {
         this.busy.set(false);
         this.errors.set(problemLines(problem));
+        this.redraw.update((turn) => turn + 1);
         // What is on the screen stays as it was: rows that could be loaded before the refusal still can.
         this.ready.emit(canLoad(this.view()));
-        if (isStale(problem)) this.readAnew(problem);
+        if (isStale(problem)) this.readAnew();
       },
     });
   }

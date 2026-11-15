@@ -160,7 +160,21 @@ describe('SbpUploadCheckComponent', () => {
 
     expect(api.check.mock.calls.length).toBe(read + 1);
     expect(done.length).toBe(0);
-    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('changed elsewhere');
     expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('sbp.common.stale_refreshed');
+  });
+
+  it('draws the select of the period anew after a refused change, so it shows what the load holds', async () => {
+    const { fixture, api } = await render();
+    const select = (): unknown => fixture.debugElement.query(By.css('[data-testid="sbp-check-period"]')).nativeElement;
+    const before = select();
+    api.setPeriod.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 422, code: 'validation_failed', detail: 'refused' })),
+    );
+
+    fixture.debugElement.query(By.css('[data-testid="sbp-check-period"]')).triggerEventHandler('valueChange', 'R');
+    await settle(fixture);
+
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('refused');
+    expect(select()).not.toBe(before);
   });
 });

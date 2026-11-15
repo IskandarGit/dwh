@@ -8,7 +8,7 @@ import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
-import { isStale, problemLines, staleLines } from '../refs/sbp-ref-draft';
+import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpLoadsApiService } from '../sbp-loads.api';
 import { SbpExplainData, SbpReportExplainComponent } from './report-explain.component';
 import { SbpFieldPut, SbpReportFieldsComponent } from './report-fields.component';
@@ -87,6 +87,8 @@ export class SbpReportsComponent {
   protected readonly saving = signal(false);
   protected readonly exporting = signal(false);
   protected readonly errors = signal<string[]>([]);
+  /** Moves on with every refused change of a load: the selects under the table show what the load holds. */
+  protected readonly refused = signal(0);
   protected readonly saveError = signal('');
   protected readonly note = signal('');
   protected readonly showFields = signal(true);
@@ -351,10 +353,11 @@ export class SbpReportsComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
+          this.busy.set(false);
           this.view.set(view);
           then();
         },
-        error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
+        error: (problem: ProblemDetail) => (this.busy.set(false), this.errors.set(problemLines(problem))),
       });
   }
 
@@ -363,12 +366,11 @@ export class SbpReportsComponent {
     change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.count(),
       error: (problem: ProblemDetail) => {
-        this.busy.set(false);
         this.errors.set(problemLines(problem));
-        // Changed elsewhere: the report is counted anew, the next change is made from the revision it shows.
-        if (isStale(problem)) {
-          this.recount(() => this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed'))));
-        }
+        this.refused.update((turn) => turn + 1);
+        if (!isStale(problem)) return this.busy.set(false);
+        // Changed elsewhere: the screen stays busy while the report is counted anew with the new revision.
+        this.recount(() => this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]));
       },
     });
   }

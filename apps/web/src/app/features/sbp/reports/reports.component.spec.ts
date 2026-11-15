@@ -266,8 +266,9 @@ describe('SbpReportsComponent', () => {
     await settle(fixture);
 
     expect(asked.length).toBe(before + 1);
-    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('changed elsewhere');
     expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('sbp.common.stale_refreshed');
+    expect(child('app-sbp-report-sources').componentInstance.redraw()).toBe(1);
+    expect(child('app-sbp-report-sources').componentInstance.busy()).toBe(false);
     // The next change is made from the revision the report counted anew shows.
     child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
     await settle(fixture);

@@ -76,15 +76,17 @@
 
     <div class="sbp-row sbp-row--end">
       <smt-control class="form-group sbp-period" [smtLabel]="'sbp.check.period.label' | t">
-        <smt-select
-          smtTriggerId="sbp-check-period-field"
-          data-testid="sbp-check-period"
-          [disabled]="busy() || !canEdit()"
-          [options]="periodOptions()"
-          [allowClear]="false"
-          [value]="check.period.selected"
-          (valueChange)="onPeriod($event)"
-        ></smt-select>
+        @for (turn of [redraw()]; track turn) {
+          <smt-select
+            smtTriggerId="sbp-check-period-field"
+            data-testid="sbp-check-period"
+            [disabled]="busy() || !canEdit()"
+            [options]="periodOptions()"
+            [allowClear]="false"
+            [value]="check.period.selected"
+            (valueChange)="onPeriod($event)"
+          ></smt-select>
+        }
       </smt-control>
       <span class="sbp-spacer"></span>
       <button

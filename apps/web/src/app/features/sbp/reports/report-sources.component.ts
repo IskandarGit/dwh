@@ -52,6 +52,8 @@ export class SbpReportSourcesComponent {
   /** Whether a person may change the loads: what the whole file belongs to and the source of the period. */
   readonly canEdit = input(false);
   readonly busy = input(false);
+  /** Moves on with every refused change of a load: its selects are drawn anew and show what the load holds. */
+  readonly redraw = input(0);
 
   readonly path = output<SbpPathChosen>();
   readonly period = output<SbpPeriodChosen>();

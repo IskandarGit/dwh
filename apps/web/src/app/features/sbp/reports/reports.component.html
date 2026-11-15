@@ -104,6 +104,7 @@
           [table]="screen.table"
           [canEdit]="canEditLoads()"
           [busy]="busy()"
+          [redraw]="refused()"
           (path)="onPath($event)"
           (period)="onPeriod($event)"
           (key)="onKey($event)"

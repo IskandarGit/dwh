@@ -10,7 +10,7 @@ import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSwitchComponent } from '@shared/ui-kit/components/forms/switch';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { SbpRef, SbpRefsApiService, SbpRole } from '../sbp-refs.api';
-import { isStale, problemLines, staleLines } from './sbp-ref-draft';
+import { isStale, problemLines } from './sbp-ref-draft';
 
 const NAME_MAX = 60;
 
@@ -118,13 +118,13 @@ export class SbpRefRolesComponent {
       error: (problem: ProblemDetail) => {
         this.saving.set(false);
         this.errors.set(problemLines(problem));
-        if (isStale(problem)) this.readAnew(problem);
+        if (isStale(problem)) this.readAnew();
       },
     });
   }
 
   /** The book was changed elsewhere: it is read anew and handed to the page, and the refusal stays in view. */
-  private readAnew(problem: ProblemDetail): void {
+  private readAnew(): void {
     this.api
       .get(this.ref().id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -132,7 +132,7 @@ export class SbpRefRolesComponent {
         next: (ref) => {
           this.edit.set(null);
           this.changed.emit(ref);
-          this.errors.set(staleLines(problem, this.i18n.translate('sbp.common.stale_refreshed')));
+          this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]);
         },
         error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
       });

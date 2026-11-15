@@ -138,7 +138,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (column of shown(); track column.letters) {
+          @for (column of shown(); track column.letters + ':' + redraw()) {
             <tr
               data-testid="sbp-cols-row"
               [class.sbp-cols__skipped]="column.hidden"

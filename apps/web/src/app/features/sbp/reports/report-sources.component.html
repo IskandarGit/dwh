@@ -148,16 +148,18 @@
             <li data-testid="sbp-rpt-src-period">
               <span class="sbp-rpt-src__name">{{ 'sbp.reports.field.period' | t }}</span> —
               @if (canEdit()) {
-                <smt-select
-                  class="sbp-rpt-src__select"
-                  data-testid="sbp-rpt-src-period-select"
-                  [ariaLabel]="'sbp.reports.ui.src.period_of' | t: { file: source.file }"
-                  [options]="periodOptions(source)"
-                  [allowClear]="false"
-                  [disabled]="busy()"
-                  [value]="period.selected"
-                  (valueChange)="onPeriod(source, $event)"
-                />
+                @for (turn of [redraw()]; track turn) {
+                  <smt-select
+                    class="sbp-rpt-src__select"
+                    data-testid="sbp-rpt-src-period-select"
+                    [ariaLabel]="'sbp.reports.ui.src.period_of' | t: { file: source.file }"
+                    [options]="periodOptions(source)"
+                    [allowClear]="false"
+                    [disabled]="busy()"
+                    [value]="period.selected"
+                    (valueChange)="onPeriod(source, $event)"
+                  />
+                }
               } @else {
                 @for (option of period.options; track option.value) {
                   @if (option.value === period.selected) {

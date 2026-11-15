@@ -11,10 +11,6 @@ export interface SbpRowsLabels {
   name: string;
 }
 
-/**
- * The rows of a reference book as the table of the kit shows them: the code (drawn by a template of the page), the
- * name and every own column of the book. An empty cell is shown as a dash.
- */
 /** The words of the table of rows: its title and the headers of the code and of the name. */
 export function rowsLabels(i18n: { translate(key: string): string }): SbpRowsLabels {
   return {
@@ -24,6 +20,10 @@ export function rowsLabels(i18n: { translate(key: string): string }): SbpRowsLab
   };
 }
 
+/**
+ * The rows of a reference book as the table of the kit shows them: the code (drawn by a template of the page), the
+ * name and every own column of the book. An empty cell is shown as a dash.
+ */
 export function rowsTableConfig(
   columns: SbpColumn[],
   cell: (column: SbpColumn, row: SbpRow) => string,

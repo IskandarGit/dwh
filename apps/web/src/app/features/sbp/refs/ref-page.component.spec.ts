@@ -129,7 +129,6 @@ describe('SbpRefPageComponent', () => {
 
     expect(byTestId(fixture, 'sbp-row-name-input')).toBeNull();
     expect(api.rows.mock.calls.length).toBe(read + 1);
-    expect(textOf(byTestId(fixture, 'sbp-ref-notice'))).toContain('changed elsewhere');
     expect(textOf(byTestId(fixture, 'sbp-ref-notice'))).toContain('sbp.common.stale_refreshed');
   });
 });

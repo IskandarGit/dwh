@@ -99,7 +99,6 @@ describe('SbpRefRolesComponent', () => {
 
     expect(api.get).toHaveBeenCalledWith(1);
     expect(changed.length).toBe(1);
-    expect(textOf(byTestId(fixture, 'sbp-roles-errors'))).toContain('changed elsewhere');
     expect(textOf(byTestId(fixture, 'sbp-roles-errors'))).toContain('sbp.common.stale_refreshed');
   });
 });
