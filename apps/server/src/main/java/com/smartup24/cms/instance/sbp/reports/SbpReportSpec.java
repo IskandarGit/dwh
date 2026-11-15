@@ -38,7 +38,7 @@ public final class SbpReportSpec {
     /** How many fields a shelf holds at most. */
     public static final int SHELF_MAX = 20;
 
-    /** How many codes a filter keeps at most. */
+    /** How many codes the filters of a report keep at most, all of them together. */
     public static final int FILTER_CODES_MAX = 5000;
 
     private static final Set<String> AGGS = Set.of(AGG_SUM, AGG_COUNT, AGG_AVG, AGG_MAX, AGG_MIN, AGG_UNIQ);
@@ -49,10 +49,13 @@ public final class SbpReportSpec {
     /** How long a code of a filter, a sign of a cut and the key of a path are at most. */
     private static final int CODE_MAX = 200;
 
-    /** How many signs a cut has and how many loads it keeps a chosen path for at most. */
+    /** How many signs a cut has at most. */
     private static final int LABELS_MAX = 8;
 
+    /** How many chosen paths the cuts of a report keep at most, all of them together, and how long the number of a load is. */
     private static final int PATHS_MAX = 500;
+
+    private static final int LOAD_KEY_MAX = 20;
 
     private SbpReportSpec() {}
 
@@ -155,9 +158,10 @@ public final class SbpReportSpec {
         List<Filter> filters = filters(spec.filters());
         Map<String, Level> levels = new LinkedHashMap<>();
         if (spec.levels() != null) {
+            int[] pathsLeft = {PATHS_MAX};
             spec.levels().forEach((dim, level) -> {
                 if (dimOk(dim) && level != null && levels.size() < SHELF_MAX * 4) {
-                    levels.put(dim, level(level));
+                    levels.put(dim, level(level, pathsLeft));
                 }
             });
         }
@@ -173,12 +177,17 @@ public final class SbpReportSpec {
                 !Boolean.FALSE.equals(spec.subCols()));
     }
 
-    /** How a cut is shown, with nothing longer or more numerous than a screen can send. */
-    private static Level level(Level level) {
+    /**
+     * How a cut is shown, with nothing longer or more numerous than a screen can send.
+     *
+     * @param pathsLeft how many more paths the report may keep: one count for all its cuts
+     */
+    private static Level level(Level level, int[] pathsLeft) {
         List<String> labels = new ArrayList<>();
         if (level.labels() != null) {
             for (String label : level.labels()) {
-                if (label != null && !label.isEmpty() && label.length() <= CODE_MAX && labels.size() < LABELS_MAX) {
+                boolean fits = label != null && !label.isEmpty() && label.length() <= CODE_MAX;
+                if (fits && !labels.contains(label) && labels.size() < LABELS_MAX) {
                     labels.add(label);
                 }
             }
@@ -186,9 +195,11 @@ public final class SbpReportSpec {
         Map<String, String> paths = new LinkedHashMap<>();
         if (level.paths() != null) {
             level.paths().forEach((load, path) -> {
-                boolean fits = load != null && path != null && load.length() <= CODE_MAX && path.length() <= CODE_MAX;
-                if (fits && paths.size() < PATHS_MAX) {
+                boolean fits =
+                        load != null && path != null && load.length() <= LOAD_KEY_MAX && path.length() <= CODE_MAX;
+                if (fits && pathsLeft[0] > 0) {
                     paths.put(load, path);
+                    pathsLeft[0]--;
                 }
             });
         }
@@ -256,6 +267,7 @@ public final class SbpReportSpec {
         if (filters == null) {
             return out;
         }
+        int codesLeft = FILTER_CODES_MAX;
         for (Filter filter : filters) {
             if (filter == null || out.size() >= SHELF_MAX) {
                 continue;
@@ -265,8 +277,9 @@ public final class SbpReportSpec {
             } else if (T_LEVEL.equals(filter.t()) && dimOk(filter.dim())) {
                 List<String> codes = new ArrayList<>();
                 for (String code : filter.codesOrNone()) {
-                    if (code != null && code.length() <= CODE_MAX && codes.size() < FILTER_CODES_MAX) {
+                    if (code != null && code.length() <= CODE_MAX && codesLeft > 0) {
                         codes.add(code);
+                        codesLeft--;
                     }
                 }
                 out.add(new Filter(T_LEVEL, filter.dim(), List.copyOf(codes), null, null));

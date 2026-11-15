@@ -241,16 +241,11 @@ public final class SbpBooks {
     }
 
     /**
-     * Whether a column of a book takes part in the full name of its rows — the suffix, the purpose, the type or the
-     * note: a row with such a value has a name even when its own name is empty.
+     * The names of the columns the full name of a row is built from — the suffix, the purpose, the type and the
+     * note. Of several columns named alike the full name takes the first one.
      */
-    public static boolean givesName(String columnName) {
-        for (Pattern part : List.of(SUFFIX, PURPOSE, TYPE, NOTE)) {
-            if (part.matcher(columnName).find()) {
-                return true;
-            }
-        }
-        return false;
+    public static List<Pattern> nameParts() {
+        return List.of(SUFFIX, PURPOSE, TYPE, NOTE);
     }
 
     private static String value(Book book, BookRow row, Pattern colName) {

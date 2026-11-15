@@ -215,12 +215,24 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         }
         paths.put("900", "я".repeat(300));
         big.put("levels", Map.of("1", Map.of("labels", List.of("code", "я".repeat(300)), "paths", paths)));
-        big.put("filters", List.of(Map.of("t", "level", "dim", "1", "codes", List.of("K1", "я".repeat(300)))));
+        List<String> many = new ArrayList<>();
+        for (int at = 0; at < 3000; at++) {
+            many.add("C" + at);
+        }
+        big.put(
+                "filters",
+                List.of(
+                        Map.of("t", "level", "dim", "1", "codes", List.of("K1", "я".repeat(300))),
+                        Map.of("t", "level", "dim", "1", "codes", many),
+                        Map.of("t", "level", "dim", "1", "codes", many)));
         var trimmed = send(admin, post(BASE), Map.of("name", name + " большой", "spec", big));
         assertThat(trimmed.getStatus()).as(trimmed.getContentAsString()).isEqualTo(200);
         assertThat((Map<String, Object>) read(trimmed, "$.spec.levels['1'].paths")).hasSize(500);
         assertThat((List<String>) read(trimmed, "$.spec.levels['1'].labels")).containsExactly("code");
         assertThat((List<String>) read(trimmed, "$.spec.filters[0].codes")).containsExactly("K1");
+        assertThat((List<String>) read(trimmed, "$.spec.filters[*].codes[*]"))
+                .as("the codes of all the filters of a report are counted together")
+                .hasSize(SbpReportSpec.FILTER_CODES_MAX);
         long bigId = ((Number) read(trimmed, "$.id")).longValue();
         assertThat(bigId).isNotEqualTo(id);
         assertThat(send(admin, delete(BASE + "/" + bigId), null).getStatus()).isEqualTo(204);

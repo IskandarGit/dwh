@@ -94,13 +94,20 @@ public class SbpRefRowValidator {
         return new RowData(code, name, vals);
     }
 
-    /** Whether a column that takes part in the full name of a row holds something. */
+    /**
+     * Whether the columns the full name of a row is built from hold something: of several columns named alike the
+     * first one counts, as in the full name itself; a tick is not a name.
+     */
     private static boolean namedByColumns(List<Column> columns, Map<String, Object> vals) {
-        for (Column c : columns) {
-            Object value = vals.get(c.key());
-            boolean text = value != null && !(value instanceof Boolean) && !String.valueOf(value).isBlank();
-            if (!c.hidden() && text && SbpBooks.givesName(c.name())) {
-                return true;
+        for (Pattern part : SbpBooks.nameParts()) {
+            for (Column c : columns) {
+                if (part.matcher(c.name()).find()) {
+                    Object value = vals.get(c.key());
+                    if (value != null && !(value instanceof Boolean) && !String.valueOf(value).isBlank()) {
+                        return true;
+                    }
+                    break;
+                }
             }
         }
         return false;
