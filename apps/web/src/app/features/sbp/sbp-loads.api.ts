@@ -384,17 +384,8 @@ const LIST_LIMIT = 1000;
 @Injectable({ providedIn: 'root' })
 export class SbpLoadsApiService {
   private readonly api = inject(SbpHttp);
+
   private readonly revisions = new Map<number, number>();
-
-  /** Remembers the revision an answer about a load carries. */
-  private seen<T extends { revision: number }>(id: number): (source: Observable<T>) => Observable<T> {
-    return tap((answer) => this.revisions.set(id, answer.revision));
-  }
-
-  /** The options of a change of a load: no common error toast, and the revision the load was last read at. */
-  private from(id: number): { notifyError: false; ifMatch: number | null } {
-    return { notifyError: false, ifMatch: this.revisions.get(id) ?? null };
-  }
 
   /** The loads, the newest first, in one page. */
   list(): Observable<SbpLoadItem[]> {
@@ -493,5 +484,15 @@ export class SbpLoadsApiService {
 
   delete(id: number): Observable<void> {
     return this.api.delete<void>(`${LOADS}/${id}`, { notifyError: false });
+  }
+
+  /** Remembers the revision an answer about a load carries. */
+  private seen<T extends { revision: number }>(id: number): (source: Observable<T>) => Observable<T> {
+    return tap((answer) => this.revisions.set(id, answer.revision));
+  }
+
+  /** The options of a change of a load: no common error toast, and the revision the load was last read at. */
+  private from(id: number): { notifyError: false; ifMatch: number | null } {
+    return { notifyError: false, ifMatch: this.revisions.get(id) ?? null };
   }
 }
