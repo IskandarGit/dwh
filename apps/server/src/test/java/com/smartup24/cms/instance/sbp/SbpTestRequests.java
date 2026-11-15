@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * revision it is made from; the tests that are not about revisions make a change as a screen that has just read
  * the record does — from the revision the record has now.
  */
-final class SbpTestRequests {
+public final class SbpTestRequests {
 
     private static final Pattern LOAD = Pattern.compile("/sbp/loads/(\\d+)/");
     private static final Pattern ROW = Pattern.compile("/sbp/refs/\\d+/rows/(\\d+)");
@@ -21,7 +21,7 @@ final class SbpTestRequests {
     private SbpTestRequests() {}
 
     /** A PUT from the revision the record has now; a book itself names its revision in the body. */
-    static MockHttpServletRequestBuilder put(JdbcClient jdbc, String url) {
+    public static MockHttpServletRequestBuilder put(JdbcClient jdbc, String url) {
         MockHttpServletRequestBuilder request = MockMvcRequestBuilders.put(url);
         String table = null;
         Matcher id = LOAD.matcher(url);

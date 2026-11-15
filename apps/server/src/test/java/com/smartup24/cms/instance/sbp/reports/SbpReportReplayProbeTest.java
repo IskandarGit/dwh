@@ -269,7 +269,8 @@ class SbpReportReplayProbeTest {
                     null,
                     false,
                     above,
-                    when);
+                    when,
+                    0L);
             List<Key> keys = new ArrayList<>();
             List<String> unsupported = new ArrayList<>();
             for (Map.Entry<String, JsonNode> entry : recorded.get("constKeys").properties()) {

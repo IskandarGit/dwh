@@ -140,7 +140,8 @@ final class SbpReportFixtures {
                 null,
                 false,
                 List.of(),
-                when);
+                when,
+                0L);
         return new Loaded(Source.of(load, keys, books), read.rows());
     }
 

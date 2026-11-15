@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
 import com.smartup24.cms.instance.kauth.api.KauthPref;
 import com.smartup24.cms.instance.md.service.MdUserService;
+import com.smartup24.cms.instance.sbp.SbpTestRequests;
 import com.smartup24.cms.instance.support.EmbeddedPostgresTest;
 import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
@@ -370,7 +371,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         long load = ((Number) read(uploaded, "$.id")).longValue();
         var linked = send(
                 admin,
-                put(LOADS + "/" + load + "/columns"),
+                SbpTestRequests.put(jdbc, LOADS + "/" + load + "/columns"),
                 Map.of("columns", List.of(Map.of("letters", "B", "role", "ref:" + branches, "by", "code"))));
         assertThat(linked.getStatus()).as(linked.getContentAsString()).isEqualTo(200);
         var loaded = send(admin, post(LOADS + "/" + load + "/load?lang=ru"), null);
