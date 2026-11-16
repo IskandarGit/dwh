@@ -101,6 +101,15 @@ public final class SbpRefModel {
             @Nullable Integer nameLen,
             List<ColumnDraft> columns) {}
 
+    /** An added role as a person sent it with the book: without {@code id} it is a new one. */
+    public record RoleDraft(@Nullable Long id, @Nullable String name) {}
+
+    /**
+     * The roles of a book as a person sent them with the book: the switch, the name of the main role and the added
+     * roles — one that is left out is removed.
+     */
+    public record RolesDraft(boolean on, @Nullable String mainName, List<RoleDraft> added) {}
+
     /** A row as a person sent it: values by column id. */
     public record RowDraft(@Nullable String code, @Nullable String name, Map<String, Object> vals) {}
 

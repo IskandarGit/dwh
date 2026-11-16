@@ -1,14 +1,22 @@
 package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.core.error.FieldErrorItem;
 import com.smartup24.cms.instance.common.error.ApiException;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Role;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RoleDraft;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RolesDraft;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefService.RefView;
 import com.smartup24.cms.platform.api.actor.AuditActor;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -104,6 +112,97 @@ public class SbpRefRoleService {
         claim(refId, revision, actor);
         roles.setRolesOn(refId, on, actor.name());
         return books.get(refId);
+    }
+
+    /**
+     * Saves the book and its roles together, all or nothing: the settings window of a book has one "Save". The
+     * change is made from the revision the book was read at; an added role the request leaves out is removed, one
+     * without an id is added.
+     */
+    @Transactional
+    public RefView saveWithBook(long refId, int lockVersion, StructureDraft draft, RolesDraft rolesDraft, long userId) {
+        AuditActor actor = actor(userId);
+        books.update(refId, lockVersion, draft, userId);
+        Ref ref = books.requireLive(refId);
+        List<Role> current = roles.list(refId);
+        Checked checked = check(ref, current, rolesDraft);
+        Set<Long> kept = new HashSet<>();
+        for (CheckedRole role : checked.added()) {
+            if (role.id() != null) {
+                kept.add(role.id());
+            }
+        }
+        for (Role role : current) {
+            if (!kept.contains(role.id())) {
+                roles.delete(refId, role.id());
+            }
+        }
+        Map<Long, Role> known = new HashMap<>();
+        current.forEach(role -> known.put(role.id(), role));
+        // A name that is free only after another role of the same request is renamed is refused as taken.
+        String stored = "";
+        try {
+            for (CheckedRole role : checked.added()) {
+                Long id = role.id();
+                stored = role.name();
+                if (id == null) {
+                    roles.insert(refId, role.name(), actor.name());
+                } else if (!role.name().equals(known.get(id).name())) {
+                    roles.rename(refId, id, role.name(), actor.name());
+                }
+            }
+        } catch (DuplicateKeyException e) {
+            throw nameTaken(ref, stored, e);
+        }
+        if (!checked.mainName().equals(ref.mainRole())) {
+            roles.setMainRole(refId, checked.mainName(), actor.name());
+        }
+        if (rolesDraft.on() != ref.rolesOn()) {
+            roles.setRolesOn(refId, rolesDraft.on(), actor.name());
+        }
+        return books.get(refId);
+    }
+
+    /** The roles of a request after the check: the name of the main one and the added ones. */
+    private record Checked(String mainName, List<CheckedRole> added) {}
+
+    private record CheckedRole(@Nullable Long id, String name) {}
+
+    /** Every name of the request is checked before anything is stored: the refusal names all of them at once. */
+    private static Checked check(Ref ref, List<Role> current, RolesDraft draft) {
+        List<FieldErrorItem> errors = new ArrayList<>();
+        Set<Long> ids = new HashSet<>();
+        current.forEach(role -> ids.add(role.id()));
+        Set<String> keys = new HashSet<>();
+        String main = draft.mainName() == null ? "" : draft.mainName().trim();
+        if (main.length() > NAME_MAX) {
+            errors.add(SbpRefErrors.field("roles.mainName", "role_name_too_long", Map.of("len", NAME_MAX)));
+        } else if (!main.isEmpty()) {
+            keys.add(key(main));
+        }
+        List<CheckedRole> added = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (int at = 0; at < draft.added().size(); at++) {
+            RoleDraft role = draft.added().get(at);
+            String field = "roles.added[" + at + "].name";
+            String name = role.name() == null ? "" : role.name().trim();
+            Long id = role.id();
+            if (id != null && (!ids.contains(id) || !seen.add(id))) {
+                throw SbpRefErrors.roleNotFound();
+            }
+            if (name.isEmpty()) {
+                errors.add(SbpRefErrors.field(field, "role_name_required", Map.of()));
+            } else if (name.length() > NAME_MAX) {
+                errors.add(SbpRefErrors.field(field, "role_name_too_long", Map.of("len", NAME_MAX)));
+            } else if (!keys.add(key(name))) {
+                errors.add(SbpRefErrors.field(field, "role_name_taken", Map.of("name", name, "ref", ref.name())));
+            }
+            added.add(new CheckedRole(id, name));
+        }
+        if (!errors.isEmpty()) {
+            throw SbpRefErrors.roleInvalid(errors);
+        }
+        return new Checked(main, added);
     }
 
     /** Refuses a change made from a revision that is no longer the book's. */

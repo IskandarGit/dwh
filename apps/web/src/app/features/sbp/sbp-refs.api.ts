@@ -123,6 +123,22 @@ export interface SbpColumnRequest {
   hidden: boolean;
 }
 
+/** An added role as the settings window sends it: without `id` it is a new one. */
+export interface SbpRoleRequest {
+  id?: number | null;
+  name: string;
+}
+
+/**
+ * The roles of a book as its settings window sends them, with the rest of the book: the switch, the name of the
+ * main role and the added roles — one that is left out is removed.
+ */
+export interface SbpRolesRequest {
+  enabled: boolean;
+  mainName: string;
+  added: SbpRoleRequest[];
+}
+
 export interface SbpRefRequest {
   name: string;
   descr: string;
@@ -131,6 +147,8 @@ export interface SbpRefRequest {
   nameLen: number | null;
   lockVersion?: number;
   columns: SbpColumnRequest[];
+  /** Left out — the roles stay as they are. */
+  roles?: SbpRolesRequest;
 }
 
 /** A value of an own column: text, number or yes/no. */
@@ -177,6 +195,7 @@ export class SbpRefsApiService {
     return this.api.post<SbpRef>(REFS, request, { notifyError: false });
   }
 
+  /** Replaces the name, the columns and — when sent — the roles of a book, all or nothing. */
   update(id: number, request: SbpRefRequest): Observable<SbpRef> {
     return this.api.put<SbpRef>(`${REFS}/${id}`, request, { notifyError: false });
   }
@@ -204,28 +223,6 @@ export class SbpRefsApiService {
 
   deleteRow(refId: number, rowId: number): Observable<void> {
     return this.api.delete<void>(`${REFS}/${refId}/rows/${rowId}`, { notifyError: false });
-  }
-
-  addRole(refId: number, name: string): Observable<SbpRef> {
-    return this.api.post<SbpRef>(`${REFS}/${refId}/roles`, { name }, { notifyError: false });
-  }
-
-  /** Role 0 is the main one: its name may be empty. The change is made from the revision of the book. */
-  renameRole(refId: number, roleId: number, name: string, revision: number): Observable<SbpRef> {
-    return this.api.put<SbpRef>(
-      `${REFS}/${refId}/roles/${roleId}`,
-      { name },
-      { notifyError: false, ifMatch: revision },
-    );
-  }
-
-  deleteRole(refId: number, roleId: number): Observable<SbpRef> {
-    return this.api.delete<SbpRef>(`${REFS}/${refId}/roles/${roleId}`, { notifyError: false });
-  }
-
-  /** Switches the roles of a book on or off, from the revision of the book. */
-  setRolesOn(refId: number, enabled: boolean, revision: number): Observable<SbpRef> {
-    return this.api.put<SbpRef>(`${REFS}/${refId}/roles`, { enabled }, { notifyError: false, ifMatch: revision });
   }
 
   /** Looks into a sheet of the file (the first one when `sheet` is empty); nothing is loaded. */

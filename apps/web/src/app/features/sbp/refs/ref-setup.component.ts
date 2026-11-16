@@ -22,17 +22,21 @@ import { SbpRef, SbpRefsApiService } from '../sbp-refs.api';
 import { SbpRefsStore } from '../sbp-refs.store';
 import { SbpRefRolesComponent } from './ref-roles.component';
 import {
+  SbpRolesDraft,
   SbpStructureDraft,
   emptyStructureDraft,
   problemLines,
+  rolesDraftOf,
   structureDraftOf,
   structureRequest,
 } from './sbp-ref-draft';
 import { SbpLinkTarget, SbpStructureEditorComponent } from './structure-editor.component';
 
 /**
- * The "Settings" window of a reference book: its name and description, its roles and its columns. The roles are
- * saved at once; the rest is saved with "Save". A person who may not change the book sees it all and may only close.
+ * The "Settings" window of a reference book: its name and description, its roles and its columns. Everything typed
+ * stays in the window and is saved together with its one "Save", all or nothing; "Cancel" drops it all; a refusal
+ * of the server is shown in the window and what was typed stays. A person who may not change the book sees it all
+ * and may only close.
  */
 @Component({
   selector: 'app-sbp-ref-setup',
@@ -60,12 +64,11 @@ export class SbpRefSetupComponent {
   readonly open = input(false);
   readonly canEdit = input(false);
   readonly closed = output<void>();
-  /** The book after its name, description or columns were saved. */
+  /** The book after its name, description, roles or columns were saved. */
   readonly saved = output<SbpRef>();
-  /** The book after a role or the switch of roles changed. */
-  readonly rolesChanged = output<SbpRef>();
 
   protected readonly draft = signal<SbpStructureDraft>(emptyStructureDraft());
+  protected readonly roles = signal<SbpRolesDraft>({ on: false, roles: [] });
   protected readonly errors = signal<string[]>([]);
   protected readonly saving = signal(false);
 
@@ -78,11 +81,12 @@ export class SbpRefSetupComponent {
   );
 
   constructor() {
-    // Each opening starts from the book as it is saved; a role changed meanwhile keeps the typed columns.
+    // Each opening starts from the book as it is saved.
     effect(() => {
       if (!this.open()) return;
       untracked(() => {
         this.draft.set(structureDraftOf(this.ref()));
+        this.roles.set(rolesDraftOf(this.ref()));
         this.errors.set([]);
       });
     });
@@ -98,11 +102,12 @@ export class SbpRefSetupComponent {
     if (this.saving()) return;
     this.saving.set(true);
     this.api
-      .update(ref.id, structureRequest(this.draft(), ref.lockVersion))
+      .update(ref.id, structureRequest(this.draft(), ref.lockVersion, this.roles()))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (saved) => {
           this.saving.set(false);
+          this.errors.set([]);
           this.saved.emit(saved);
         },
         error: (problem: ProblemDetail) => {

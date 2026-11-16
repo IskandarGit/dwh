@@ -135,7 +135,6 @@
       [canEdit]="canEdit()"
       (closed)="setupOpen.set(false)"
       (saved)="onSetupSaved($event)"
-      (rolesChanged)="onRoles($event)"
     />
   } @else {
     <p class="sbp-muted" role="status">{{ 'common.loading' | t }}</p>

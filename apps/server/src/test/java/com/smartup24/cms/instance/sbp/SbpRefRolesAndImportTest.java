@@ -108,6 +108,93 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
     }
 
     @Test
+    @DisplayName("одна кнопка «Сохранить»: название справочника и роли уходят одним запросом — всё или ничего")
+    void rolesAreSavedWithTheBook() throws Exception {
+        Session admin = login(adminLogin);
+        String name = "TEST Район " + suffix;
+        long book = createRef(admin, name, 5, true, List.of());
+        String url = BASE + "/" + book;
+        Number added = read(send(admin, post(url + "/roles"), Map.of("name", "TEST где выдан")), "$.roles[1].id");
+        Number kept = read(send(admin, post(url + "/roles"), Map.of("name", "TEST лишняя")), "$.roles[2].id");
+        Number revision = read(sendGet(admin, url), "$.lockVersion");
+
+        var saved = send(
+                admin,
+                put(url),
+                bookWithRoles(name + " новый", revision, true, "TEST район офиса", List.of(
+                        role(added, "TEST район выдачи"), role(null, " TEST район заёмщика "))));
+        assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(saved, "$.name")).isEqualTo(name + " новый");
+        assertThat((List<String>) read(saved, "$.roles[*].name"))
+                .as("the main role is renamed, the added one too, a new one comes, the one left out goes")
+                .containsExactly("TEST район офиса", "TEST район выдачи", "TEST район заёмщика");
+        assertThat((Integer) read(saved, "$.roles[1].id")).isEqualTo(added.intValue());
+        assertThat(((Number) read(saved, "$.lockVersion")).longValue())
+                .as("one save moves the revision of the book on once")
+                .isEqualTo(revision.longValue() + 1);
+        Number next = read(saved, "$.lockVersion");
+        assertThat(kept).isNotNull();
+
+        var taken = send(
+                admin,
+                put(url),
+                bookWithRoles(name + " третий", next, true, "TEST район офиса", List.of(
+                        role(added, "TEST район выдачи"), role(null, "test  РАЙОН офиса"))));
+        assertInvalid(taken, "error.sbp.role_name_taken");
+        assertInvalid(
+                send(admin, put(url), bookWithRoles(name, next, true, "", List.of(role(added, " ")))),
+                "error.sbp.role_name_required");
+        var after = sendGet(admin, url);
+        assertThat((String) read(after, "$.name"))
+                .as("a refused save changes nothing: neither the name of the book nor its roles")
+                .isEqualTo(name + " новый");
+        assertThat((List<?>) read(after, "$.roles")).hasSize(3);
+        assertThat(((Number) read(after, "$.lockVersion")).longValue()).isEqualTo(next.longValue());
+
+        var stale = send(admin, put(url), bookWithRoles(name, revision, false, "", List.of()));
+        assertThat(stale.getStatus()).as("the book has moved on").isEqualTo(409);
+        assertThat((List<?>) read(sendGet(admin, url), "$.roles")).hasSize(3);
+
+        var off = send(admin, put(url), bookWithRoles(name + " новый", next, false, "", List.of(role(added, "TEST район выдачи"))));
+        assertThat(off.getStatus()).as(off.getContentAsString()).isEqualTo(200);
+        assertThat((Boolean) read(off, "$.rolesOn")).isFalse();
+        assertThat((List<String>) read(off, "$.roles[*].name")).containsExactly("", "TEST район выдачи");
+
+        var plain = new LinkedHashMap<String, Object>(bookWithRoles(name + " без ролей", read(off, "$.lockVersion"), true, "x", List.of()));
+        plain.remove("roles");
+        var untouched = send(admin, put(url), plain);
+        assertThat(untouched.getStatus()).as(untouched.getContentAsString()).isEqualTo(200);
+        assertThat((List<String>) read(untouched, "$.roles[*].name"))
+                .as("a request without roles leaves the roles as they are")
+                .containsExactly("", "TEST район выдачи");
+    }
+
+    private static Map<String, Object> role(Number id, String name) {
+        Map<String, Object> role = new LinkedHashMap<>();
+        role.put("id", id);
+        role.put("name", name);
+        return role;
+    }
+
+    private static Map<String, Object> bookWithRoles(
+            String name, Number lockVersion, boolean enabled, String mainName, List<Map<String, Object>> added) {
+        Map<String, Object> roles = new LinkedHashMap<>();
+        roles.put("enabled", enabled);
+        roles.put("mainName", mainName);
+        roles.put("added", added);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("descr", "");
+        body.put("codeLen", 5);
+        body.put("codePad", true);
+        body.put("nameLen", 100);
+        body.put("lockVersion", lockVersion);
+        body.put("columns", List.of());
+        body.put("roles", roles);
+        return body;
+    }
+
+    @Test
     @DisplayName("роли: первая — основная, добавить, переименовать, удалить; имя уникально; выключатель")
     void rolesOfBook() throws Exception {
         Session admin = login(adminLogin);

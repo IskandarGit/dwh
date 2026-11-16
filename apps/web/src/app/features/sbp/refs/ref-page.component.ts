@@ -234,18 +234,13 @@ export class SbpRefPageComponent {
     this.ask(text, 'common.delete', true, () => this.deleteRow(rowId, edit.code));
   }
 
-  /** "Settings" saved the name, the description or the columns. */
+  /** "Settings" saved the name, the description, the roles or the columns. */
   protected onSetupSaved(saved: SbpRef): void {
     this.setupOpen.set(false);
     this.applyRef(saved);
     this.notice.set({ tone: 'success', text: this.i18n.translate('sbp.struct.saved') });
     this.store.reload();
     this.loadRows(true);
-  }
-
-  /** A role or the switch of roles changed: the book follows, the open columns draft stays as typed. */
-  protected onRoles(ref: SbpRef): void {
-    this.ref.set(ref);
   }
 
   /** A sheet was loaded: rows, the count in the header and maybe new columns. */

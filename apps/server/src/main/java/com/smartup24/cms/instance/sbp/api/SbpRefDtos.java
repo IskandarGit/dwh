@@ -4,6 +4,8 @@ import com.smartup24.cms.instance.common.web.Revisioned;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RefSummary;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RoleDraft;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RolesDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Preview;
@@ -200,7 +202,31 @@ public final class SbpRefDtos {
         }
     }
 
-    /** A book in a request; {@code lockVersion} is required when an existing book is changed. */
+    /** An added role in the request of a book: without {@code id} it is a new one. */
+    public record RoleItemRequest(@Nullable Long id, @Nullable String name) {}
+
+    /**
+     * The roles of a book in the request that changes the book: the switch, the name of the main role and the added
+     * roles — one that is left out is removed.
+     */
+    public record RolesRequest(
+            @Nullable Boolean enabled, @Nullable String mainName, @Nullable List<RoleItemRequest> added) {
+
+        public RolesDraft toDraft() {
+            List<RoleDraft> drafts = new ArrayList<>();
+            if (added != null) {
+                for (RoleItemRequest item : added) {
+                    drafts.add(item == null ? new RoleDraft(null, null) : new RoleDraft(item.id(), item.name()));
+                }
+            }
+            return new RolesDraft(Boolean.TRUE.equals(enabled), mainName, drafts);
+        }
+    }
+
+    /**
+     * A book in a request; {@code lockVersion} is required when an existing book is changed. {@code roles} changes
+     * the roles together with the book; left out — the roles stay as they are.
+     */
     public record RefRequest(
             @Nullable String name,
             @Nullable String descr,
@@ -208,7 +234,8 @@ public final class SbpRefDtos {
             @Nullable Boolean codePad,
             @Nullable Integer nameLen,
             @Nullable Integer lockVersion,
-            @Nullable List<ColumnRequest> columns) {
+            @Nullable List<ColumnRequest> columns,
+            @Nullable RolesRequest roles) {
 
         public StructureDraft toDraft() {
             List<ColumnDraft> drafts = columns == null

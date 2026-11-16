@@ -10,6 +10,7 @@ import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.api.SbpRefDtos.RefItem;
 import com.smartup24.cms.instance.sbp.api.SbpRefDtos.RefRequest;
 import com.smartup24.cms.instance.sbp.api.SbpRefDtos.RefResponse;
+import com.smartup24.cms.instance.sbp.refs.SbpRefRoleService;
 import com.smartup24.cms.instance.sbp.refs.SbpRefService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -33,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class SbpRefController {
 
     private final SbpRefService service;
+    private final SbpRefRoleService roles;
 
-    public SbpRefController(SbpRefService service) {
+    public SbpRefController(SbpRefService service, SbpRefRoleService roles) {
         this.service = service;
+        this.roles = roles;
     }
 
     static long userId() {
@@ -73,7 +76,8 @@ public class SbpRefController {
     @Operation(
             summary = "Update a reference book",
             description = "Replaces the name, the lengths and the columns of a reference book; a column left out or "
-                    + "marked hidden is hidden, its values stay.")
+                    + "marked hidden is hidden, its values stay. With roles in the request the roles are replaced "
+                    + "too, all or nothing.")
     @PutMapping("/{id}")
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<RefResponse> update(@PathVariable long id, @Valid @RequestBody RefRequest request) {
@@ -81,6 +85,10 @@ public class SbpRefController {
             throw ApiException.validation(
                     "error.validation_failed",
                     List.of(FieldErrorItem.keyed("lockVersion", "REQUIRED", "error.field.lock_version_required")));
+        }
+        if (request.roles() != null) {
+            return ResponseEntity.ok(RefResponse.of(roles.saveWithBook(
+                    id, request.lockVersion(), request.toDraft(), request.roles().toDraft(), userId())));
         }
         return ResponseEntity.ok(
                 RefResponse.of(service.update(id, request.lockVersion(), request.toDraft(), userId())));

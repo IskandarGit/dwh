@@ -1,5 +1,5 @@
 import { ProblemDetail } from '@core/models/common.models';
-import { SbpCellValue, SbpColType, SbpColumn, SbpRef, SbpRefRequest, SbpRow } from '../sbp-refs.api';
+import { SbpCellValue, SbpColType, SbpColumn, SbpRef, SbpRefRequest, SbpRolesRequest, SbpRow } from '../sbp-refs.api';
 
 /** A column while a person edits it: lengths and list values are still the text typed. */
 export interface SbpColumnDraft {
@@ -23,6 +23,19 @@ export interface SbpStructureDraft {
   codePad: boolean;
   nameLen: string;
   columns: SbpColumnDraft[];
+}
+
+/** A role while a person edits it: `id` null — a new one; the main role keeps the id the server gave it. */
+export interface SbpRoleDraft {
+  id: number | null;
+  name: string;
+  main: boolean;
+}
+
+/** The roles of a book while a person edits them: the switch and the roles, the main one first. */
+export interface SbpRolesDraft {
+  on: boolean;
+  roles: SbpRoleDraft[];
 }
 
 /** A row being added (`rowId` null) or changed, with what the server said about the last save. */
@@ -118,14 +131,28 @@ export function structureDraftOf(ref: SbpRef): SbpStructureDraft {
   };
 }
 
+export function rolesDraftOf(ref: SbpRef): SbpRolesDraft {
+  return { on: ref.rolesOn, roles: ref.roles.map((role) => ({ id: role.id, name: role.name, main: role.main })) };
+}
+
+/** The roles as the server takes them: the main role by its name, the others by id (a new one has none). */
+export function rolesRequest(draft: SbpRolesDraft): SbpRolesRequest {
+  return {
+    enabled: draft.on,
+    mainName: draft.roles.find((role) => role.main)?.name ?? '',
+    added: draft.roles.filter((role) => !role.main).map((role) => ({ id: role.id, name: role.name })),
+  };
+}
+
 /** A whole number typed in a field, or null when the text is not one: the server names the reason. */
 function wholeNumber(text: string): number | null {
   const trimmed = text.trim();
   return /^\d{1,9}$/.test(trimmed) ? Number(trimmed) : null;
 }
 
-export function structureRequest(draft: SbpStructureDraft, lockVersion?: number): SbpRefRequest {
+export function structureRequest(draft: SbpStructureDraft, lockVersion?: number, roles?: SbpRolesDraft): SbpRefRequest {
   return {
+    ...(roles === undefined ? {} : { roles: rolesRequest(roles) }),
     name: draft.name,
     descr: draft.descr,
     codeLen: wholeNumber(draft.codeLen),
