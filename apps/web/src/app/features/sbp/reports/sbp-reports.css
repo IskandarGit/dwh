@@ -1,7 +1,7 @@
 /*
  * The "reports" screen of module sbp. Buttons, fields, selects, checkboxes, tags, alerts, the sortable lists of the
  * shelves, the windows and the side panel are the components of the kit; this sheet places them and draws what the
- * kit has no component for: the list of fields with its "put on a shelf" buttons, the drop zone of a shelf, and
+ * kit has no component for: the list of fields with their drag handles, the drop zone of a shelf, and
  * the table of a report — which takes the look of the pivot table of the platform's own reports.
  */
 
@@ -79,11 +79,17 @@
   list-style: none;
 }
 
+.sbp-rpt-fields__hint {
+  margin: -0.25rem 0 0;
+  font-size: 0.8125rem;
+}
+
+/* A field is one line: the handle it is dragged by, its sign and words, and its one small button on the right. */
 .sbp-rpt-field {
   display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  padding: 0.375rem 0.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.125rem;
   border-radius: var(--radius-md);
   cursor: grab;
 }
@@ -94,12 +100,20 @@
 }
 
 .sbp-rpt-field--sub {
-  padding-left: 1.75rem;
+  padding-left: 1.5rem;
+}
+
+/* The handle reads as the handle of the sortable list of the kit. */
+.sbp-rpt-field__grip {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+  color: var(--text-muted);
 }
 
 /* The sign of a field and its words: the words wrap beside the sign, never under it. */
 .sbp-rpt-field__head {
   display: flex;
+  flex: 1 1 0;
   align-items: flex-start;
   gap: 0.375rem;
   min-width: 0;
@@ -131,10 +145,9 @@
   color: var(--primary);
 }
 
-.sbp-rpt-field__add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.125rem;
+.sbp-rpt-field > button,
+.sbp-rpt-field > smt-dropdown-button {
+  flex-shrink: 0;
 }
 
 /* --- the shelves */
@@ -168,9 +181,17 @@
   border-radius: var(--radius-md);
 }
 
-.sbp-rpt-shelf--over {
+/* While a field or a chip is dragged, every shelf that would take it is lit; the one under the pointer — more. */
+.sbp-rpt-shelf--ready {
   border-color: var(--primary);
   background: var(--primary-subtle);
+}
+
+.sbp-rpt-shelf--over {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .sbp-rpt-shelf__title {

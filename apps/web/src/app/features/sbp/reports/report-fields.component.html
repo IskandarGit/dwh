@@ -1,5 +1,6 @@
 <aside class="sbp-rpt-fields" data-testid="sbp-rpt-fields" [attr.aria-label]="'sbp.reports.ui.fields' | t">
   <h2 class="sbp-section__title">{{ 'sbp.reports.ui.fields' | t }}</h2>
+  <p class="sbp-muted sbp-rpt-fields__hint" data-testid="sbp-rpt-fields-hint">{{ 'sbp.reports.ui.drag_hint' | t }}</p>
   <smt-input
     type="search"
     smtSize="sm"
@@ -14,7 +15,8 @@
 
   <h3 class="sbp-rpt-fields__group">{{ 'sbp.reports.ui.dims' | t }}</h3>
   <ul class="sbp-rpt-fields__list" data-testid="sbp-rpt-dims">
-    @for (field of dims(); track key(field)) {
+    @for (row of dims(); track key(row.field)) {
+      @let field = row.field;
       <li
         class="sbp-rpt-field"
         draggable="true"
@@ -25,6 +27,7 @@
         (dragstart)="drag($event, field)"
         (dragend)="dragEnd()"
       >
+        <span class="material-symbols-outlined sbp-rpt-field__grip" aria-hidden="true">drag_indicator</span>
         <span class="sbp-rpt-field__head">
           <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
           <span class="sbp-rpt-field__text">
@@ -37,50 +40,15 @@
             }
           </span>
         </span>
-        <span class="sbp-rpt-field__add">
-          <button
-            smt-button
-            type="button"
-            smtVariant="ghost"
-            smtSize="sm"
-            data-testid="sbp-rpt-to-rows"
-            (click)="put.emit({ field, shelf: 'rows' })"
-          >
-            {{ 'sbp.reports.ui.to.rows' | t }}
-          </button>
-          <button
-            smt-button
-            type="button"
-            smtVariant="ghost"
-            smtSize="sm"
-            data-testid="sbp-rpt-to-cols"
-            (click)="put.emit({ field, shelf: 'cols' })"
-          >
-            {{ 'sbp.reports.ui.to.cols' | t }}
-          </button>
-          <button
-            smt-button
-            type="button"
-            smtVariant="ghost"
-            smtSize="sm"
-            data-testid="sbp-rpt-to-filters"
-            (click)="put.emit({ field, shelf: 'filters' })"
-          >
-            {{ 'sbp.reports.ui.to.filters' | t }}
-          </button>
-          @if (field.t === 'level') {
-            <button
-              smt-button
-              type="button"
-              smtVariant="ghost"
-              smtSize="sm"
-              data-testid="sbp-rpt-to-values"
-              (click)="put.emit({ field, shelf: 'values' })"
-            >
-              {{ 'sbp.reports.ui.to.count' | t }}
-            </button>
-          }
-        </span>
+        <smt-dropdown-button
+          smtIconOnly
+          icon="add"
+          data-testid="sbp-rpt-add"
+          [items]="row.menu"
+          [smtAriaLabel]="'sbp.reports.ui.put_named' | t: { name: field.name }"
+          [attr.title]="'sbp.reports.ui.put_named' | t: { name: field.name }"
+          (itemSelect)="put.emit({ field, shelf: $event })"
+        />
       </li>
     } @empty {
       <li class="sbp-muted" data-testid="sbp-rpt-dims-empty">
@@ -101,6 +69,7 @@
         (dragstart)="drag($event, field)"
         (dragend)="dragEnd()"
       >
+        <span class="material-symbols-outlined sbp-rpt-field__grip" aria-hidden="true">drag_indicator</span>
         <span class="sbp-rpt-field__head">
           <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
           <span class="sbp-rpt-field__text">
@@ -113,18 +82,22 @@
             }
           </span>
         </span>
-        <span class="sbp-rpt-field__add">
-          <button
-            smt-button
-            type="button"
-            smtVariant="ghost"
-            smtSize="sm"
-            data-testid="sbp-rpt-to-values"
-            (click)="put.emit({ field, shelf: 'values' })"
-          >
-            {{ 'sbp.reports.ui.to.values' | t }}
-          </button>
-        </span>
+        @let lies = field.on.includes('values');
+        @let label =
+          (lies ? 'sbp.reports.ui.take_value_named' : 'sbp.reports.ui.put_value_named') | t: { name: field.name };
+        <button
+          smt-button
+          type="button"
+          smtVariant="ghost"
+          smtSize="sm"
+          smtIconOnly
+          data-testid="sbp-rpt-add-value"
+          [smtIcon]="lies ? 'check' : 'add'"
+          [attr.aria-pressed]="lies"
+          [attr.aria-label]="label"
+          [attr.title]="label"
+          (click)="put.emit({ field, shelf: 'values' })"
+        ></button>
       </li>
     } @empty {
       <li class="sbp-muted">{{ 'sbp.reports.ui.none' | t }}</li>

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTDropdownButtonComponent, SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SbpReportDrag } from './sbp-report-drag';
 import { SbpFieldView, SbpShelf } from './sbp-reports.api';
@@ -11,15 +12,31 @@ export interface SbpFieldPut {
   shelf: SbpShelf;
 }
 
+/** A cut in the list: the field and the menu of its "put on a shelf" button. */
+interface SbpFieldRow {
+  field: SbpFieldView;
+  menu: SMTMenuItem<SbpShelf>[];
+}
+
+/** The shelves a cut may go on, in the order of the menu, each with its sign. */
+const MENU: readonly { shelf: SbpShelf; icon: string }[] = [
+  { shelf: 'rows', icon: 'table_rows' },
+  { shelf: 'cols', icon: 'view_column' },
+  { shelf: 'filters', icon: 'filter_alt' },
+  { shelf: 'values', icon: 'functions' },
+];
+
 /**
  * The fields a report may take, on the left of the screen: the cuts (one per reference book, the other roles of a
  * book under it, and the period) and the measures by their names in the headers of the files. A field goes on a
- * shelf by its button or by dragging; pressed again, the button takes it off.
+ * shelf by dragging — its handle and the hint under the title say so — or, without a mouse, by its one small
+ * button: a cut opens a menu of the shelves, where a shelf the cut lies on is ticked and chosen again takes it
+ * off; a measure goes straight to the values and, pressed again, leaves them.
  */
 @Component({
   selector: 'app-sbp-report-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SMTButtonComponent, SMTInputComponent],
+  imports: [TranslatePipe, SMTButtonComponent, SMTDropdownButtonComponent, SMTInputComponent],
   templateUrl: './report-fields.component.html',
   styleUrls: ['../sbp.css', './sbp-reports.css'],
 })
@@ -37,7 +54,11 @@ export class SbpReportFieldsComponent {
 
   protected readonly search = signal('');
 
-  protected readonly dims = computed(() => this.found().filter((field) => field.t !== 'measure'));
+  protected readonly dims = computed<SbpFieldRow[]>(() =>
+    this.found()
+      .filter((field) => field.t !== 'measure')
+      .map((field) => ({ field, menu: this.menuOf(field) })),
+  );
   protected readonly measures = computed(() => this.found().filter((field) => field.t === 'measure'));
 
   private readonly found = computed(() => {
@@ -76,6 +97,15 @@ export class SbpReportFieldsComponent {
 
   protected dragEnd(): void {
     this.dragging.end();
+  }
+
+  /** The shelves a cut may go on; the period is never counted, so it has no "values". */
+  private menuOf(field: SbpFieldView): SMTMenuItem<SbpShelf>[] {
+    return MENU.filter((item) => item.shelf !== 'values' || field.t === 'level').map((item) => ({
+      id: item.shelf,
+      label: this.i18n.translate(`sbp.reports.ui.put.${item.shelf}`),
+      icon: field.on.includes(item.shelf) ? 'check' : item.icon,
+    }));
   }
 }
 

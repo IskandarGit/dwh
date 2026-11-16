@@ -40,8 +40,8 @@ const SHELVES: readonly { id: SbpShelf; title: string }[] = [
 /**
  * The layout of a report: the shelves "rows", "columns", "values" and "filters" with the fields laid on them.
  * A chip changes its place on a shelf by its handle or by the "up" and "down" buttons; a field of the list on the
- * left and a chip of another shelf are dropped on a shelf by dragging; every chip opens its setting and is taken
- * off by its own button.
+ * left and a chip of another shelf are dropped on a shelf by dragging — while one is dragged, the shelves that
+ * would take it are lit; every chip opens its setting and is taken off by its own button.
  */
 @Component({
   selector: 'app-sbp-report-shelves',
@@ -106,9 +106,14 @@ export class SbpReportShelvesComponent {
     this.over.set(null);
   }
 
-  /** A shelf takes a drop only of what this screen drags. */
+  /** Whether the shelf would take what is dragged now: such a shelf shows itself as a place to drop. */
+  protected fits(shelf: SbpShelf): boolean {
+    return this.dragging.fits(shelf);
+  }
+
+  /** A shelf takes a drop only of what this screen drags, and only what may lie on it. */
   protected allow(event: DragEvent, shelf: SbpShelf): void {
-    if (!this.dragging.current()) return;
+    if (!this.dragging.fits(shelf)) return;
     event.preventDefault();
     this.over.set(shelf);
   }
@@ -120,7 +125,7 @@ export class SbpReportShelvesComponent {
   }
 
   protected drop(event: DragEvent, shelf: SbpShelf): void {
-    const dragged = this.dragging.current();
+    const dragged = this.dragging.fits(shelf) ? this.dragging.current() : null;
     this.dragging.end();
     this.over.set(null);
     if (!dragged) return;

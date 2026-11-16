@@ -1,5 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
+import { tickInZone } from '@shared/ui-kit/testing/zone-tick';
 import { allByTestId, byTestId, settle, textOf } from '../sbp-testing';
 import { SbpFieldPut, SbpReportFieldsComponent } from './report-fields.component';
 import { SbpReportDrag } from './sbp-report-drag';
@@ -17,6 +18,8 @@ const FIELDS: SbpFieldView[] = [
 async function render(fields = FIELDS, canRatio = false) {
   TestBed.configureTestingModule({ imports: [SbpReportFieldsComponent], providers: [SbpReportDrag] });
   const fixture = TestBed.createComponent(SbpReportFieldsComponent);
+  // The menu of a field opens in an overlay of the page: the screen stands in the page, as in the application.
+  document.body.appendChild(fixture.nativeElement);
   fixture.componentRef.setInput('fields', fields);
   fixture.componentRef.setInput('canRatio', canRatio);
   const puts: SbpFieldPut[] = [];
@@ -27,8 +30,26 @@ async function render(fields = FIELDS, canRatio = false) {
   return { fixture, puts, ratios: () => ratios };
 }
 
+async function pump(fixture: ComponentFixture<SbpReportFieldsComponent>): Promise<void> {
+  tickInZone();
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
+
+/** Presses the one small button of a cut and gives the items of the menu it opens. */
+async function openMenu(fixture: ComponentFixture<SbpReportFieldsComponent>, cut: number): Promise<HTMLElement[]> {
+  allByTestId(fixture, 'sbp-rpt-add')[cut].querySelector<HTMLElement>('button')!.click();
+  await pump(fixture);
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+}
+
+const signOf = (node: Element): string => textOf(node.querySelector('.material-symbols-outlined'));
+
 describe('SbpReportFieldsComponent', () => {
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    TestBed.resetTestingModule();
+  });
 
   it('lists the cuts with the period and, apart, the measures; a role of a book stands under its book', async () => {
     const { fixture } = await render();
@@ -44,27 +65,84 @@ describe('SbpReportFieldsComponent', () => {
     expect(byTestId(fixture, 'sbp-rpt-measures')!.querySelectorAll('[data-testid="sbp-rpt-field"]').length).toBe(2);
   });
 
-  it('draws every "put on a shelf" action as a button of the kit and tells where a field lies', async () => {
+  it('shows a field as a thing to drag, with one small button of the kit and no row of text buttons', async () => {
     const { fixture } = await render();
 
-    for (const id of ['sbp-rpt-to-rows', 'sbp-rpt-to-cols', 'sbp-rpt-to-filters', 'sbp-rpt-to-values']) {
-      for (const button of allByTestId(fixture, id)) {
-        expect(button.tagName).toBe('BUTTON');
-        expect(button.classList.contains('smt-button--ghost')).toBe(true);
-      }
+    expect(fixture.nativeElement.querySelectorAll('[data-testid^="sbp-rpt-to-"]').length).toBe(0);
+    expect(byTestId(fixture, 'sbp-rpt-fields-hint')).not.toBeNull();
+    const fields = allByTestId(fixture, 'sbp-rpt-field');
+    expect(fields.every((field) => field.getAttribute('draggable') === 'true')).toBe(true);
+    expect(fields.every((field) => textOf(field.querySelector('.sbp-rpt-field__grip')) === 'drag_indicator')).toBe(
+      true,
+    );
+
+    const menus = allByTestId(fixture, 'sbp-rpt-add');
+    expect(menus.map((menu) => menu.tagName)).toEqual(Array(3).fill('SMT-DROPDOWN-BUTTON'));
+    for (const menu of menus) {
+      const trigger = menu.querySelector('button')!;
+      expect(trigger.classList.contains('smt-dropdown-button__trigger--icon')).toBe(true);
+      expect(trigger.getAttribute('aria-label')).toBeTruthy();
+    }
+    const values = allByTestId(fixture, 'sbp-rpt-add-value');
+    expect(values.length).toBe(2);
+    for (const button of values) {
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.classList.contains('smt-button--ghost')).toBe(true);
+      expect(button.getAttribute('aria-label')).toBeTruthy();
     }
     expect(allByTestId(fixture, 'sbp-rpt-field-where').length).toBe(2);
     expect(byTestId(fixture, 'sbp-rpt-search')?.closest('smt-input')).not.toBeNull();
   });
 
-  it('asks a field onto the shelf of the button pressed', async () => {
+  it('opens the shelves of a cut in a menu and ticks the shelf the cut lies on', async () => {
+    const { fixture } = await render();
+
+    const items = await openMenu(fixture, 0);
+
+    expect(items.map((item) => signOf(item))).toEqual(['check', 'view_column', 'filter_alt', 'functions']);
+  });
+
+  it('offers no "values" for the period: it is never counted', async () => {
+    const { fixture } = await render();
+
+    const items = await openMenu(fixture, 2);
+
+    expect(items.map((item) => signOf(item))).toEqual(['table_rows', 'view_column', 'filter_alt']);
+  });
+
+  it('asks a cut onto the shelf chosen in the menu', async () => {
     const { fixture, puts } = await render();
 
-    allByTestId(fixture, 'sbp-rpt-to-cols')[2].click();
-    byTestId(fixture, 'sbp-rpt-measures')!.querySelector<HTMLElement>('[data-testid="sbp-rpt-to-values"]')!.click();
+    (await openMenu(fixture, 2))[1].click();
+    await pump(fixture);
 
+    expect(puts.map((put) => [put.field.name, put.shelf])).toEqual([['Period', 'cols']]);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('asks again for the ticked shelf of a cut: the screen takes the cut off it', async () => {
+    const { fixture, puts } = await render();
+
+    (await openMenu(fixture, 0))[0].click();
+    await pump(fixture);
+
+    expect(puts.map((put) => [put.field.name, put.shelf])).toEqual([['District', 'rows']]);
+  });
+
+  it('puts a measure straight into the values, with no menu; one that lies there is marked and asked off', async () => {
+    const { fixture, puts } = await render();
+    const [plan, contract] = allByTestId(fixture, 'sbp-rpt-add-value');
+
+    expect([plan, contract].map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect([plan, contract].map((button) => signOf(button))).toEqual(['check', 'add']);
+
+    contract.click();
+    plan.click();
+    await pump(fixture);
+
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(puts.map((put) => [put.field.name, put.shelf])).toEqual([
-      ['Period', 'cols'],
+      ['Contract', 'values'],
       ['Plan', 'values'],
     ]);
   });

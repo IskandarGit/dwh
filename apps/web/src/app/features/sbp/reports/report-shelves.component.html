@@ -4,6 +4,7 @@
     @for (shelf of list; track shelf.id) {
       <div
         class="sbp-rpt-shelf"
+        [class.sbp-rpt-shelf--ready]="fits(shelf.id)"
         [class.sbp-rpt-shelf--over]="over() === shelf.id"
         [attr.data-testid]="'sbp-rpt-shelf-' + shelf.id"
         (dragover)="allow($event, shelf.id)"

@@ -97,6 +97,48 @@ describe('SbpReportShelvesComponent', () => {
     expect(drag.current()).toBeNull();
   });
 
+  it('lights, while something is dragged, the shelves that would take it, and none when the drag is over', async () => {
+    const { fixture, drag } = await render();
+    const lit = async () => {
+      await settle(fixture);
+      return ['rows', 'cols', 'values', 'filters'].filter((shelf) =>
+        byTestId(fixture, 'sbp-rpt-shelf-' + shelf)!.classList.contains('sbp-rpt-shelf--ready'),
+      );
+    };
+    const start = (dragged: Parameters<SbpReportDrag['start']>[1]) =>
+      drag.start(new Event('dragstart') as DragEvent, dragged);
+
+    expect(await lit()).toEqual([]);
+    start({ field: aField({ dim: '2', name: 'Bank' }) });
+    expect(await lit()).toEqual(['rows', 'cols', 'values', 'filters']);
+    start({ field: aField({ t: 'measure', dim: null, name: 'Plan' }) });
+    expect(await lit()).toEqual(['values']);
+    start({ field: aField({ t: 'period', dim: null, name: 'Period' }) });
+    expect(await lit()).toEqual(['rows', 'cols', 'filters']);
+    start({ shelf: 'values', i: 0 });
+    expect(await lit()).toEqual(['values']);
+    start({ shelf: 'rows', i: 0 });
+    expect(await lit()).toEqual(['rows', 'cols', 'filters']);
+    drag.end();
+    expect(await lit()).toEqual([]);
+  });
+
+  it('does not take on a shelf what may not lie on it', async () => {
+    const { fixture, seen, drag } = await render();
+    const rows = byTestId(fixture, 'sbp-rpt-shelf-rows')!;
+
+    drag.start(new Event('dragstart') as DragEvent, { field: aField({ t: 'measure', dim: null, name: 'Plan' }) });
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    rows.dispatchEvent(over);
+    await settle(fixture);
+    expect(over.defaultPrevented).toBe(false);
+    expect(rows.classList.contains('sbp-rpt-shelf--over')).toBe(false);
+    rows.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    expect(seen.dropped).toEqual([]);
+    expect(drag.current()).toBeNull();
+  });
+
   it('starts the drag of a chip with its shelf and its place', async () => {
     const { fixture, drag } = await render();
 
