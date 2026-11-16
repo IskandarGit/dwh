@@ -315,6 +315,27 @@ ui-page-header {
   width: 100%;
 }
 
+/* --- the window that merges two books: its facts and lists stand one under another */
+.sbp-merge__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sbp-merge__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.8125rem;
+}
+
+.sbp-merge__pairs {
+  padding-left: 0;
+  list-style: none;
+}
+
 /* --- the wizard that loads a data file */
 .sbp-wizard {
   padding-bottom: 5rem;

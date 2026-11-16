@@ -120,6 +120,7 @@ export function aLoadColumn(letters: string, role: string, patch: Partial<SbpLoa
     fbAuto: false,
     sibling: null,
     junk: null,
+    kind: null,
     ...patch,
   };
 }
@@ -136,7 +137,7 @@ export function aColumnsView(patch: Partial<SbpColumnsView> = {}): SbpColumnsVie
     cut: 0,
     empty: {},
     conflicts: [],
-    books: [{ id: 1, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [1] }],
+    books: [{ id: 1, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [1], kinds: [] }],
     ...patch,
   };
 }

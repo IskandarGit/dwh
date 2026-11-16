@@ -95,6 +95,8 @@ public final class SbpLoadDtos {
      * @param req a link: a row with an empty cell is not loaded
      * @param fb a link: the letters of the column an empty cell is taken from; empty — none
      * @param unit a number: 1, 1000 or 1000000 — what one of the file stands for
+     * @param kind a link by code: the key of the column of the book that holds the kind of code the values are
+     *     written in; an empty text — the own code of the book
      */
     public record ColumnChange(
             @Nullable String letters,
@@ -104,10 +106,11 @@ public final class SbpLoadDtos {
             @Nullable String by,
             @Nullable Boolean req,
             @Nullable String fb,
-            @Nullable Integer unit) {
+            @Nullable Integer unit,
+            @Nullable String kind) {
 
         ColumnEdit edit() {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit);
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind);
         }
     }
 

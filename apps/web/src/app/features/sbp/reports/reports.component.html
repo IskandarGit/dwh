@@ -58,9 +58,9 @@
         [fields]="view()?.fields ?? []"
         [hasLoads]="view()?.hasLoads ?? true"
         [canRatio]="canRatio()"
-        [loading]="loadingFields()"
-        [failed]="failedFields()"
-        (retry)="retry()"
+        [loading]="!view() && (busy() || !errors().length)"
+        [failed]="!view() && !busy() && errors().length > 0"
+        (retry)="onSpec(spec())"
         (put)="onPut($event)"
         (ratio)="onRatio()"
       />

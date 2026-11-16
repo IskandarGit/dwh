@@ -258,9 +258,9 @@
                       data-testid="sbp-cols-by"
                       [ariaLabel]="'sbp.cols.by_of' | t: { col: column.letters }"
                       [disabled]="busy()"
-                      [options]="byOptions()"
+                      [options]="kindByOptions()[book(column)?.id ?? 0] ?? byOptions()"
                       [allowClear]="false"
-                      [value]="column.by === 'name' ? 'name' : 'code'"
+                      [value]="byChoice(column)"
                       (valueChange)="onBy(column, $event)"
                     ></smt-select>
                   }

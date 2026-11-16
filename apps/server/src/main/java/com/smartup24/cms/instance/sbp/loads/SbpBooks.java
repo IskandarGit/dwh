@@ -17,7 +17,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The reference books as the guesses of a load see them: every live book with its columns, rows and roles, held in
  * memory while one sheet is looked at. A value of a file is looked for in a book by code, by another code of the
- * row, or by name — exact first, loose next.
+ * row, or by name — exact first, loose next. A book may list its rows under several kinds of code: besides the own
+ * code of a row, a column of the book marked as a kind of code holds the code the row goes by elsewhere.
  */
 public final class SbpBooks {
 
@@ -38,17 +39,22 @@ public final class SbpBooks {
     private static final Set<String> GENERIC = SbpText.wordSet("generic");
     private static final Set<String> FAMILY_GENERIC = SbpText.wordSet("family.generic");
 
-    /** How a value is looked for. */
+    /**
+     * How a value is looked for: by the code of the kind the column of the file names (the own code of the book
+     * when it names none), by a code of any kind, by name, or by anything.
+     */
     public enum By {
         CODE,
+        CODES,
         NAME,
         ANY
     }
 
-    /** What a column of a book holds, as far as a load cares. */
+    /** What a column of a book holds, as far as a load cares; CODE — another kind of code of the row. */
     public enum Kind {
         TEXT,
         REF,
+        CODE,
         OTHER
     }
 
@@ -196,8 +202,37 @@ public final class SbpBooks {
     }
 
     @Nullable Hit lookup(Book book, String value, By by) {
+        return lookup(book, value, by, null);
+    }
+
+    /**
+     * The row of the book a value counts in.
+     *
+     * @param kind the key of the column of the book that holds the kind of code the value is written in; null — the
+     *     own code of the book
+     */
+    @Nullable Hit lookup(Book book, String value, By by, @Nullable String kind) {
         Index index = SbpMemo.of(indexes, book.id(), () -> new Index(book));
-        return index.lookup(value, by);
+        return index.lookup(value, by, kind);
+    }
+
+    /** The columns of the book that hold other kinds of code, in the order of the book. */
+    public static List<BookCol> kinds(Book book) {
+        return book.cols().stream().filter(col -> col.kind() == Kind.CODE).toList();
+    }
+
+    /** The codes a cell of a kind of code holds: one, or several through a semicolon, a comma or a space. */
+    public static List<String> kindCodes(@Nullable String cell) {
+        List<String> codes = new ArrayList<>();
+        if (cell == null) {
+            return codes;
+        }
+        for (String code : ALT_SPLIT.split(cell)) {
+            if (!code.isEmpty() && !codes.contains(code)) {
+                codes.add(code);
+            }
+        }
+        return codes;
     }
 
     /** The value is a code written without the zeros in front that the book has it with ("394" for "00394"). */
@@ -334,6 +369,8 @@ public final class SbpBooks {
         private final Map<String, String> loose = new HashMap<>();
         private final Map<String, String> alt = new HashMap<>();
         private final Map<String, String> reportRow = new HashMap<>();
+        // The kinds of code of the book: the key of the column — a code of the kind — the code of its row.
+        private final Map<String, Map<String, String>> kinds = new java.util.LinkedHashMap<>();
 
         Index(Book book) {
             for (BookRow row : book.rows()) {
@@ -373,6 +410,18 @@ public final class SbpBooks {
                         }
                     }
                 }
+            }
+            for (BookCol col : book.cols()) {
+                if (col.kind() != Kind.CODE) {
+                    continue;
+                }
+                Map<String, String> byCode = new HashMap<>();
+                for (BookRow row : book.rows()) {
+                    for (String other : kindCodes(row.vals().get(col.key()))) {
+                        byCode.putIfAbsent(other, row.code());
+                    }
+                }
+                kinds.put(col.key(), byCode);
             }
             for (BookCol col : book.cols()) {
                 Long target = col.target();
@@ -423,23 +472,25 @@ public final class SbpBooks {
             return out;
         }
 
-        @Nullable Hit lookup(String value, By by) {
+        @Nullable Hit lookup(String value, By by, @Nullable String kind) {
             if (by != By.NAME) {
-                if (codes.contains(value)) {
-                    return new Hit(counted(value), false, false);
+                Hit hit = kind == null ? null : ofKind(kinds.get(kind), value);
+                if (hit == null && (kind == null || by != By.CODE)) {
+                    hit = own(value);
                 }
-                String other = alt.get(value);
-                if (other != null) {
-                    return new Hit(other, true, false);
-                }
-                if (ZERO_LED.matcher(value).matches()) {
-                    String bare = LEADING_ZEROS.matcher(value).replaceFirst("");
-                    if (codes.contains(bare)) {
-                        return new Hit(counted(bare), false, false);
+                if (hit == null && by != By.CODE) {
+                    for (Map<String, String> byCode : kinds.values()) {
+                        hit = ofKind(byCode, value);
+                        if (hit != null) {
+                            break;
+                        }
                     }
                 }
+                if (hit != null) {
+                    return hit;
+                }
             }
-            if (by != By.CODE) {
+            if (by != By.CODE && by != By.CODES) {
                 String exact = SbpText.normName(value);
                 String code = exact.isEmpty() ? null : names.get(exact);
                 if (code != null) {
@@ -452,6 +503,36 @@ public final class SbpBooks {
                 }
             }
             return null;
+        }
+
+        /** By the own code of the book: the code itself, another code of the row, or the code without zeros in front. */
+        private @Nullable Hit own(String value) {
+            if (codes.contains(value)) {
+                return new Hit(counted(value), false, false);
+            }
+            String other = alt.get(value);
+            if (other != null) {
+                return new Hit(other, true, false);
+            }
+            if (ZERO_LED.matcher(value).matches()) {
+                String bare = LEADING_ZEROS.matcher(value).replaceFirst("");
+                if (codes.contains(bare)) {
+                    return new Hit(counted(bare), false, false);
+                }
+            }
+            return null;
+        }
+
+        /** By a code of one kind: the code itself, or the code without zeros in front. */
+        private @Nullable Hit ofKind(@Nullable Map<String, String> byCode, String value) {
+            if (byCode == null) {
+                return null;
+            }
+            String code = byCode.get(value);
+            if (code == null && ZERO_LED.matcher(value).matches()) {
+                code = byCode.get(LEADING_ZEROS.matcher(value).replaceFirst(""));
+            }
+            return code == null ? null : new Hit(counted(code), true, false);
         }
 
         boolean lostZero(String digits) {

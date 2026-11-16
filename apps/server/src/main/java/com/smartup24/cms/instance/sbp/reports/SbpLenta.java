@@ -354,7 +354,9 @@ final class SbpLenta {
                 continue;
             }
             By by = SbpColumns.BY_NAME.equals(col.column().by()) ? By.NAME : By.CODE;
-            Hit hit = book == null ? null : SbpReportBridge.lookup(books, book, cell.text(), by);
+            Hit hit = book == null
+                    ? null
+                    : SbpReportBridge.lookup(books, book, cell.text(), by, col.column().kind());
             keys[index] = hit == null
                     ? new Key(refId, col.dk(), false, false, cell.text())
                     : new Key(refId, col.dk(), false, true, hit.code());

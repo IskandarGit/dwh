@@ -21,11 +21,15 @@ import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
-import { SbpRefItem, SbpRefsApiService } from '../sbp-refs.api';
+import { SbpMergeResult, SbpRefItem, SbpRefsApiService } from '../sbp-refs.api';
 import { SbpRefsStore } from '../sbp-refs.store';
+import { SbpRefMergeComponent } from './ref-merge.component';
 import { problemLines } from './sbp-ref-draft';
 
-/** Every reference book in use, and the archive: a book is never deleted, it is returned from here. */
+/**
+ * Every reference book in use, and the archive: a book is never deleted, it is returned from here. Two books that
+ * list the same things under different codes are made one from here, see {@link SbpRefMergeComponent}.
+ */
 @Component({
   selector: 'app-sbp-refs-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +41,7 @@ import { problemLines } from './sbp-ref-draft';
     UiLocalTableComponent,
     SMTAlertComponent,
     SMTButtonComponent,
+    SbpRefMergeComponent,
   ],
   templateUrl: './refs-list.component.html',
   styleUrl: '../sbp.css',
@@ -56,6 +61,7 @@ export class SbpRefsListComponent {
 
   protected readonly archived = signal<SbpRefItem[]>([]);
   protected readonly notice = signal<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
+  protected readonly mergeOpen = signal(false);
 
   protected readonly canCreate = computed(() => this.permissions.canCreate('sbp.refs'));
   protected readonly canArchive = computed(() => this.permissions.hasPermission('sbp.refs', 'archive'));
@@ -130,6 +136,23 @@ export class SbpRefsListComponent {
         },
         error: (problem: ProblemDetail) => this.notice.set({ tone: 'warning', text: problemLines(problem).join('; ') }),
       });
+  }
+
+  /** Two books became one: the list and the archive are read anew, and the outcome is told in numbers. */
+  protected onMerged(result: SbpMergeResult): void {
+    this.mergeOpen.set(false);
+    this.notice.set({
+      tone: 'success',
+      text: this.i18n.translate('sbp.merge.done', {
+        name: result.ref.name,
+        paired: result.paired,
+        carried: result.carried,
+        loads: result.usage.loads,
+        reports: result.usage.reports,
+      }),
+    });
+    this.store.reload();
+    this.loadArchived();
   }
 
   private header(key: string): { type: 'primitive'; value: string } {

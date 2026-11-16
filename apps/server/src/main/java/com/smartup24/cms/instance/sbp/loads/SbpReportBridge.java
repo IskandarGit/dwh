@@ -30,6 +30,11 @@ public final class SbpReportBridge {
         return books.lookup(book, value, by);
     }
 
+    /** The same for a value written in a kind of code of the book; {@code kind} is the key of its column. */
+    public static @Nullable Hit lookup(SbpBooks books, Book book, String value, By by, @Nullable String kind) {
+        return books.lookup(book, value, by, kind);
+    }
+
     /** The row of a book with this code; null — the book has none. */
     public static @Nullable BookRow row(SbpBooks books, Book book, String code) {
         return books.row(book, code);

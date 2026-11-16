@@ -102,7 +102,7 @@ class SbpCheckTest {
     void optionalLinkAndCuts() {
         List<Column> columns = List.of(
                 new Column(0, "A", "Банк", "Банк", List.of(), "ref:1", false, null, null, List.of(), "code", false,
-                        true, 1, "", false, false, null, null),
+                        true, 1, "", false, false, null, null, null),
                 column(1, "Сумма", SbpColumns.ROLE_NUM, null, ""));
         Row first = row(5, null, number("1"));
         first.cut = 1;
@@ -159,6 +159,7 @@ class SbpCheckTest {
                 fb,
                 false,
                 false,
+                null,
                 null,
                 null);
     }

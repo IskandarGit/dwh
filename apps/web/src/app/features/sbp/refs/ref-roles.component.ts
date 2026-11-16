@@ -21,9 +21,9 @@ const NAME_MAX = 60;
   styleUrl: '../sbp.css',
 })
 export class SbpRefRolesComponent {
+  readonly disabled = input(false);
   /** The roles as they are typed in the window. */
   readonly draft = model.required<SbpRolesDraft>();
-  readonly disabled = input(false);
 
   /** The names of the added roles, for the line shown while roles are switched off. */
   protected readonly addedNames = computed(() =>

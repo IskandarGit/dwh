@@ -41,6 +41,9 @@ import {
   withBookRole,
 } from './sbp-columns';
 
+/** The start of the choice "by a kind of code" in the select "how to look for": the key of the kind follows. */
+const KIND = 'kind:';
+
 /**
  * The step "what every column holds" of the wizard that loads a data file. The program says of every column what
  * it is — a link to a reference book, a number, a date, a number of a document, a text, a value the file works out
@@ -134,6 +137,29 @@ export class SbpUploadColumnsComponent {
       { id: 'code', label: this.i18n.translate('sbp.cols.by.code') },
       { id: 'name', label: this.i18n.translate('sbp.cols.by.name') },
     ];
+  });
+
+  /**
+   * How the values of a link are looked for when its book has other kinds of code, by the id of the book: by its
+   * own code, by each other kind of code, by name.
+   */
+  protected readonly kindByOptions = computed<Record<number, SMTSelectOption<string>[]>>(() => {
+    this.i18n.currentLang();
+    return Object.fromEntries(
+      (this.view()?.books ?? [])
+        .filter((book) => book.kinds.length > 0)
+        .map((book) => [
+          book.id,
+          [
+            { id: 'code', label: this.i18n.translate('sbp.cols.by.code_own') },
+            ...book.kinds.map((kind) => ({
+              id: KIND + kind.key,
+              label: this.i18n.translate('sbp.cols.by.kind', { name: kind.name }),
+            })),
+            { id: 'name', label: this.i18n.translate('sbp.cols.by.name') },
+          ],
+        ]),
+    );
   });
 
   /** The roles of every book that has them switched on, by the id of the book; 0 — the main role. */
@@ -231,9 +257,21 @@ export class SbpUploadColumnsComponent {
     this.change([{ letters: column.letters, role: withBookRole(column, roleId ? String(roleId) : '') }]);
   }
 
+  /** The choice of "how to look for" a link stands at: by name, by a kind of code, or by the own code. */
+  protected byChoice(column: SbpLoadColumn): string {
+    if (column.by === 'name') return 'name';
+    return column.kind ? KIND + column.kind : 'code';
+  }
+
   protected onBy(column: SbpLoadColumn, choice: string | null): void {
-    const by = choice === 'name' ? 'name' : 'code';
-    if (choice && by !== (column.by === 'name' ? 'name' : 'code')) this.change([{ letters: column.letters, by }]);
+    if (!choice || choice === this.byChoice(column)) return;
+    if (choice.startsWith(KIND)) {
+      this.change([{ letters: column.letters, kind: choice.slice(KIND.length) }]);
+    } else if (choice === 'name') {
+      this.change([{ letters: column.letters, by: 'name' }]);
+    } else {
+      this.change([{ letters: column.letters, by: 'code', kind: '' }]);
+    }
   }
 
   protected onReq(column: SbpLoadColumn, req: boolean): void {

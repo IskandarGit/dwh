@@ -102,6 +102,45 @@ describe('SbpUploadColumnsComponent', () => {
     expect(byTestId(fixture, 'sbp-cols-folded')).not.toBeNull();
   });
 
+  it('offers the kinds of code of the book in "how to look for" and sends the kind chosen', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'ref:1', { kind: '33' }), aLoadColumn('B', 'ref:2')],
+      books: [
+        {
+          id: 1,
+          name: 'District',
+          mainRole: '',
+          rolesOn: false,
+          roles: [],
+          family: [1],
+          kinds: [{ key: '33', name: 'Код (4 знака)' }],
+        },
+        { id: 2, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [2], kinds: [] },
+      ],
+    });
+    const { fixture, api } = await render(view);
+
+    const by = row(fixture, 'A').query(By.css('[data-testid="sbp-cols-by"]'));
+    expect(
+      by.componentInstance.options().map((option: { id: string; label: string }) => [option.id, option.label]),
+    ).toEqual([
+      ['code', 'по основному коду'],
+      ['kind:33', 'по коду «Код (4 знака)»'],
+      ['name', 'по названию'],
+    ]);
+    expect(by.componentInstance.value()).toBe('kind:33');
+    const plain = row(fixture, 'B').query(By.css('[data-testid="sbp-cols-by"]'));
+    expect(plain.componentInstance.options().map((option: { id: string }) => option.id)).toEqual(['code', 'name']);
+
+    by.triggerEventHandler('valueChange', 'code');
+    await settle(fixture);
+    expect(api.changeColumns).toHaveBeenLastCalledWith(7, [{ letters: 'A', by: 'code', kind: '' }], undefined);
+
+    plain.triggerEventHandler('valueChange', 'name');
+    await settle(fixture);
+    expect(api.changeColumns).toHaveBeenLastCalledWith(7, [{ letters: 'B', by: 'name' }], undefined);
+  });
+
   it('shows the refusal of the server in an alert of the kit and changes nothing', async () => {
     const { fixture, api } = await render();
     api.changeColumns.mockReturnValueOnce(throwError(() => ({ status: 422, detail: 'Так нельзя' })));

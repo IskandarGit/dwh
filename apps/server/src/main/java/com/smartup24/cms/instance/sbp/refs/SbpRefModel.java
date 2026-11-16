@@ -19,7 +19,9 @@ public final class SbpRefModel {
         DATE,
         BOOL,
         CHOICE,
-        REF;
+        REF,
+        /** Another kind of code of the row: the code, or the codes through a semicolon, the row goes by elsewhere. */
+        CODE;
 
         public String db() {
             return name().toLowerCase(Locale.ROOT);

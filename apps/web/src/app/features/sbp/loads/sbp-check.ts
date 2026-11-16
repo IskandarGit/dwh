@@ -85,8 +85,11 @@ function linkLines(view: SbpCheckView, pre: boolean): SbpCheckLine[] {
         col,
         what,
         rows: missing.rows,
-        // A name cannot be added as a code: the book is filled by its own screen.
-        action: byName || link.bookId === null ? null : { kind: 'add', code: missing.code, bookId: link.bookId },
+        // A name cannot be added as a code, nor can a code of another kind: the book is filled by its own screen.
+        action:
+          byName || link.kindName || link.bookId === null
+            ? null
+            : { kind: 'add', code: missing.code, bookId: link.bookId },
         note: rowsNote(pre),
       });
     }

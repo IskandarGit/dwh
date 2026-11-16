@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
 import java.sql.ResultSet;
@@ -79,6 +80,24 @@ public class SbpRefRowRepository {
                 .param("code", code)
                 .query(this::mapRow)
                 .optional();
+    }
+
+    /**
+     * A row of the book, other than {@code exceptId}, that goes by this code in the kind of code the column holds.
+     */
+    public Optional<Row> findByKindCode(long refId, String colKey, String code, long exceptId) {
+        return jdbc
+                .sql("select " + ROW_COLUMNS + " from sbp_ref_rows"
+                        + " where ref_id = :refId and id <> :id and position(:code in vals ->> :key) > 0 order by id")
+                .param("refId", refId)
+                .param("id", exceptId)
+                .param("code", code)
+                .param("key", colKey)
+                .query(this::mapRow)
+                .list()
+                .stream()
+                .filter(row -> SbpBooks.kindCodes(String.valueOf(row.vals().get(colKey))).contains(code))
+                .findFirst();
     }
 
     /** Rows of the book with this exact name, other than {@code exceptId}: the candidates for a twin row. */

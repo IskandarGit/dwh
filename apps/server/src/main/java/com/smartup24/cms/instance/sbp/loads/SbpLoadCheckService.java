@@ -110,6 +110,7 @@ public class SbpLoadCheckService {
      * A link column some of whose values are not in its book.
      *
      * @param by how its values are looked for: "code" or "name"
+     * @param kindName a link by another kind of code: the name of the kind; null — by the own code of the book
      * @param missingCount how many different values are not in the book
      * @param missingRows in how many rows they stand
      * @param noneFound not one value is in the book, in many rows: the column is most likely not a link
@@ -119,6 +120,7 @@ public class SbpLoadCheckService {
             String col,
             String name,
             String by,
+            @Nullable String kindName,
             @Nullable Long bookId,
             @Nullable String bookName,
             int found,
@@ -482,6 +484,7 @@ public class SbpLoadCheckService {
                     stat.col(),
                     column == null ? "" : column.name(),
                     column != null && SbpColumns.BY_NAME.equals(column.by()) ? SbpColumns.BY_NAME : SbpColumns.BY_CODE,
+                    kindName(column, book),
                     stat.bookId(),
                     book == null ? null : book.name(),
                     stat.found(),
@@ -493,6 +496,19 @@ public class SbpLoadCheckService {
                     first));
         }
         return links;
+    }
+
+    /** The name of the kind of code the values of a link are written in; null — the own code of its book. */
+    private static @Nullable String kindName(@Nullable Column column, @Nullable Book book) {
+        String kind = column == null ? null : column.kind();
+        if (kind == null || book == null || SbpColumns.BY_NAME.equals(column.by())) {
+            return null;
+        }
+        return SbpBooks.kinds(book).stream()
+                .filter(col -> col.key().equals(kind))
+                .map(SbpBooks.BookCol::name)
+                .findFirst()
+                .orElse(null);
     }
 
     /** The rows that are not loaded for a reason other than a value not found, by the reason and the column. */

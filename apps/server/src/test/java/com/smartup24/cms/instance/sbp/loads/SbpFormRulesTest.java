@@ -217,7 +217,8 @@ class SbpFormRulesTest {
                 column.fbAuto(),
                 column.fbSet(),
                 column.sibling(),
-                column.junk());
+                column.junk(),
+                column.kind());
     }
 
     @SafeVarargs

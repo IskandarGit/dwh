@@ -32,7 +32,8 @@ describe('SbpStructureEditorComponent', () => {
     const select = fixture.debugElement.query(By.css('[data-testid="sbp-struct-col-type"]'));
     const options = select.componentInstance.options() as { id: string; label: string }[];
 
-    expect(options.map((option) => option.id)).toEqual(['text', 'number', 'date', 'bool', 'choice', 'ref:5']);
+    expect(options.map((option) => option.id)).toEqual(['text', 'number', 'date', 'bool', 'choice', 'code', 'ref:5']);
+    expect(options.find((option) => option.id === 'code')?.label).toBe('другой вид кода');
     expect(options.at(-1)?.label).toContain('Район');
 
     select.triggerEventHandler('valueChange', 'ref:5');

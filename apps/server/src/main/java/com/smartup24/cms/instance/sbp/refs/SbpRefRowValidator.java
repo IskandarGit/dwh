@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.core.error.FieldErrorItem;
+import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
@@ -72,7 +73,7 @@ public class SbpRefRowValidator {
                 }
                 continue;
             }
-            Object value = checkValue(c, sent.get(c.key()), errors);
+            Object value = checkValue(ref, c, sent.get(c.key()), rowId, errors);
             if (value != null) {
                 vals.put(c.key(), value);
             }
@@ -128,7 +129,8 @@ public class SbpRefRowValidator {
     }
 
     /** The value as it is stored, or null when the cell is empty. */
-    private @Nullable Object checkValue(Column c, @Nullable Object raw, List<FieldErrorItem> errors) {
+    private @Nullable Object checkValue(
+            Ref ref, Column c, @Nullable Object raw, long rowId, List<FieldErrorItem> errors) {
         String field = "vals." + c.key();
         String text = raw == null ? "" : String.valueOf(raw).trim();
         boolean empty = text.isEmpty() || (c.type() == ColType.BOOL && !isTrue(raw));
@@ -147,7 +149,28 @@ public class SbpRefRowValidator {
             case BOOL -> Boolean.TRUE;
             case CHOICE -> checkChoice(c, text, field, errors);
             case REF -> checkLink(c, text, field, errors);
+            case CODE -> checkKindCodes(ref, c, text, field, rowId, errors);
         };
+    }
+
+    /**
+     * The codes the row goes by in another kind of code, one or several through a semicolon: a code is no longer
+     * than a code may be and belongs to no other row of the book, or a value of a file would count in two rows.
+     */
+    private Object checkKindCodes(
+            Ref ref, Column c, String text, String field, long rowId, List<FieldErrorItem> errors) {
+        List<String> codes = SbpBooks.kindCodes(text);
+        for (String code : codes) {
+            if (code.length() > SbpPref.CODE_LEN_MAX) {
+                errors.add(SbpRefErrors.field(
+                        field, "val_code_too_long", Map.of("name", c.name(), "code", code, "len", SbpPref.CODE_LEN_MAX)));
+                continue;
+            }
+            rows.findByKindCode(ref.id(), c.key(), code, rowId)
+                    .ifPresent(other -> errors.add(SbpRefErrors.field(
+                            field, "val_code_taken", Map.of("name", c.name(), "code", code, "row", other.code()))));
+        }
+        return String.join("; ", codes);
     }
 
     private static boolean isTrue(@Nullable Object raw) {

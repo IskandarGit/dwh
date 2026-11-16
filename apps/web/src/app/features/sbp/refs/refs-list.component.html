@@ -4,6 +4,18 @@
     [title]="'sbp.nav.refs' | t"
     [count]="store.loaded() ? store.refs().length : null"
   >
+    @if (canArchive() && store.refs().length > 1) {
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="merge"
+        data-testid="sbp-refs-merge"
+        (click)="mergeOpen.set(true)"
+      >
+        {{ 'sbp.merge.open' | t }}
+      </button>
+    }
     @if (canCreate()) {
       <a
         tabindex="0"
@@ -40,6 +52,10 @@
       <h2 class="sbp-section__title">{{ 'sbp.refs.archive_title' | t }}</h2>
       <ui-local-table data-testid="sbp-refs-archive" [rows]="archived()" [config]="archiveConfig()" />
     </section>
+  }
+
+  @if (canArchive()) {
+    <app-sbp-ref-merge [open]="mergeOpen()" (closed)="mergeOpen.set(false)" (merged)="onMerged($event)" />
   }
 </div>
 

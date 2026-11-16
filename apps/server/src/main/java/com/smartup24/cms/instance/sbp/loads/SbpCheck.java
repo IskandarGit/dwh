@@ -341,7 +341,9 @@ public final class SbpCheck {
                     return new Reject(WHY_EMPTY_KEY, column.letters(), via, null, null, false, false);
                 }
                 Book book = link.book();
-                Hit hit = book == null ? null : books.lookup(book, cell.text(), by(link, via != null));
+                Hit hit = book == null
+                        ? null
+                        : books.lookup(book, cell.text(), by(link, via != null), column.kind());
                 if (hit == null) {
                     String code = cell.text();
                     boolean tooLong = book != null
@@ -392,7 +394,9 @@ public final class SbpCheck {
                     continue;
                 }
                 Book book = link.book();
-                Hit hit = book == null ? null : books.lookup(book, cell.text(), by(link, viaSpare));
+                Hit hit = book == null
+                        ? null
+                        : books.lookup(book, cell.text(), by(link, viaSpare), link.column().kind());
                 if (hit != null) {
                     count.found++;
                     if (hit.byName()) {

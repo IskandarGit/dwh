@@ -27,7 +27,7 @@ public class SbpRefRepository {
             "id, name, descr, code_len, code_pad, name_len, lock_version, archived_at, modified_at, main_role, roles_on";
 
     private static final String COL_COLUMNS =
-            "id, ref_id, ordinal, name, col_type, text_len, target_ref_id, choices, required, hidden_at";
+            "id, ref_id, ordinal, name, col_type, text_len, target_ref_id, choices, required, hidden_at, code_kind";
 
     private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {};
 
@@ -162,15 +162,17 @@ public class SbpRefRepository {
     public long insertColumn(long refId, int ordinal, ColumnData c, String actor) {
         return jdbc.sql("""
                         insert into sbp_ref_cols (ref_id, ordinal, name, col_type, text_len, target_ref_id, choices,
-                                                  required, hidden_at, hidden_by)
+                                                  required, hidden_at, hidden_by, code_kind)
                         values (:refId, :ordinal, :name, :type, :textLen, :target, cast(:choices as jsonb), :required,
-                                case when :hidden then now() end, case when :hidden then cast(:actor as text) end)
+                                case when :hidden then now() end, case when :hidden then cast(:actor as text) end,
+                                :codeKind)
                         returning id
                         """)
                 .param("refId", refId)
                 .param("ordinal", ordinal)
                 .param("name", c.name())
-                .param("type", c.type().db())
+                .param("type", stored(c.type()))
+                .param("codeKind", c.type() == ColType.CODE)
                 .param("textLen", c.textLen())
                 .param("target", c.targetRefId())
                 .param("choices", c.type() == ColType.CHOICE ? json.write(c.choices()) : null)
@@ -186,12 +188,13 @@ public class SbpRefRepository {
                         update sbp_ref_cols
                         set ordinal = :ordinal, name = :name, col_type = :type, text_len = :textLen,
                             target_ref_id = :target, choices = cast(:choices as jsonb), required = :required,
-                            hidden_at = null, hidden_by = null
+                            hidden_at = null, hidden_by = null, code_kind = :codeKind
                         where id = :id
                         """)
                 .param("ordinal", ordinal)
                 .param("name", c.name())
-                .param("type", c.type().db())
+                .param("type", stored(c.type()))
+                .param("codeKind", c.type() == ColType.CODE)
                 .param("textLen", c.textLen())
                 .param("target", c.targetRefId())
                 .param("choices", c.type() == ColType.CHOICE ? json.write(c.choices()) : null)
@@ -229,6 +232,11 @@ public class SbpRefRepository {
                 .list();
     }
 
+    /** A kind of code is stored as a text column with the mark code_kind (V253). */
+    private static String stored(ColType type) {
+        return type == ColType.CODE ? ColType.TEXT.db() : type.db();
+    }
+
     private static Ref mapRef(ResultSet rs, int n) throws SQLException {
         Timestamp archived = rs.getTimestamp("archived_at");
         return new Ref(
@@ -252,7 +260,9 @@ public class SbpRefRepository {
                 rs.getLong("ref_id"),
                 rs.getInt("ordinal"),
                 rs.getString("name"),
-                ColType.of(rs.getString("col_type")).orElseThrow(),
+                rs.getBoolean("code_kind")
+                        ? ColType.CODE
+                        : ColType.of(rs.getString("col_type")).orElseThrow(),
                 (Integer) rs.getObject("text_len"),
                 (Long) rs.getObject("target_ref_id"),
                 choices == null ? List.of() : json.read(choices, TEXTS),

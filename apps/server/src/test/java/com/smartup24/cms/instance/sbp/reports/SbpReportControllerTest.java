@@ -243,7 +243,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         roles.put("mainName", "TEST офиса " + suffix);
         roles.put("added", List.of(Map.of("name", "TEST выдачи " + suffix)));
         Map<String, Object> book = new LinkedHashMap<>();
-        book.put("name", "Филиал (TEST " + suffix + ")");
+        book.put("name", "TEST книга после правки " + suffix);
         book.put("descr", "TEST");
         book.put("codeLen", 20);
         book.put("codePad", false);
@@ -258,10 +258,10 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat(after.getStatus()).as(after.getContentAsString()).isEqualTo(200);
         assertThat((String) read(after, "$.shelves.rows[0].label"))
                 .as("the field carries the new name of the book")
-                .startsWith("Филиал (TEST " + suffix + ")");
+                .startsWith("TEST книга после правки " + suffix);
         assertThat((List<String>) read(after, "$.fields[?(@.t == 'level' && @.dim == '" + dim + "')].name"))
                 .as("and so does the field in the list")
-                .containsExactly("Филиал (TEST " + suffix + ")");
+                .containsExactly("TEST книга после правки " + suffix);
         assertThat((String) read(sendGet(admin, REFS + "/" + branches), "$.roles[1].name"))
                 .isEqualTo("TEST выдачи " + suffix);
         assertThat((List<Number>) read(after, rows + ".cells[1][0]"))

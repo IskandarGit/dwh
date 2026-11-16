@@ -100,7 +100,8 @@ final class SbpReportFixtures {
                 false,
                 !fb.isEmpty(),
                 guessed.sibling(),
-                guessed.junk());
+                guessed.junk(),
+                guessed.kind());
     }
 
     /**
@@ -153,7 +154,7 @@ final class SbpReportFixtures {
             sources.add(loaded.source());
             rowsOf.put(loaded.source().id(), loaded.rows());
         }
-        return Snapshot.of("test", books, sources, rowsOf, ZoneOffset.UTC);
+        return Snapshot.of("test", "test", books, sources, rowsOf, ZoneOffset.UTC);
     }
 
     /** The words of reports in Russian, as the application ships them. */

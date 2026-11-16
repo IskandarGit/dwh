@@ -99,15 +99,25 @@ public class SbpLoadColumnsService {
     /** A role of a book or of its family a link column may take. */
     public record RoleOption(long id, String name) {}
 
+    /** A kind of code of a book the values of a link column may be written in: the key and the name of its column. */
+    public record KindOption(String key, String name) {}
+
     /**
      * A book a column may point at.
      *
      * @param rolesOn the book, or a book of its family, has roles turned on
      * @param roles the roles added to the book and to the books of its family
      * @param family the book and the books that are the same thing in another coding
+     * @param kinds the other kinds of code of the book; none — the book has its own code only
      */
     public record BookOption(
-            long id, String name, String mainRole, boolean rolesOn, List<RoleOption> roles, List<Long> family) {}
+            long id,
+            String name,
+            String mainRole,
+            boolean rolesOn,
+            List<RoleOption> roles,
+            List<Long> family,
+            List<KindOption> kinds) {}
 
     /** Two columns and more point at one book, or at books of one family, with no role: reports cannot tell them. */
     public record Conflict(List<Long> books, List<String> letters) {}
@@ -144,7 +154,8 @@ public class SbpLoadColumnsService {
             @Nullable String by,
             @Nullable Boolean req,
             @Nullable String fb,
-            @Nullable Integer unit) {}
+            @Nullable Integer unit,
+            @Nullable String kind) {}
 
     public record Edit(@Nullable Integer cut, @Nullable List<ColumnEdit> columns) {}
 
@@ -244,6 +255,9 @@ public class SbpLoadColumnsService {
         if (type == ColType.TEXT) {
             return Kind.TEXT;
         }
+        if (type == ColType.CODE) {
+            return Kind.CODE;
+        }
         return type == ColType.REF ? Kind.REF : Kind.OTHER;
     }
 
@@ -278,7 +292,7 @@ public class SbpLoadColumnsService {
         if (role != null && !role.equals(col.role)) {
             setRole(col, role, books);
         }
-        applyLink(change, col, cols);
+        applyLink(change, col, cols, books);
         Integer unit = change.unit();
         if (unit != null) {
             if (!UNITS.contains(unit)) {
@@ -300,6 +314,7 @@ public class SbpLoadColumnsService {
         Target old = Target.of(col.role);
         if (target != null && (old == null || old.bookId() != target.bookId())) {
             col.by = null;
+            col.kind = null;
             col.req = null;
             col.reqSet = false;
             col.sibling = null;
@@ -329,11 +344,12 @@ public class SbpLoadColumnsService {
         return false;
     }
 
-    private static void applyLink(ColumnEdit change, Col col, List<Col> cols) {
+    private static void applyLink(ColumnEdit change, Col col, List<Col> cols, SbpBooks books) {
         String by = change.by();
         Boolean req = change.req();
         String fb = change.fb();
-        if (by == null && req == null && fb == null) {
+        String kind = change.kind();
+        if (by == null && req == null && fb == null && kind == null) {
             return;
         }
         if (!col.link()) {
@@ -344,6 +360,17 @@ public class SbpLoadColumnsService {
                 throw SbpLoadErrors.columnSettingInvalid(col.letters);
             }
             col.by = by;
+            if (by.equals(SbpColumns.BY_NAME)) {
+                col.kind = null;
+            }
+        }
+        if (kind != null) {
+            // An empty kind is the own code of the book; any other must be a kind of code of the book of the column.
+            if (!kind.isEmpty() && !SbpColumns.kindKnown(col.role, kind, books)) {
+                throw SbpLoadErrors.columnSettingInvalid(col.letters);
+            }
+            col.kind = kind.isEmpty() ? null : kind;
+            col.by = SbpColumns.BY_CODE;
         }
         if (req != null) {
             col.req = req;
@@ -447,7 +474,10 @@ public class SbpLoadColumnsService {
                     book.mainRole(),
                     rolesOn,
                     roles,
-                    family.stream().map(Book::id).toList()));
+                    family.stream().map(Book::id).toList(),
+                    SbpBooks.kinds(book).stream()
+                            .map(col -> new KindOption(col.key(), col.name()))
+                            .toList()));
         }
         return options;
     }

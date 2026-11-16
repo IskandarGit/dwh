@@ -4,9 +4,13 @@ import { SbpHttp } from './sbp-http';
 import { KeysetPage } from '@core/models/common.models';
 
 /** What a column of a reference book holds. */
-export type SbpColType = 'text' | 'number' | 'date' | 'bool' | 'choice' | 'ref';
+/**
+ * What a column of a reference book holds. `code` is another kind of code: the code — or the codes, through a
+ * semicolon — the row goes by in another coding; a column of a data file may be looked up by it.
+ */
+export type SbpColType = 'text' | 'number' | 'date' | 'bool' | 'choice' | 'ref' | 'code';
 
-export const SBP_COL_TYPES: readonly SbpColType[] = ['text', 'number', 'date', 'bool', 'choice', 'ref'];
+export const SBP_COL_TYPES: readonly SbpColType[] = ['text', 'number', 'date', 'bool', 'choice', 'code', 'ref'];
 
 /** A reference book in the list. */
 export interface SbpRefItem {
@@ -172,7 +176,109 @@ export interface SbpRowRequest {
   vals: Record<string, SbpCellValue>;
 }
 
+/** A book of a pair offered for a merge: `lockVersion` is the revision the merge is made from. */
+export interface SbpMergeBook {
+  id: number;
+  name: string;
+  rows: number;
+  lockVersion: number;
+}
+
+/** What a merge brings when the book `keepId` stays. */
+export interface SbpMergeDirection {
+  keepId: number;
+  paired: number;
+  carried: number;
+  blocked: number;
+  nameDiffs: number;
+}
+
+/** Two books that seem to list the same things under different codes. */
+export interface SbpMergePair {
+  a: SbpMergeBook;
+  b: SbpMergeBook;
+  /** "link" — their rows are brought together by a link column; "name" — by name. */
+  how: 'link' | 'name';
+  /** Only the names of the books are alike: a hint. */
+  byNameOnly: boolean;
+  keepA: SbpMergeDirection;
+  keepB: SbpMergeDirection;
+  /** The book that loses the least when it stays. */
+  recommendedKeepId: number;
+}
+
+/** A row of the absorbed book in a list of the preview; `why` — why it cannot be carried over. */
+export interface SbpMergeRow {
+  code: string;
+  name: string;
+  why: 'code_taken' | 'code_too_long' | 'name_too_long' | 'ambiguous' | null;
+}
+
+export interface SbpMergeNameDiff {
+  absorbedCode: string;
+  absorbedName: string;
+  keptCode: string;
+  keptName: string;
+}
+
+/** What points at the book taken away and is turned to the book that stays. */
+export interface SbpMergeUsage {
+  loads: number;
+  memos: number;
+  keys: number;
+  reports: number;
+  bookColumns: string[];
+}
+
+/** What a merge would do; the lists hold the first rows, the counts tell them all. */
+export interface SbpMergePreview {
+  keep: SbpMergeBook;
+  absorb: SbpMergeBook;
+  how: 'link' | 'name';
+  /** False — some rows can neither be paired nor carried: they are listed in `blocked`. */
+  possible: boolean;
+  paired: number;
+  keptWithCode: number;
+  keptWithout: number;
+  carriedCount: number;
+  carried: SbpMergeRow[];
+  blockedCount: number;
+  blocked: SbpMergeRow[];
+  nameDiffCount: number;
+  nameDiffs: SbpMergeNameDiff[];
+  columns: { name: string; action: 'same' | 'added'; diffs: number }[];
+  roles: { name: string; merged: boolean }[];
+  mainRole: string;
+  absorbedMainRole: string;
+  mainRolesDiffer: boolean;
+  usage: SbpMergeUsage;
+}
+
+export interface SbpMergeRequest {
+  keepId: number;
+  absorbId: number;
+  keepVersion: number;
+  absorbVersion: number;
+  /** What the codes of the absorbed book are called in the kept one. */
+  kindName: string;
+  /** The name of the book after the merge. */
+  name: string;
+}
+
+/** What a merge did, with the book that stays as it is now. */
+export interface SbpMergeResult {
+  ref: SbpRef;
+  paired: number;
+  carried: number;
+  columnsAdded: number;
+  columnsHidden: number;
+  rolesMoved: number;
+  rolesMerged: number;
+  usage: SbpMergeUsage;
+}
+
 const REFS = '/sbp/refs';
+const MERGE = '/sbp/ref-merge';
 const LIST_LIMIT = 1000;
 
 /** The reference book API of module sbp. Errors are shown by the screen, next to what caused them. */
@@ -223,6 +329,23 @@ export class SbpRefsApiService {
 
   deleteRow(refId: number, rowId: number): Observable<void> {
     return this.api.delete<void>(`${REFS}/${refId}/rows/${rowId}`, { notifyError: false });
+  }
+
+  /** The pairs of books that seem to be one thing in two codings. */
+  mergePairs(): Observable<SbpMergePair[]> {
+    return this.api
+      .get<KeysetPage<SbpMergePair>>(`${MERGE}/pairs`, undefined, { notifyError: false })
+      .pipe(map((page) => page.items));
+  }
+
+  /** What taking one book into another would do; nothing is changed. */
+  mergePreview(keepId: number, absorbId: number): Observable<SbpMergePreview> {
+    return this.api.post<SbpMergePreview>(`${MERGE}/preview`, { keepId, absorbId }, { notifyError: false });
+  }
+
+  /** Takes one book into another, all or nothing. */
+  merge(request: SbpMergeRequest): Observable<SbpMergeResult> {
+    return this.api.post<SbpMergeResult>(MERGE, request, { notifyError: false });
   }
 
   /** Looks into a sheet of the file (the first one when `sheet` is empty); nothing is loaded. */

@@ -98,10 +98,6 @@ export class SbpReportsComponent {
   protected readonly canShare = computed(() => this.permissions.hasPermission('md.settings', 'update'));
   protected readonly canEditLoads = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly canRatio = computed(() => plainValues(this.spec()) >= 2);
-  /** The first answer of the server is awaited: there is nothing to show yet. */
-  protected readonly loadingFields = computed(() => !this.view() && !this.failedFields());
-  /** The first answer did not come: the list of fields is offered to be asked again. */
-  protected readonly failedFields = computed(() => !this.view() && !this.busy() && this.errors().length > 0);
   protected readonly canExport = computed(() => {
     const view = this.view();
     return !!view && !view.table.error && !this.busy();
@@ -343,12 +339,6 @@ export class SbpReportsComponent {
   private apply(draft: SbpDraft): void {
     this.spec.set(draft.spec);
     this.selected.set(draft.selected);
-    this.count();
-  }
-
-  /** Asks the server again after an answer that did not come. */
-  protected retry(): void {
-    this.errors.set([]);
     this.count();
   }
 

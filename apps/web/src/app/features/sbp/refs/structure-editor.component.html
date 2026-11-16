@@ -114,6 +114,11 @@
                     (input)="setColumn(entry.index, { choices: text($event) })"
                   />
                 }
+                @if (entry.column.type === 'code') {
+                  <span class="sbp-muted" data-testid="sbp-struct-col-code-hint">{{
+                    'sbp.struct.code_kind_hint' | t
+                  }}</span>
+                }
               </span>
             </td>
             <td>

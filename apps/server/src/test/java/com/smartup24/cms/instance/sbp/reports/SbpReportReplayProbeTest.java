@@ -291,7 +291,7 @@ class SbpReportReplayProbeTest {
             note.put("roleKeys", unsupported);
             notes.put(String.valueOf(id), note);
         }
-        Snapshot snapshot = Snapshot.of(key, books, sources, rowsOf, ZoneId.systemDefault());
+        Snapshot snapshot = Snapshot.of(key, key, books, sources, rowsOf, ZoneId.systemDefault());
         for (Source source : sources) {
             Info info = snapshot.lenta().byLoad.get(source.id());
             @SuppressWarnings("unchecked")
@@ -355,7 +355,8 @@ class SbpReportReplayProbeTest {
                     false,
                     false,
                     guessed.sibling(),
-                    guessed.junk());
+                    guessed.junk(),
+                    guessed.kind());
         }
         String role = left.get("role").asString();
         boolean link = role.startsWith(SbpColumns.ROLE_REF);
@@ -379,7 +380,8 @@ class SbpReportReplayProbeTest {
                 false,
                 !fb.isEmpty(),
                 guessed.sibling(),
-                guessed.junk());
+                guessed.junk(),
+                guessed.kind());
     }
 
     private static Spec spec(JsonNode recorded) {

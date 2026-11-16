@@ -179,6 +179,59 @@ class SbpColumnsGuessTest {
         assertThat(books.siblings(BANK)).isEmpty();
     }
 
+    @Test
+    @DisplayName("вид кода: значение ищется по коду вида, названного колонкой; мастер сам берёт вид, по которому находится больше значений")
+    void kindsOfCode() {
+        Book district = new Book(
+                3,
+                "Район",
+                3,
+                "",
+                false,
+                List.of(new BookCol("k", "Код (4 знака)", Kind.CODE, null)),
+                List.of(
+                        new BookRow("1", "TEST район 1", Map.of("k", "0301")),
+                        new BookRow("2", "TEST район 2", Map.of("k", "0302; 0399")),
+                        new BookRow("3", "TEST район 3", Map.of())),
+                List.of());
+        SbpBooks books = new SbpBooks(List.of(BANK, district));
+
+        assertThat(SbpBooks.kinds(district)).extracting(BookCol::key).containsExactly("k");
+        assertThat(books.lookup(district, "0302", By.CODE))
+                .as("the own code of the book knows nothing of another kind")
+                .isNull();
+        assertThat(books.lookup(district, "0302", By.CODE, "k")).isEqualTo(new Hit("2", true, false));
+        assertThat(books.lookup(district, "0399", By.CODE, "k"))
+                .as("a row may go by several codes of a kind")
+                .isEqualTo(new Hit("2", true, false));
+        assertThat(books.lookup(district, "2", By.CODE, "k"))
+                .as("the own code is not a code of the kind")
+                .isNull();
+        assertThat(books.lookup(district, "0301", By.CODES)).isEqualTo(new Hit("1", true, false));
+        assertThat(books.lookup(district, "0301", By.ANY)).isEqualTo(new Hit("1", true, false));
+        assertThat(books.lookup(district, "0301", By.NAME)).isNull();
+        assertThat(books.lookup(district, "0301", By.CODE, "gone"))
+                .as("a kind the book no longer has finds nothing")
+                .isNull();
+
+        Sheet sheet = sheet(
+                Map.of(),
+                row("Район коди", "Район", "Сумма"),
+                row("0301", "1", 10),
+                row("0302", "2", 20),
+                row("0399", "2", 5),
+                row("0301", "3", 7));
+        List<Column> columns = SbpColumns.guess(sheet, books);
+
+        assertThat(columns.stream().map(Column::role)).containsExactly("ref:3", "ref:3", "num");
+        assertThat(columns.get(0).kind()).as("four values of four are codes of the kind").isEqualTo("k");
+        assertThat(columns.get(0).by()).isEqualTo("code");
+        assertThat(columns.get(1).kind()).as("the own codes of the book").isNull();
+        assertThat(SbpColumns.kindKnown("ref:3", "k", books)).isTrue();
+        assertThat(SbpColumns.kindKnown("ref:3", "gone", books)).isFalse();
+        assertThat(SbpColumns.kindKnown("ref:1", "k", books)).isFalse();
+    }
+
     @SafeVarargs
     private static Sheet sheet(Map<Integer, FormulaStat> formulas, List<Cell>... rows) {
         return Sheet.of(new Full(List.of(rows), List.of(), formulas), new Header(0, 0, 0));

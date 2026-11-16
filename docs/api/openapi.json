@@ -135,6 +135,8 @@
   }, {
     "name" : "sbp-ref-import-controller"
   }, {
+    "name" : "sbp-ref-merge-controller"
+  }, {
     "name" : "sbp-ref-role-controller"
   }, {
     "name" : "sbp-ref-row-controller"
@@ -8946,7 +8948,7 @@
     "/api/v1/form-studio/preview" : {
       "post" : {
         "description" : "Validates a presentation-only declaration against current authorized metadata, without persistence or publication.",
-        "operationId" : "preview_2",
+        "operationId" : "preview_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -14963,6 +14965,136 @@
         "tags" : [ "sbp-load-controller" ]
       }
     },
+    "/api/v1/sbp/ref-merge" : {
+      "post" : {
+        "description" : "Takes one reference book into another, all or nothing: its codes become another kind of code of the book that stays, and loads, saved reports and other books that pointed at it point at that book. The book taken away goes to the archive.",
+        "operationId" : "merge",
+        "parameters" : [ {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MergeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Merge two reference books",
+        "tags" : [ "sbp-ref-merge-controller" ]
+      }
+    },
+    "/api/v1/sbp/ref-merge/pairs" : {
+      "get" : {
+        "description" : "The pairs of reference books that list the same things under different codes, with what a merge would bring whichever of the two stays. All of them come in one page: a department has tens of books and a few such pairs.",
+        "operationId" : "pairs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KeysetPagePairResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "List reference books that seem to be one",
+        "tags" : [ "sbp-ref-merge-controller" ]
+      }
+    },
+    "/api/v1/sbp/ref-merge/preview" : {
+      "post" : {
+        "description" : "What merging one reference book into another would do: the rows that pair, the rows carried over, the rows that stop the merge, and everything that points at the book taken away. Nothing is changed.",
+        "operationId" : "preview_2",
+        "parameters" : [ {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PairRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Preview a merge of two reference books",
+        "tags" : [ "sbp-ref-merge-controller" ]
+      }
+    },
     "/api/v1/sbp/refs" : {
       "get" : {
         "description" : "The reference books in use, or the archived ones with archived=true, a page at a time.",
@@ -15122,7 +15254,7 @@
         "tags" : [ "sbp-ref-controller" ]
       },
       "put" : {
-        "description" : "Replaces the name, the lengths and the columns of a reference book; a column left out or marked hidden is hidden, its values stay.",
+        "description" : "Replaces the name, the lengths and the columns of a reference book; a column left out or marked hidden is hidden, its values stay. With roles in the request the roles are replaced too, all or nothing.",
         "operationId" : "update_2",
         "parameters" : [ {
           "in" : "path",
@@ -20853,6 +20985,12 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KindOption"
+            }
+          },
           "mainRole" : {
             "type" : "string"
           },
@@ -20879,6 +21017,26 @@
           },
           "name" : {
             "type" : "string"
+          }
+        }
+      },
+      "BookResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lockVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -21262,6 +21420,9 @@
           },
           "hidden" : {
             "type" : "boolean"
+          },
+          "kind" : {
+            "type" : "string"
           },
           "letters" : {
             "type" : "string"
@@ -22181,6 +22342,31 @@
           },
           "text" : {
             "type" : "string"
+          }
+        }
+      },
+      "DirectionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "blocked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "carried" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keepId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nameDiffs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paired" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -24822,6 +25008,30 @@
           }
         }
       },
+      "KeysetPagePairResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PairResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "totalEstimated" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalExact" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "KeysetPageProjectMemberView" : {
         "type" : "object",
         "properties" : {
@@ -25230,6 +25440,17 @@
           }
         }
       },
+      "KindOption" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "LanguageSummary" : {
         "type" : "object",
         "properties" : {
@@ -25343,6 +25564,9 @@
           "found" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "kindName" : {
+            "type" : "string"
           },
           "missing" : {
             "type" : "array",
@@ -25963,6 +26187,68 @@
           },
           "section" : {
             "type" : "string"
+          }
+        }
+      },
+      "MergeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "absorbId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "absorbVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keepId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "keepVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kindName" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MergeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "carried" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "columnsAdded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "columnsHidden" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "paired" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ref" : {
+            "$ref" : "#/components/schemas/RefResponse"
+          },
+          "rolesMerged" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rolesMoved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "usage" : {
+            "$ref" : "#/components/schemas/UsageResponse"
           }
         }
       },
@@ -26918,6 +27204,23 @@
         },
         "required" : [ "id", "revision" ]
       },
+      "NameDiffResponse" : {
+        "type" : "object",
+        "properties" : {
+          "absorbedCode" : {
+            "type" : "string"
+          },
+          "absorbedName" : {
+            "type" : "string"
+          },
+          "keptCode" : {
+            "type" : "string"
+          },
+          "keptName" : {
+            "type" : "string"
+          }
+        }
+      },
       "NavigationItemView" : {
         "type" : "object",
         "properties" : {
@@ -27288,6 +27591,46 @@
           }
         }
       },
+      "PairRequest" : {
+        "type" : "object",
+        "properties" : {
+          "absorbId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "keepId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PairResponse" : {
+        "type" : "object",
+        "properties" : {
+          "a" : {
+            "$ref" : "#/components/schemas/BookResponse"
+          },
+          "b" : {
+            "$ref" : "#/components/schemas/BookResponse"
+          },
+          "byNameOnly" : {
+            "type" : "boolean"
+          },
+          "how" : {
+            "type" : "string"
+          },
+          "keepA" : {
+            "$ref" : "#/components/schemas/DirectionResponse"
+          },
+          "keepB" : {
+            "$ref" : "#/components/schemas/DirectionResponse"
+          },
+          "recommendedKeepId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "PathOption" : {
         "type" : "object",
         "properties" : {
@@ -27376,6 +27719,89 @@
           "revision" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "PreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "absorb" : {
+            "$ref" : "#/components/schemas/BookResponse"
+          },
+          "absorbedMainRole" : {
+            "type" : "string"
+          },
+          "blocked" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RowLineResponse"
+            }
+          },
+          "blockedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "carried" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RowLineResponse"
+            }
+          },
+          "carriedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColumnResponse"
+            }
+          },
+          "how" : {
+            "type" : "string"
+          },
+          "keep" : {
+            "$ref" : "#/components/schemas/BookResponse"
+          },
+          "keptWithCode" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keptWithout" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mainRole" : {
+            "type" : "string"
+          },
+          "mainRolesDiffer" : {
+            "type" : "boolean"
+          },
+          "nameDiffCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nameDiffs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NameDiffResponse"
+            }
+          },
+          "paired" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "possible" : {
+            "type" : "boolean"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleResponse"
+            }
+          },
+          "usage" : {
+            "$ref" : "#/components/schemas/UsageResponse"
           }
         }
       },
@@ -27669,6 +28095,9 @@
           "nameLen" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "roles" : {
+            "$ref" : "#/components/schemas/RolesRequest"
           }
         }
       },
@@ -28445,6 +28874,18 @@
           }
         }
       },
+      "RoleItemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "RoleOption" : {
         "type" : "object",
         "properties" : {
@@ -28552,6 +28993,23 @@
           }
         }
       },
+      "RolesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleItemRequest"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "mainName" : {
+            "type" : "string"
+          }
+        }
+      },
       "RollbackTarget" : {
         "type" : "object",
         "properties" : {
@@ -28564,6 +29022,20 @@
             "format" : "date-time"
           },
           "schemaProfile" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RowLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "why" : {
             "type" : "string"
           }
         }

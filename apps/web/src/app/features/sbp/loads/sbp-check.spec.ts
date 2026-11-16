@@ -9,6 +9,7 @@ const link = (patch: Partial<SbpCheckLink>): SbpCheckLink => ({
   col: 'B',
   name: 'Филиал',
   by: 'code',
+  kindName: null,
   bookId: 7,
   bookName: 'TEST филиал',
   found: 5,

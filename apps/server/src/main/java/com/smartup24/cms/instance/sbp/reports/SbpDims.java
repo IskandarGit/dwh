@@ -427,8 +427,8 @@ final class SbpDims {
     }
 
     /**
-     * How a row of a book is signed: its code, its full name, or the name of the row a link column points at —
-     * several of them through a dot; the code itself when the book has no such row.
+     * How a row of a book is signed: its code, its full name, the name of the row a link column points at, or its
+     * code of another kind — several of them through a dot; the code itself when the book has no such row.
      */
     String labelOf(Book book, String code, List<String> labels) {
         BookRow row = SbpReportBridge.row(books, book, code);
@@ -460,6 +460,9 @@ final class SbpDims {
             if (value == null || SbpReportBridge.trim(value).isEmpty()) {
                 return "";
             }
+            if (col.kind() == Kind.CODE) {
+                return SbpReportBridge.trim(value);
+            }
             Long target = col.target();
             Book linked = target == null ? null : books.book(target);
             BookRow linkedRow = linked == null ? null : SbpReportBridge.row(books, linked, value);
@@ -468,8 +471,10 @@ final class SbpDims {
         return "";
     }
 
-    /** The link columns of a book a cut may be signed with. */
+    /** The columns of a book a cut may be signed with: its links and its other kinds of code. */
     static List<BookCol> labelColumns(Book book) {
-        return book.cols().stream().filter(col -> col.kind() == Kind.REF).toList();
+        return book.cols().stream()
+                .filter(col -> col.kind() == Kind.REF || col.kind() == Kind.CODE)
+                .toList();
     }
 }

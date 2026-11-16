@@ -13,6 +13,7 @@ async function render(allowed = true) {
   const api = {
     list: vi.fn((inArchive = false) => of(inArchive ? archived : live)),
     restore: vi.fn(() => of(aRef({ id: 9, name: 'Старый' }))),
+    mergePairs: vi.fn(() => of([])),
   };
   TestBed.configureTestingModule({
     imports: [SbpRefsListComponent],
@@ -50,10 +51,43 @@ describe('SbpRefsListComponent', () => {
     expect(textOf(byTestId(fixture, 'sbp-refs-notice'))).toContain('Старый');
   });
 
+  it('opens the window that merges two books with a button of the kit and tells the outcome of a merge', async () => {
+    const { fixture, api } = await render();
+
+    const open = byTestId(fixture, 'sbp-refs-merge');
+    expect(open?.tagName).toBe('BUTTON');
+    expect(open?.classList.contains('smt-button')).toBe(true);
+    const merge = fixture.debugElement.query(By.css('app-sbp-ref-merge'));
+    expect(merge.componentInstance.open()).toBe(false);
+    open?.click();
+    await settle(fixture);
+    expect(merge.componentInstance.open()).toBe(true);
+
+    const lists = api.list.mock.calls.length;
+    merge.triggerEventHandler('merged', {
+      ref: aRef({ id: 2, name: 'Район' }),
+      paired: 208,
+      carried: 0,
+      columnsAdded: 0,
+      columnsHidden: 2,
+      rolesMoved: 1,
+      rolesMerged: 0,
+      usage: { loads: 8, memos: 5, keys: 0, reports: 2, bookColumns: [] },
+    });
+    await settle(fixture);
+
+    expect(merge.componentInstance.open()).toBe(false);
+    expect(textOf(byTestId(fixture, 'sbp-refs-notice'))).toContain('объединены в «Район»: пар строк — 208');
+    expect(textOf(byTestId(fixture, 'sbp-refs-notice'))).toContain('загрузок переведено — 8, отчётов — 2');
+    expect(api.list.mock.calls.length).toBe(lists + 2);
+  });
+
   it('gives a person who only looks neither "new book" nor "restore"', async () => {
     const { fixture } = await render(false);
 
     expect(byTestId(fixture, 'sbp-refs-new')).toBeNull();
+    expect(byTestId(fixture, 'sbp-refs-merge')).toBeNull();
+    expect(fixture.debugElement.query(By.css('app-sbp-ref-merge'))).toBeNull();
     expect(byTestId(fixture, 'sbp-refs-restore')).toBeNull();
     expect(allByTestId(fixture, 'sbp-refs-archive-row').length).toBe(1);
   });

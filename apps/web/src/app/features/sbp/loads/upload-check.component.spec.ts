@@ -160,7 +160,7 @@ describe('SbpUploadCheckComponent', () => {
 
     expect(api.check.mock.calls.length).toBe(read + 1);
     expect(done.length).toBe(0);
-    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('sbp.common.stale_refreshed');
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('Запись уже изменил другой пользователь');
   });
 
   it('draws the select of the period anew after a refused change, so it shows what the load holds', async () => {

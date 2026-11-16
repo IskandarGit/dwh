@@ -220,6 +220,8 @@ export interface SbpLoadColumn {
   fbAuto: boolean;
   sibling: SbpColumnNote | null;
   junk: SbpColumnNote | null;
+  /** A link by code: the key of the kind of code of the book the values are written in; null — its own code. */
+  kind: string | null;
 }
 
 /** A row of totals: its number in Excel and why it is one. */
@@ -243,6 +245,8 @@ export interface SbpBookOption {
   rolesOn: boolean;
   roles: { id: number; name: string }[];
   family: number[];
+  /** The other kinds of code of the book; none — the book has its own code only. */
+  kinds: { key: string; name: string }[];
 }
 
 export interface SbpColumnsView {
@@ -274,6 +278,8 @@ export interface SbpColumnChange {
   req?: boolean;
   fb?: string;
   unit?: number;
+  /** The key of a kind of code of the book; an empty text — the own code of the book. */
+  kind?: string;
 }
 
 /** Why a row is not loaded. */
@@ -300,6 +306,8 @@ export interface SbpCheckLink {
   col: string;
   name: string;
   by: 'code' | 'name';
+  /** A link by another kind of code: the name of the kind; null — by the own code of the book. */
+  kindName: string | null;
   bookId: number | null;
   bookName: string | null;
   found: number;

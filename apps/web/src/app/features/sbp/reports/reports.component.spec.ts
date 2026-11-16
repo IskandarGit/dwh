@@ -291,7 +291,7 @@ describe('SbpReportsComponent', () => {
     await settle(fixture);
 
     expect(asked.length).toBe(before + 1);
-    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('sbp.common.stale_refreshed');
+    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('Запись уже изменил другой пользователь');
     expect(child('app-sbp-report-sources').componentInstance.redraw()).toBe(1);
     expect(child('app-sbp-report-sources').componentInstance.busy()).toBe(false);
     // The next change is made from the revision the report counted anew shows.

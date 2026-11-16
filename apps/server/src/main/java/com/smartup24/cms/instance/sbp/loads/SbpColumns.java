@@ -109,6 +109,8 @@ public final class SbpColumns {
      * @param fb a link: the letters of the column an empty cell is taken from; empty — none
      * @param fbAuto the program chose {@code fb}
      * @param fbSet a person chose {@code fb}
+     * @param kind a link by code: the key of the column of the book that holds the kind of code the values are
+     *     written in; null — the own code of the book
      */
     public record Column(
             int index,
@@ -129,13 +131,21 @@ public final class SbpColumns {
             boolean fbAuto,
             boolean fbSet,
             @Nullable Note sibling,
-            @Nullable Note junk) {
+            @Nullable Note junk,
+            @Nullable String kind) {
 
         /** The column as a person set it, without the values of the file shown as its examples. */
         public Column withoutExamples() {
             return new Column(
                     index, letters, fileName, name, List.of(), role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind);
+        }
+
+        /** The same column pointing elsewhere: at another book or role, by another kind of code. */
+        public Column pointing(String role, @Nullable String kind) {
+            return new Column(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind);
         }
 
         public boolean link() {
@@ -287,6 +297,7 @@ public final class SbpColumns {
         boolean fbSet;
         @Nullable Note sibling;
         @Nullable Note junk;
+        @Nullable String kind;
 
         Col(int j, String fileName) {
             this.j = j;
@@ -314,6 +325,7 @@ public final class SbpColumns {
             fbSet = stored.fbSet();
             sibling = stored.sibling();
             junk = stored.junk();
+            kind = stored.kind();
         }
 
         boolean link() {
@@ -323,7 +335,7 @@ public final class SbpColumns {
         Column column() {
             return new Column(
                     j, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req, reqSet,
-                    unit, fb, fbAuto, fbSet, sibling, junk);
+                    unit, fb, fbAuto, fbSet, sibling, junk, kind);
         }
     }
 
@@ -412,7 +424,7 @@ public final class SbpColumns {
     private static boolean remember(List<Col> cols, List<Column> memo, SbpBooks books) {
         Map<String, Column> byLetters = new HashMap<>();
         for (Column kept : memo) {
-            if (!roleKnown(kept.role(), kept.formula(), books)) {
+            if (!roleKnown(kept.role(), kept.formula(), books) || !kindKnown(kept.role(), kept.kind(), books)) {
                 return false;
             }
             byLetters.put(kept.letters(), kept);
@@ -440,8 +452,19 @@ public final class SbpColumns {
             col.req = kept.reqSet() ? kept.req() : null;
             col.reqSet = kept.reqSet();
             col.sibling = kept.sibling();
+            col.kind = kept.kind();
         }
         return true;
+    }
+
+    /** Whether the kind of code a link names is still a kind of code of its book; no kind is always known. */
+    static boolean kindKnown(String role, @Nullable String kind, SbpBooks books) {
+        if (kind == null) {
+            return true;
+        }
+        Target target = Target.of(role);
+        Book book = target == null ? null : books.book(target.bookId());
+        return book != null && SbpBooks.kinds(book).stream().anyMatch(col -> col.key().equals(kind));
     }
 
     /**
@@ -677,17 +700,24 @@ public final class SbpColumns {
         }
     }
 
-    /** By code or by name: by what more of the different values of the column are found in the book. */
+    /**
+     * By code or by name: by what more of the different values of the column are found in the book. A book with
+     * several kinds of code is tried by each: the kind more values are found by than by the own code and by name
+     * is the kind the column is written in.
+     */
     private static void guessBy(List<Col> cols, Sheet sheet, SbpBooks books) {
         for (Col col : cols) {
             if (!col.link() || col.by != null) {
                 continue;
             }
+            col.kind = null;
             Book book = bookOf(col, books);
             if (book == null) {
                 col.by = BY_CODE;
                 continue;
             }
+            List<BookCol> kinds = SbpBooks.kinds(book);
+            int[] byKind = new int[kinds.size()];
             Set<String> seen = new HashSet<>();
             int byCode = 0;
             int byName = 0;
@@ -695,6 +725,11 @@ public final class SbpColumns {
                 Cell cell = sheet.at(row, col.j);
                 if (cell == null || !seen.add(cell.text())) {
                     continue;
+                }
+                for (int kind = 0; kind < byKind.length; kind++) {
+                    if (books.lookup(book, cell.text(), By.CODE, kinds.get(kind).key()) != null) {
+                        byKind[kind]++;
+                    }
                 }
                 Hit code = books.lookup(book, cell.text(), By.CODE);
                 Hit name = books.lookup(book, cell.text(), By.NAME);
@@ -709,6 +744,14 @@ public final class SbpColumns {
                 }
             }
             col.by = byName > byCode ? BY_NAME : BY_CODE;
+            int most = Math.max(byCode, byName);
+            for (int kind = 0; kind < byKind.length; kind++) {
+                if (byKind[kind] > most) {
+                    most = byKind[kind];
+                    col.kind = kinds.get(kind).key();
+                    col.by = BY_CODE;
+                }
+            }
         }
     }
 
@@ -734,7 +777,8 @@ public final class SbpColumns {
                 continue;
             }
             By by = BY_NAME.equals(col.by) ? By.NAME : By.CODE;
-            if (values.stream().anyMatch(value -> books.lookup(book, value, by) != null)) {
+            String kind = col.kind;
+            if (values.stream().anyMatch(value -> books.lookup(book, value, by, kind) != null)) {
                 continue;
             }
             Book best = null;
@@ -756,6 +800,7 @@ public final class SbpColumns {
             }
             col.role = ROLE_REF + best.id();
             col.by = null;
+            col.kind = null;
             col.req = null;
             col.sibling =
                     new Note(NOTE_SIBLING, Map.of("found", bestFound, "total", values.size(), "book", book.name()));
@@ -796,7 +841,7 @@ public final class SbpColumns {
             int byCode = 0;
             int byName = 0;
             for (String value : distinct) {
-                if (books.lookup(book, value, By.CODE) != null) {
+                if (books.lookup(book, value, By.CODE, col.kind) != null) {
                     byCode++;
                 } else if (books.lookup(book, value, By.NAME) != null) {
                     byName++;
@@ -833,6 +878,7 @@ public final class SbpColumns {
             args.put("keyBook", keyBook.id() == book.id() ? "" : keyBook.name());
             col.role = ROLE_TEXT;
             col.by = null;
+            col.kind = null;
             col.req = null;
             col.sibling = null;
             if (col.fbAuto) {
@@ -874,6 +920,7 @@ public final class SbpColumns {
             }
             col.role = ROLE_TEXT;
             col.by = null;
+            col.kind = null;
             col.fb = "";
             col.fbAuto = false;
             col.sibling = null;
@@ -941,7 +988,7 @@ public final class SbpColumns {
                 int strong = 0;
                 for (int row : empty) {
                     Cell cell = sheet.at(row, other.j);
-                    Hit hit = cell == null ? null : books.lookup(keyBook, cell.text(), By.CODE);
+                    Hit hit = cell == null ? null : books.lookup(keyBook, cell.text(), By.CODES);
                     if (cell == null || hit == null) {
                         continue;
                     }

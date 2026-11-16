@@ -35,6 +35,7 @@ const column = (letters: string, role: string, more: Partial<SbpLoadColumn> = {}
   fbAuto: false,
   sibling: null,
   junk: null,
+  kind: null,
   ...more,
 });
 
@@ -49,7 +50,9 @@ const view = (columns: SbpLoadColumn[], more: Partial<SbpColumnsView> = {}): Sbp
   cut: 0,
   empty: {},
   conflicts: [],
-  books: [{ id: 7, name: 'TEST', mainRole: '', rolesOn: true, roles: [{ id: 3, name: 'TEST 2' }], family: [7] }],
+  books: [
+    { id: 7, name: 'TEST', mainRole: '', rolesOn: true, roles: [{ id: 3, name: 'TEST 2' }], family: [7], kinds: [] },
+  ],
   ...more,
 });
 
