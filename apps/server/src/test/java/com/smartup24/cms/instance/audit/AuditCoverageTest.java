@@ -71,7 +71,13 @@ class AuditCoverageTest {
             "UnitService",
             "VersioningService",
             "UplSourceService",
-            "UplPackageService");
+            "UplPackageService",
+            // the reference books of module sbp, audited by the same foundation triggers: sbp_refs, sbp_ref_cols and
+            // sbp_ref_rows (V239), sbp_ref_roles (V241) are the only tables these four services write to
+            "SbpRefService",
+            "SbpRefRowService",
+            "SbpRefRoleService",
+            "SbpRefImportService");
 
     @Test
     @DisplayName("Каждый мутирующий сервис зависит от AuditLogService")
