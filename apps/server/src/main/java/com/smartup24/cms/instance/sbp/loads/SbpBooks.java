@@ -1,5 +1,6 @@
 package com.smartup24.cms.instance.sbp.loads;
 
+import com.smartup24.cms.instance.sbp.SbpMemo;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -7,6 +8,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -85,10 +88,12 @@ public final class SbpBooks {
 
     private final List<Book> books;
     private final Map<Long, Book> byId = new HashMap<>();
-    private final Map<Long, Index> indexes = new HashMap<>();
-    private final Map<Long, Map<String, BookRow>> rowsByCode = new HashMap<>();
-    private final Map<Long, List<Book>> siblings = new HashMap<>();
-    private @Nullable List<Keys> keys;
+    // The books of a report are read by several requests at once: what they work out on the way is kept in
+    // concurrent maps through SbpMemo, and the list set later is volatile.
+    private final ConcurrentMap<Long, Index> indexes = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, Map<String, BookRow>> rowsByCode = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, List<Book>> siblings = new ConcurrentHashMap<>();
+    private volatile @Nullable List<Keys> keys;
 
     public SbpBooks(List<Book> books) {
         this.books = List.copyOf(books);
@@ -106,8 +111,7 @@ public final class SbpBooks {
     }
 
     @Nullable BookRow row(Book book, String code) {
-        return rowsByCode
-                .computeIfAbsent(book.id(), id -> {
+        return SbpMemo.of(rowsByCode, book.id(), () -> {
                     Map<String, BookRow> rows = new HashMap<>();
                     for (BookRow row : book.rows()) {
                         rows.putIfAbsent(row.code(), row);
@@ -137,7 +141,7 @@ public final class SbpBooks {
      * name of the other ("District" and "District (4 digits)").
      */
     public List<Book> siblings(Book book) {
-        return siblings.computeIfAbsent(book.id(), id -> {
+        return SbpMemo.of(siblings, book.id(), () -> {
             List<String> mine = familyWords(book.name());
             if (mine.isEmpty()) {
                 return List.of();
@@ -192,7 +196,7 @@ public final class SbpBooks {
     }
 
     @Nullable Hit lookup(Book book, String value, By by) {
-        Index index = indexes.computeIfAbsent(book.id(), id -> new Index(book));
+        Index index = SbpMemo.of(indexes, book.id(), () -> new Index(book));
         return index.lookup(value, by);
     }
 
@@ -201,7 +205,7 @@ public final class SbpBooks {
         if (!DIGITS.matcher(value).matches()) {
             return false;
         }
-        return indexes.computeIfAbsent(book.id(), id -> new Index(book)).lostZero(value);
+        return SbpMemo.of(indexes, book.id(), () -> new Index(book)).lostZero(value);
     }
 
     /**

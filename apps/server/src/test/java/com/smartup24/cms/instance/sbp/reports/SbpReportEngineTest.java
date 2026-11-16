@@ -36,6 +36,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.jspecify.annotations.Nullable;
@@ -589,6 +594,49 @@ class SbpReportEngineTest {
                 "B",
                 List.of(),
                 books);
+    }
+
+    @Test
+    @DisplayName("несколько запросов сразу по одному состоянию данных получают то же, что один запрос")
+    void requestsAtOnceOverOneStateOfData() throws Exception {
+        Spec spec = SbpReportSpec.clean(spec(
+                List.of(level(DIM_DISTRICT), level(DIM_BRANCH)),
+                List.of(period()),
+                List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE)),
+                List.of()));
+        List<Loaded> loads = List.of(fact, plan);
+        ScreenView alone = screenOver(SbpReportFixtures.snapshot(new SbpBooks(books.all()), loads), spec);
+        assertThat(alone.fields()).isNotEmpty();
+
+        int readers = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(readers);
+        try {
+            for (int round = 0; round < 40; round++) {
+                // A state of the data nobody has read yet: nothing is worked out and kept in it, as after a start
+                // of the server, when the screen sends its first requests together.
+                Snapshot data = SbpReportFixtures.snapshot(new SbpBooks(books.all()), loads);
+                CyclicBarrier together = new CyclicBarrier(readers);
+                List<Future<ScreenView>> views = new ArrayList<>();
+                for (int reader = 0; reader < readers; reader++) {
+                    views.add(pool.submit(() -> {
+                        together.await(30, TimeUnit.SECONDS);
+                        return screenOver(data, spec);
+                    }));
+                }
+                for (Future<ScreenView> view : views) {
+                    assertThat(view.get(60, TimeUnit.SECONDS))
+                            .usingRecursiveComparison()
+                            .isEqualTo(alone);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static ScreenView screenOver(Snapshot data, Spec spec) {
+        SbpReportBuilder builder = new SbpReportBuilder(data, spec, TEXTS);
+        return new SbpReportScreen(data, spec, TEXTS, builder).view(builder.build());
     }
 
     private static Result build(List<Loaded> loads, Spec spec) {

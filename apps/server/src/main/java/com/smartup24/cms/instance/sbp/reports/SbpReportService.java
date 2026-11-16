@@ -90,7 +90,12 @@ public class SbpReportService {
         this.mapper = mapper;
     }
 
-    /** A report counted for one state of the data, one layout and one language; {@code token} names it. */
+    /**
+     * A report counted for one state of the data, one layout and one language; {@code token} names it. It is kept
+     * for the requests that come after the count — the screen, "what a value is made of", the Excel file — and
+     * its builder remembers the labels it has signed, so one request at a time works with it (the lock is the
+     * builder).
+     */
     private record Counted(
             String token, Snapshot snapshot, Spec spec, SbpReportTexts texts, SbpReportBuilder builder, Result result) {}
 
@@ -115,14 +120,19 @@ public class SbpReportService {
     /** Everything the screen shows for a report as it is laid out. */
     public ScreenView screen(@Nullable Spec spec, @Nullable String lang) {
         Counted report = count(spec, lang);
-        return new SbpReportScreen(report.snapshot(), report.spec(), report.texts(), report.builder())
-                .view(report.result(), report.token());
+        synchronized (report.builder()) {
+            return new SbpReportScreen(report.snapshot(), report.spec(), report.texts(), report.builder())
+                    .view(report.result(), report.token());
+        }
     }
 
     /** What a value of a cell of the table is made of. */
     public ExplainView explain(@Nullable Spec spec, String rowKey, String colKey, int value, @Nullable String lang) {
         Counted report = count(spec, lang);
-        List<ExplainPart> parts = report.builder().explain(report.result(), rowKey, colKey, value);
+        List<ExplainPart> parts;
+        synchronized (report.builder()) {
+            parts = report.builder().explain(report.result(), rowKey, colKey, value);
+        }
         if (parts == null) {
             throw SbpReportErrors.cellNotFound();
         }
@@ -148,8 +158,10 @@ public class SbpReportService {
         List<String> rowFields = new ArrayList<>();
         List<Field> rows = report.spec().rows();
         if (rows != null) {
-            for (Field field : rows) {
-                rowFields.add(report.builder().fieldName(field.t(), field.dim(), null));
+            synchronized (report.builder()) {
+                for (Field field : rows) {
+                    rowFields.add(report.builder().fieldName(field.t(), field.dim(), null));
+                }
             }
         }
         byte[] content = SbpReportExcel.write(report.result(), rowFields, report.texts().of("excel.sheet"));

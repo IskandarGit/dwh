@@ -1,5 +1,6 @@
 package com.smartup24.cms.instance.sbp.reports;
 
+import com.smartup24.cms.instance.sbp.SbpMemo;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
@@ -24,6 +25,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -86,9 +89,11 @@ final class SbpDims {
     private final SbpBooks books;
     private final List<Source> sources;
     private final Map<Long, RoleOf> roles = new HashMap<>();
-    private final Map<String, List<Path>> paths = new HashMap<>();
-    private final Map<Long, List<String>> options = new HashMap<>();
-    private @Nullable List<String> levelDims;
+    // The cuts of a report are read by several requests at once: what they work out on the way is kept in
+    // concurrent maps through SbpMemo, and the list set later is volatile.
+    private final ConcurrentMap<String, List<Path>> paths = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Long, List<String>> options = new ConcurrentHashMap<>();
+    private volatile @Nullable List<String> levelDims;
 
     SbpDims(SbpBooks books, List<Source> sources) {
         this.books = books;
@@ -156,7 +161,7 @@ final class SbpDims {
 
     /** The ways from a load to a cut, the shortest first; at equal length the one through a sibling of the book. */
     List<Path> pathsFor(Source source, String dk) {
-        return paths.computeIfAbsent(source.id() + "|" + dk, missing -> findPaths(source, dk));
+        return SbpMemo.of(paths, source.id() + "|" + dk, () -> findPaths(source, dk));
     }
 
     private List<Path> findPaths(Source source, String dk) {
@@ -249,7 +254,7 @@ final class SbpDims {
      * a load; an added one when a column of a load stands in it and leads to the book.
      */
     List<String> dimOptions(Book book) {
-        return options.computeIfAbsent(book.id(), id -> {
+        return SbpMemo.of(options, book.id(), () -> {
             List<Long> roleIds = new ArrayList<>();
             for (Source source : sources) {
                 for (Column column : source.columns()) {
