@@ -62,6 +62,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     @Autowired
     private JdbcClient jdbc;
 
+    @Autowired
+    private SbpReportDataService data;
+
     private MockMvc mvc;
     private String adminLogin;
     private String otherAdminLogin;
@@ -219,6 +222,62 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 .as("the row of the removed code is no longer loaded")
                 .containsExactly(List.of("TEST отделение 1 " + suffix));
         assertThat((List<Number>) read(after, "$.table.lines[0].cells[1]")).containsExactly(45.0);
+    }
+
+    @Test
+    @DisplayName("справочник и роль переименованы: отчёт показывает новые имена, строки загрузок заново не читаются")
+    void renamingReadsNoRowsAnew() throws Exception {
+        Session admin = login(adminLogin);
+        long branches = loadedFile(admin);
+        String dim = String.valueOf(branches);
+        Map<String, Object> spec = spec(dim, "сони " + suffix);
+        String rows = "$.table.lines[?(@.kind == 'row')]";
+        var before = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat((List<Number>) read(before, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
+        long builds = data.builds();
+        SbpLenta ribbon = data.snapshot().lenta();
+
+        Number revision = read(sendGet(admin, REFS + "/" + branches), "$.lockVersion");
+        Map<String, Object> roles = new LinkedHashMap<>();
+        roles.put("enabled", true);
+        roles.put("mainName", "TEST офиса " + suffix);
+        roles.put("added", List.of(Map.of("name", "TEST выдачи " + suffix)));
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", "Филиал (TEST " + suffix + ")");
+        book.put("descr", "TEST");
+        book.put("codeLen", 20);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("lockVersion", revision);
+        book.put("columns", List.of());
+        book.put("roles", roles);
+        var renamed = send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REFS + "/" + branches), book);
+        assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
+
+        var after = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat(after.getStatus()).as(after.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(after, "$.shelves.rows[0].label"))
+                .as("the field carries the new name of the book")
+                .startsWith("Филиал (TEST " + suffix + ")");
+        assertThat((List<String>) read(after, "$.fields[?(@.t == 'level' && @.dim == '" + dim + "')].name"))
+                .as("and so does the field in the list")
+                .containsExactly("Филиал (TEST " + suffix + ")");
+        assertThat((String) read(sendGet(admin, REFS + "/" + branches), "$.roles[1].name"))
+                .isEqualTo("TEST выдачи " + suffix);
+        assertThat((List<Number>) read(after, rows + ".cells[1][0]"))
+                .as("the numbers are the same")
+                .containsExactly(45.0, 20.0);
+        assertThat(data.builds()).as("the rows of the loads were not read anew").isEqualTo(builds);
+        assertThat(data.snapshot().lenta()).as("the ribbon is the one built before").isSameAs(ribbon);
+
+        Long rowId = jdbc.sql("select id from sbp_ref_rows where ref_id = :ref and code = 'F2'")
+                .param("ref", branches)
+                .query(Long.class)
+                .single();
+        assertThat(send(admin, delete(REFS + "/" + branches + "/rows/" + rowId), null).getStatus())
+                .isLessThan(300);
+        send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat(data.builds()).as("a changed row of a book is another matter").isEqualTo(builds + 1);
     }
 
     @Test

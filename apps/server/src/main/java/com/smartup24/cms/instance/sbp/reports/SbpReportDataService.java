@@ -25,8 +25,10 @@ import org.springframework.stereotype.Service;
 /**
  * Reads what reports are counted from — the loaded loads with their rows and the reference books — and keeps the
  * ribbon built of them while nothing changes: a report is counted anew on every change of its layout, and reading
- * the rows of every load each time would be the slow part. The state of the loads and the books is told by one
- * digest; another digest means the ribbon is built again.
+ * the rows of every load each time would be the slow part. The state of the loads and the books is told by two
+ * digests: another digest of the data means the ribbon is built again; another digest of the names alone (a book
+ * or a role renamed, a role added, the roles switched) means only the books are read again — the rows of the loads
+ * are not.
  */
 @Service
 public class SbpReportDataService {
@@ -42,6 +44,7 @@ public class SbpReportDataService {
     private final ZoneId zone = ZoneId.systemDefault();
 
     private @Nullable Snapshot kept;
+    private long builds;
 
     public SbpReportDataService(
             SbpLoadRepository loads,
@@ -58,12 +61,20 @@ public class SbpReportDataService {
 
     /** The loads, the books and the ribbon as they stand now. */
     synchronized Snapshot snapshot() {
-        String stamp = reports.dataStamp();
+        String dataStamp = reports.dataStamp();
+        String stamp = dataStamp + ":" + reports.namesStamp();
         Snapshot known = kept;
         if (known != null && known.stamp().equals(stamp)) {
             return known;
         }
         long started = System.nanoTime();
+        if (known != null && known.dataStamp().equals(dataStamp)) {
+            Snapshot renamed = known.renamed(stamp, columns.books());
+            kept = renamed;
+            log.info("sbp_report_names loads={} ms={}", renamed.sources().size(), (System.nanoTime() - started) / 1_000_000);
+            return renamed;
+        }
+        builds++;
         SbpBooks books = columns.books();
         List<Load> loaded = loadedLoads();
         List<Long> ids = loaded.stream().map(Load::id).toList();
@@ -74,7 +85,7 @@ public class SbpReportDataService {
             sources.add(Source.of(load, keys.getOrDefault(load.id(), List.of()), books));
             rowsOf.put(load.id(), rows.rows(load.id()));
         }
-        Snapshot fresh = Snapshot.of(stamp, books, sources, rowsOf, zone);
+        Snapshot fresh = Snapshot.of(stamp, dataStamp, books, sources, rowsOf, zone);
         kept = fresh;
         log.info(
                 "sbp_report_data loads={} entries={} ms={}",
@@ -82,6 +93,11 @@ public class SbpReportDataService {
                 fresh.lenta().rows.size(),
                 (System.nanoTime() - started) / 1_000_000);
         return fresh;
+    }
+
+    /** How many times the rows of the loads were read and the ribbon built since the start. */
+    synchronized long builds() {
+        return builds;
     }
 
     /** The loaded loads, the newest loaded first. */

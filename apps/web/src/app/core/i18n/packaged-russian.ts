@@ -4485,6 +4485,7 @@ export const PACKAGED_RUSSIAN: Readonly<Record<string, string>> = Object.freeze(
   "sbp.reports.ui.measures": "Показатели",
   "sbp.reports.ui.none": "нет",
   "sbp.reports.ui.no_loads": "нет загруженных файлов",
+  "sbp.reports.ui.fields_failed": "Список полей не получен",
   "sbp.reports.ui.id_kind": "номер",
   "sbp.reports.ui.drag_hint": "Перетащите поле на полку или нажмите +",
   "sbp.reports.ui.put_named": "Положить «{name}» на полку",

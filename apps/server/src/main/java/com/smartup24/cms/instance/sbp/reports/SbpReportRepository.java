@@ -165,8 +165,9 @@ public class SbpReportRepository {
     }
 
     /**
-     * A digest of the state of everything reports are counted from: the loaded loads, what the whole file of each
-     * belongs to, and the reference books with their columns, rows and roles. Any change gives another digest.
+     * A digest of the state of what the numbers of reports are counted from: the loaded loads, what the whole file
+     * of each belongs to, and the reference books with their columns and rows. Any change of these gives another
+     * digest. How a book and its roles are named is not here, see {@link #namesStamp()}.
      */
     public String dataStamp() {
         return jdbc.sql("""
@@ -175,13 +176,27 @@ public class SbpReportRepository {
                              from sbp_loads where status = 'loaded'),
                           (select coalesce(string_agg(concat_ws(':', load_id, ref_id, code, declined), ',' order by load_id, ref_id), '')
                              from sbp_load_keys),
-                          (select coalesce(string_agg(concat_ws(':', id, name, code_len, main_role, roles_on, modified_at), ',' order by id), '')
+                          (select coalesce(string_agg(concat_ws(':', id, code_len, code_pad), ',' order by id), '')
                              from sbp_refs where archived_at is null),
                           (select coalesce(string_agg(concat_ws(':', id, ref_id, ordinal, name, col_type, target_ref_id, hidden_at), ',' order by id), '')
                              from sbp_ref_cols),
-                          (select coalesce(string_agg(concat_ws(':', id, ref_id, name), ',' order by id), '')
-                             from sbp_ref_roles),
                           (select concat_ws(':', count(*), max(modified_at), max(id)) from sbp_ref_rows)))
+                        """)
+                .query(String.class)
+                .single();
+    }
+
+    /**
+     * A digest of what a book and its roles are called and of whether its roles are on: a change of these alone
+     * changes no number of a report, only what its fields and headers are named and which roles it offers.
+     */
+    public String namesStamp() {
+        return jdbc.sql("""
+                        select md5(concat_ws('|',
+                          (select coalesce(string_agg(concat_ws(':', id, name, main_role, roles_on), ',' order by id), '')
+                             from sbp_refs where archived_at is null),
+                          (select coalesce(string_agg(concat_ws(':', id, ref_id, name), ',' order by id), '')
+                             from sbp_ref_roles)))
                         """)
                 .query(String.class)
                 .single();

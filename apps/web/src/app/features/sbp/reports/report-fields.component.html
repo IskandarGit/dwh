@@ -1,120 +1,137 @@
 <aside class="sbp-rpt-fields" data-testid="sbp-rpt-fields" [attr.aria-label]="'sbp.reports.ui.fields' | t">
   <h2 class="sbp-section__title">{{ 'sbp.reports.ui.fields' | t }}</h2>
-  <p class="sbp-muted sbp-rpt-fields__hint" data-testid="sbp-rpt-fields-hint">{{ 'sbp.reports.ui.drag_hint' | t }}</p>
-  <smt-input
-    type="search"
-    smtSize="sm"
-    smtIcon="search"
-    smtTestId="sbp-rpt-search"
-    clearable
-    [placeholder]="'sbp.reports.ui.search' | t"
-    [smtAriaLabel]="'sbp.reports.ui.search' | t"
-    [value]="search()"
-    (valueChange)="setSearch($event)"
-  />
+  @if (loading()) {
+    <p class="sbp-muted" role="status" data-testid="sbp-rpt-fields-loading">{{ 'common.loading' | t }}</p>
+  } @else if (failed()) {
+    <p class="sbp-muted" role="status" data-testid="sbp-rpt-fields-failed">{{ 'sbp.reports.ui.fields_failed' | t }}</p>
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="refresh"
+      data-testid="sbp-rpt-fields-retry"
+      (click)="retry.emit()"
+    >
+      {{ 'common.retry' | t }}
+    </button>
+  } @else {
+    <p class="sbp-muted sbp-rpt-fields__hint" data-testid="sbp-rpt-fields-hint">{{ 'sbp.reports.ui.drag_hint' | t }}</p>
+    <smt-input
+      type="search"
+      smtSize="sm"
+      smtIcon="search"
+      smtTestId="sbp-rpt-search"
+      clearable
+      [placeholder]="'sbp.reports.ui.search' | t"
+      [smtAriaLabel]="'sbp.reports.ui.search' | t"
+      [value]="search()"
+      (valueChange)="setSearch($event)"
+    />
 
-  <h3 class="sbp-rpt-fields__group">{{ 'sbp.reports.ui.dims' | t }}</h3>
-  <ul class="sbp-rpt-fields__list" data-testid="sbp-rpt-dims">
-    @for (row of dims(); track key(row.field)) {
-      @let field = row.field;
-      <li
-        class="sbp-rpt-field"
-        draggable="true"
-        data-testid="sbp-rpt-field"
-        [class.sbp-rpt-field--sub]="field.sub"
-        [class.sbp-rpt-field--used]="field.on.length > 0"
-        [attr.data-field]="field.t === 'period' ? 'period' : field.dim"
-        (dragstart)="drag($event, field)"
-        (dragend)="dragEnd()"
-      >
-        <span class="material-symbols-outlined sbp-rpt-field__grip" aria-hidden="true">drag_indicator</span>
-        <span class="sbp-rpt-field__head">
-          <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
-          <span class="sbp-rpt-field__text">
-            <span class="sbp-rpt-field__name">{{ field.sub ? '· ' + field.name : field.name }}</span>
-            @if (field.roleText) {
-              <span class="sbp-muted" data-testid="sbp-rpt-field-role">· {{ field.roleText }}</span>
-            }
-            @if (field.on.length) {
-              <span class="sbp-rpt-field__where" data-testid="sbp-rpt-field-where">{{ where(field) }}</span>
-            }
+    <h3 class="sbp-rpt-fields__group">{{ 'sbp.reports.ui.dims' | t }}</h3>
+    <ul class="sbp-rpt-fields__list" data-testid="sbp-rpt-dims">
+      @for (row of dims(); track key(row.field)) {
+        @let field = row.field;
+        <li
+          class="sbp-rpt-field"
+          draggable="true"
+          data-testid="sbp-rpt-field"
+          [class.sbp-rpt-field--sub]="field.sub"
+          [class.sbp-rpt-field--used]="field.on.length > 0"
+          [attr.data-field]="field.t === 'period' ? 'period' : field.dim"
+          (dragstart)="drag($event, field)"
+          (dragend)="dragEnd()"
+        >
+          <span class="material-symbols-outlined sbp-rpt-field__grip" aria-hidden="true">drag_indicator</span>
+          <span class="sbp-rpt-field__head">
+            <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
+            <span class="sbp-rpt-field__text">
+              <span class="sbp-rpt-field__name">{{ field.sub ? '· ' + field.name : field.name }}</span>
+              @if (field.roleText) {
+                <span class="sbp-muted" data-testid="sbp-rpt-field-role">· {{ field.roleText }}</span>
+              }
+              @if (field.on.length) {
+                <span class="sbp-rpt-field__where" data-testid="sbp-rpt-field-where">{{ where(field) }}</span>
+              }
+            </span>
           </span>
-        </span>
-        <smt-dropdown-button
-          smtIconOnly
-          icon="add"
-          data-testid="sbp-rpt-add"
-          [items]="row.menu"
-          [smtAriaLabel]="'sbp.reports.ui.put_named' | t: { name: field.name }"
-          [attr.title]="'sbp.reports.ui.put_named' | t: { name: field.name }"
-          (itemSelect)="put.emit({ field, shelf: $event })"
-        />
-      </li>
-    } @empty {
-      <li class="sbp-muted" data-testid="sbp-rpt-dims-empty">
-        {{ (hasLoads() ? 'sbp.reports.ui.none' : 'sbp.reports.ui.no_loads') | t }}
-      </li>
-    }
-  </ul>
+          <smt-dropdown-button
+            smtIconOnly
+            icon="add"
+            data-testid="sbp-rpt-add"
+            [items]="row.menu"
+            [smtAriaLabel]="'sbp.reports.ui.put_named' | t: { name: field.name }"
+            [attr.title]="'sbp.reports.ui.put_named' | t: { name: field.name }"
+            (itemSelect)="put.emit({ field, shelf: $event })"
+          />
+        </li>
+      } @empty {
+        <li class="sbp-muted" data-testid="sbp-rpt-dims-empty">
+          {{ (hasLoads() ? 'sbp.reports.ui.none' : 'sbp.reports.ui.no_loads') | t }}
+        </li>
+      }
+    </ul>
 
-  <h3 class="sbp-rpt-fields__group">{{ 'sbp.reports.ui.measures' | t }}</h3>
-  <ul class="sbp-rpt-fields__list" data-testid="sbp-rpt-measures">
-    @for (field of measures(); track key(field)) {
-      <li
-        class="sbp-rpt-field"
-        draggable="true"
-        data-testid="sbp-rpt-field"
-        [class.sbp-rpt-field--used]="field.on.length > 0"
-        [attr.data-field]="'m:' + field.name"
-        (dragstart)="drag($event, field)"
-        (dragend)="dragEnd()"
-      >
-        <span class="material-symbols-outlined sbp-rpt-field__grip" aria-hidden="true">drag_indicator</span>
-        <span class="sbp-rpt-field__head">
-          <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
-          <span class="sbp-rpt-field__text">
-            <span class="sbp-rpt-field__name">{{ field.name }}</span>
-            @if (field.id) {
-              <span class="sbp-muted">· {{ 'sbp.reports.ui.id_kind' | t }}</span>
-            }
-            @if (field.on.length) {
-              <span class="sbp-rpt-field__where" data-testid="sbp-rpt-field-where">{{ where(field) }}</span>
-            }
+    <h3 class="sbp-rpt-fields__group">{{ 'sbp.reports.ui.measures' | t }}</h3>
+    <ul class="sbp-rpt-fields__list" data-testid="sbp-rpt-measures">
+      @for (field of measures(); track key(field)) {
+        <li
+          class="sbp-rpt-field"
+          draggable="true"
+          data-testid="sbp-rpt-field"
+          [class.sbp-rpt-field--used]="field.on.length > 0"
+          [attr.data-field]="'m:' + field.name"
+          (dragstart)="drag($event, field)"
+          (dragend)="dragEnd()"
+        >
+          <span class="material-symbols-outlined sbp-rpt-field__grip" aria-hidden="true">drag_indicator</span>
+          <span class="sbp-rpt-field__head">
+            <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
+            <span class="sbp-rpt-field__text">
+              <span class="sbp-rpt-field__name">{{ field.name }}</span>
+              @if (field.id) {
+                <span class="sbp-muted">· {{ 'sbp.reports.ui.id_kind' | t }}</span>
+              }
+              @if (field.on.length) {
+                <span class="sbp-rpt-field__where" data-testid="sbp-rpt-field-where">{{ where(field) }}</span>
+              }
+            </span>
           </span>
-        </span>
-        @let lies = field.on.includes('values');
-        @let label =
-          (lies ? 'sbp.reports.ui.take_value_named' : 'sbp.reports.ui.put_value_named') | t: { name: field.name };
-        <button
-          smt-button
-          type="button"
-          smtVariant="ghost"
-          smtSize="sm"
-          smtIconOnly
-          data-testid="sbp-rpt-add-value"
-          [smtIcon]="lies ? 'check' : 'add'"
-          [attr.aria-pressed]="lies"
-          [attr.aria-label]="label"
-          [attr.title]="label"
-          (click)="put.emit({ field, shelf: 'values' })"
-        ></button>
-      </li>
-    } @empty {
-      <li class="sbp-muted">{{ 'sbp.reports.ui.none' | t }}</li>
-    }
-  </ul>
+          @let lies = field.on.includes('values');
+          @let label =
+            (lies ? 'sbp.reports.ui.take_value_named' : 'sbp.reports.ui.put_value_named') | t: { name: field.name };
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            smtSize="sm"
+            smtIconOnly
+            data-testid="sbp-rpt-add-value"
+            [smtIcon]="lies ? 'check' : 'add'"
+            [attr.aria-pressed]="lies"
+            [attr.aria-label]="label"
+            [attr.title]="label"
+            (click)="put.emit({ field, shelf: 'values' })"
+          ></button>
+        </li>
+      } @empty {
+        <li class="sbp-muted">{{ 'sbp.reports.ui.none' | t }}</li>
+      }
+    </ul>
 
-  <button
-    smt-button
-    type="button"
-    smtVariant="secondary"
-    smtSize="sm"
-    smtIcon="percent"
-    data-testid="sbp-rpt-ratio"
-    [disabled]="!canRatio()"
-    [attr.title]="'sbp.reports.ui.ratio_hint' | t"
-    (click)="ratio.emit()"
-  >
-    {{ 'sbp.reports.ui.ratio' | t }}
-  </button>
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="percent"
+      data-testid="sbp-rpt-ratio"
+      [disabled]="!canRatio()"
+      [attr.title]="'sbp.reports.ui.ratio_hint' | t"
+      (click)="ratio.emit()"
+    >
+      {{ 'sbp.reports.ui.ratio' | t }}
+    </button>
+  }
 </aside>

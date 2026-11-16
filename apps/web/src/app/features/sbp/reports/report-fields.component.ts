@@ -31,7 +31,8 @@ const MENU: readonly { shelf: SbpShelf; icon: string }[] = [
  * book under it, and the period) and the measures by their names in the headers of the files. A field goes on a
  * shelf by dragging — its handle and the hint under the title say so — or, without a mouse, by its one small
  * button: a cut opens a menu of the shelves, where a shelf the cut lies on is ticked and chosen again takes it
- * off; a measure goes straight to the values and, pressed again, leaves them.
+ * off; a measure goes straight to the values and, pressed again, leaves them. Until the list has come from the
+ * server the card says "loading" instead of standing empty; when it did not come, it says so and offers to ask again.
  */
 @Component({
   selector: 'app-sbp-report-fields',
@@ -46,11 +47,17 @@ export class SbpReportFieldsComponent {
 
   readonly fields = input.required<SbpFieldView[]>();
   readonly hasLoads = input(true);
+  /** The list has not come yet: the first answer of the server is awaited. */
+  readonly loading = input(false);
+  /** The list did not come: the server refused or did not answer. */
+  readonly failed = input(false);
   /** Whether two values that are not ratios lie on the shelf: a ratio can be made of them. */
   readonly canRatio = input(false);
 
   readonly put = output<SbpFieldPut>();
   readonly ratio = output<void>();
+  /** The list is asked for again. */
+  readonly retry = output<void>();
 
   protected readonly search = signal('');
 

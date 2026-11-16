@@ -4483,6 +4483,7 @@
   "sbp.reports.ui.measures": "Ko'rsatkichlar",
   "sbp.reports.ui.none": "yo'q",
   "sbp.reports.ui.no_loads": "yuklangan fayllar yo'q",
+  "sbp.reports.ui.fields_failed": "Maydonlar roʻyxati olinmadi",
   "sbp.reports.ui.id_kind": "raqam",
   "sbp.reports.ui.drag_hint": "Maydonni tokchaga torting yoki + ni bosing",
   "sbp.reports.ui.put_named": "«{name}»ni tokchaga qo'yish",

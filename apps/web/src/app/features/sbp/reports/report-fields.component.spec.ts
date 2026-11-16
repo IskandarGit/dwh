@@ -166,6 +166,37 @@ describe('SbpReportFieldsComponent', () => {
     expect(allByTestId(fixture, 'sbp-rpt-field').length).toBe(0);
   });
 
+  it('says "loading" until the list comes, instead of standing empty', async () => {
+    const { fixture } = await render([]);
+    fixture.componentRef.setInput('loading', true);
+    await settle(fixture);
+
+    expect(textOf(byTestId(fixture, 'sbp-rpt-fields-loading'))).toBe('Загрузка…');
+    expect(byTestId(fixture, 'sbp-rpt-fields-loading')?.getAttribute('role')).toBe('status');
+    expect(byTestId(fixture, 'sbp-rpt-dims')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-fields-hint')).toBeNull();
+
+    fixture.componentRef.setInput('loading', false);
+    fixture.componentRef.setInput('fields', FIELDS);
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-fields-loading')).toBeNull();
+    expect(allByTestId(fixture, 'sbp-rpt-field').length).toBeGreaterThan(0);
+  });
+
+  it('offers to ask again when the list did not come', async () => {
+    const { fixture } = await render([]);
+    let asked = 0;
+    fixture.componentInstance.retry.subscribe(() => asked++);
+    fixture.componentRef.setInput('failed', true);
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-rpt-fields-failed')).not.toBeNull();
+    const again = byTestId(fixture, 'sbp-rpt-fields-retry');
+    expect(again?.classList.contains('smt-button')).toBe(true);
+    again?.click();
+    expect(asked).toBe(1);
+  });
+
   it('remembers the field a drag starts with', async () => {
     const { fixture } = await render();
     const drag = fixture.debugElement.injector.get(SbpReportDrag);

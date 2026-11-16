@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/services/permission.service';
 import { ReportCatalogApi } from '@shared/entity/report/report-catalog.api';
@@ -22,11 +22,15 @@ function emptyScreen(): SbpScreenView {
   });
 }
 
-async function render(rights: string[] = ['sbp.reports.edit', 'sbp.loads.edit', 'md.settings.update']) {
+async function render(
+  rights: string[] = ['sbp.reports.edit', 'sbp.loads.edit', 'md.settings.update'],
+  screens?: (spec: SbpReportSpec) => Observable<SbpScreenView>,
+) {
   const asked: SbpReportSpec[] = [];
   const api = {
-    screen: vi.fn((spec: SbpReportSpec) => {
+    screen: vi.fn((spec: SbpReportSpec): Observable<SbpScreenView> => {
       asked.push(spec);
+      if (screens) return screens(spec);
       // The server answers with the layout it was asked for; the sample table stands for any counted one.
       return of(spec.values.length ? aScreen({ spec }) : { ...emptyScreen(), spec });
     }),
@@ -72,6 +76,27 @@ async function render(rights: string[] = ['sbp.reports.edit', 'sbp.loads.edit', 
 
 describe('SbpReportsComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('says "loading" in the fields card until the first answer; an answer that did not come is asked again', async () => {
+    const first = new Subject<SbpScreenView>();
+    let calls = 0;
+    const { fixture, api } = await render(undefined, () => (calls++ === 0 ? first : of(emptyScreen())));
+
+    expect(byTestId(fixture, 'sbp-rpt-fields-loading')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-dims')).toBeNull();
+
+    first.error({ status: 500, title: 'x', detail: 'TEST no answer' });
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-fields-loading')).toBeNull();
+    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('TEST no answer');
+
+    byTestId(fixture, 'sbp-rpt-fields-retry')?.click();
+    await settle(fixture);
+    expect(api.screen).toHaveBeenCalledTimes(2);
+    expect(byTestId(fixture, 'sbp-rpt-fields-failed')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-error')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-dims')).not.toBeNull();
+  });
 
   it('asks the server for the fields at once and shows the page of the kit with the parts of the screen', async () => {
     const { fixture, api, asked } = await render();

@@ -4483,6 +4483,7 @@
   "sbp.reports.ui.measures": "Measures",
   "sbp.reports.ui.none": "none",
   "sbp.reports.ui.no_loads": "no loaded files",
+  "sbp.reports.ui.fields_failed": "The list of fields did not come",
   "sbp.reports.ui.id_kind": "number",
   "sbp.reports.ui.drag_hint": "Drag a field onto a shelf or press +",
   "sbp.reports.ui.put_named": "Put \"{name}\" on a shelf",

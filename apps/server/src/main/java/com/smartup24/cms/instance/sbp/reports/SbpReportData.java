@@ -101,14 +101,30 @@ final class SbpReportData {
      * Everything a report is counted from, as it stood at one moment.
      *
      * @param stamp tells that moment apart from any other state of the loads and the books
+     * @param dataStamp tells apart the states the numbers differ in: the loads, the columns and the rows of the books
      * @param sources the loaded loads, the newest first; their rows are not kept once the ribbon is built
      */
-    record Snapshot(String stamp, SbpBooks books, List<Source> sources, SbpLenta lenta, SbpDims dims) {
+    record Snapshot(
+            String stamp, String dataStamp, SbpBooks books, List<Source> sources, SbpLenta lenta, SbpDims dims) {
 
         static Snapshot of(
-                String stamp, SbpBooks books, List<Source> sources, Map<Long, List<Row>> rowsOf, ZoneId zone) {
+                String stamp,
+                String dataStamp,
+                SbpBooks books,
+                List<Source> sources,
+                Map<Long, List<Row>> rowsOf,
+                ZoneId zone) {
             SbpLenta lenta = SbpLenta.build(sources, rowsOf, books, zone);
-            return new Snapshot(stamp, books, sources, lenta, new SbpDims(books, sources));
+            return new Snapshot(stamp, dataStamp, books, sources, lenta, new SbpDims(books, sources));
+        }
+
+        /**
+         * The same loads and the same ribbon with the books as they are named now: a book or a role was renamed,
+         * a role came or went, the roles of a book were switched. The ribbon holds the rows of the books by their
+         * codes, never a name, so it stays; the cuts are worked out anew, for they offer the roles.
+         */
+        Snapshot renamed(String stamp, SbpBooks books) {
+            return new Snapshot(stamp, dataStamp, books, sources, lenta, new SbpDims(books, sources));
         }
     }
 

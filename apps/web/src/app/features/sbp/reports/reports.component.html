@@ -58,6 +58,9 @@
         [fields]="view()?.fields ?? []"
         [hasLoads]="view()?.hasLoads ?? true"
         [canRatio]="canRatio()"
+        [loading]="loadingFields()"
+        [failed]="failedFields()"
+        (retry)="retry()"
         (put)="onPut($event)"
         (ratio)="onRatio()"
       />
