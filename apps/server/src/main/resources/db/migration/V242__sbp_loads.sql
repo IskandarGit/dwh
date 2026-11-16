@@ -26,24 +26,3 @@ create table sbp_loads (
 );
 
 select fnd_audit_enable('sbp_loads', 'id');
-
--- Rights of the data loads of module sbp. "view" opens the list of loads, "edit" brings a file and sets up its load.
-insert into md_forms (code, module, name) values ('sbp.loads', 'sbp', 'Данные') on conflict (code) do nothing;
-insert into md_form_actions (form_code, action, name) values
-  ('sbp.loads', 'view', 'Просмотр'),
-  ('sbp.loads', 'edit', 'Загрузка файлов')
-on conflict (form_code, action) do nothing;
-
-insert into md_role_permissions (role_id, form_code, action)
-select r.id, fa.form_code, fa.action
-from md_roles r
-join md_form_actions fa on fa.form_code = 'sbp.loads'
-where r.pcode in ('chief_admin', 'admin')
-on conflict do nothing;
-
--- The other built-in roles only read; an administrator grants more in the matrix of rights.
-insert into md_role_permissions (role_id, form_code, action)
-select r.id, 'sbp.loads', 'view'
-from md_roles r
-where r.pcode in ('manager', 'auditor', 'user')
-on conflict do nothing;

@@ -1,5 +1,10 @@
 set lock_timeout = '2s';
 set statement_timeout = '60s';
+-- destructive: approved
+-- reason: sbp_loads is a table of this same module (V242), not released yet. file_id may now be empty, for the
+--         file is let go once its rows are loaded; the check of status is dropped only to be added again in
+--         the same statement with the new status 'loaded'. No row and no value is lost.
+-- approved_by: Iskandar Bahodirov (owner of module sbp), 2026-11-16
 
 -- Module sbp: the rows of a load. When a person presses "load", the rows under the header are kept here by the
 -- columns that are loaded, as the file gave them: the rows of totals and the rows of the other cuts too, marked,

@@ -33,25 +33,3 @@ create table sbp_report_roles (
 create index sbp_report_roles_role_id_idx on sbp_report_roles (role_id, report_id);
 
 select fnd_audit_enable('sbp_reports', 'id');
-
--- Rights of the reports of module sbp. "view" opens the screen and counts a report, "edit" saves and removes own
--- reports. Sharing a report with roles follows the rule of the platform: the owner with the right to change settings.
-insert into md_forms (code, module, name) values ('sbp.reports', 'sbp', 'Отчёты') on conflict (code) do nothing;
-insert into md_form_actions (form_code, action, name) values
-  ('sbp.reports', 'view', 'Просмотр'),
-  ('sbp.reports', 'edit', 'Сохранение отчётов')
-on conflict (form_code, action) do nothing;
-
-insert into md_role_permissions (role_id, form_code, action)
-select r.id, fa.form_code, fa.action
-from md_roles r
-join md_form_actions fa on fa.form_code = 'sbp.reports'
-where r.pcode in ('chief_admin', 'admin')
-on conflict do nothing;
-
--- The other built-in roles only read; an administrator grants more in the matrix of rights.
-insert into md_role_permissions (role_id, form_code, action)
-select r.id, 'sbp.reports', 'view'
-from md_roles r
-where r.pcode in ('manager', 'auditor', 'user')
-on conflict do nothing;

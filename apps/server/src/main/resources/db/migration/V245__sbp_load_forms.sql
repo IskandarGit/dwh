@@ -1,5 +1,9 @@
 set lock_timeout = '2s';
 set statement_timeout = '60s';
+-- destructive: approved
+-- reason: the update fills form_no, a column this same migration adds, with the id of every load already
+--         loaded: each begins a form of its own. No value a person entered is changed.
+-- approved_by: Iskandar Bahodirov (owner of module sbp), 2026-11-16
 
 -- Module sbp: loads of one form, what the whole file belongs to, the memory of columns and the counts of rows.
 --
