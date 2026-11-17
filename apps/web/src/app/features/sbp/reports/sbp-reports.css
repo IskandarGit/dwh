@@ -503,6 +503,16 @@
   font-weight: 400;
 }
 
+.sbp-rpt-sources .sbp-section__title smt-badge {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
+.sbp-rpt-sources smt-alert {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
 .sbp-rpt-src {
   display: flex;
   flex-direction: column;

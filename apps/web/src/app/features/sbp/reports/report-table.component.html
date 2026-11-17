@@ -27,15 +27,6 @@
   </div>
 
   @if (counted(); as table) {
-    @if (table.warnings.length) {
-      <smt-alert smtTone="warning" data-testid="sbp-rpt-warnings" [smtTitle]="'sbp.reports.ui.warn_title' | t">
-        <ul class="sbp-rpt-warnings">
-          @for (warning of table.warnings; track warning) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      </smt-alert>
-    }
     <div
       #wrap
       class="sbp-rpt-wrap"

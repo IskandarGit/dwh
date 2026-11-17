@@ -14,6 +14,11 @@
           }
         </span>
       }
+      @if (counted()?.warnings?.length) {
+        <smt-badge smtSize="SM" smtVariant="warning" data-testid="sbp-rpt-sources-warn">{{
+          'sbp.reports.ui.warn_title' | t
+        }}</smt-badge>
+      }
     </h2>
     <button
       smt-button
@@ -31,6 +36,17 @@
   </div>
 
   <div id="sbp-rpt-sources-list" [hidden]="!open()">
+    @if (counted()?.warnings; as warnings) {
+      @if (warnings.length) {
+        <smt-alert smtTone="warning" data-testid="sbp-rpt-warnings" [smtTitle]="'sbp.reports.ui.warn_title' | t">
+          <ul class="sbp-rpt-warnings">
+            @for (warning of warnings; track warning) {
+              <li>{{ warning }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+    }
     @for (source of sources().list; track source.loadId) {
       <article
         class="sbp-rpt-src"

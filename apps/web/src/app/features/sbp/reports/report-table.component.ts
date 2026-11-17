@@ -14,7 +14,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
-import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import {
   SbpLayout,
@@ -83,7 +82,7 @@ function placeHead(grid: HTMLTableElement): void {
 @Component({
   selector: 'app-sbp-report-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SMTAlertComponent, SMTButtonComponent],
+  imports: [TranslatePipe, SMTButtonComponent],
   templateUrl: './report-table.component.html',
   styleUrls: ['../sbp.css', './sbp-reports.css'],
 })

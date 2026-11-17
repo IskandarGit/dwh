@@ -71,6 +71,24 @@ describe('SbpReportSourcesComponent', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('marks in its title that not everything fell into the rows, and lists it inside the card', async () => {
+    const { fixture } = await render();
+    expect(byTestId(fixture, 'sbp-rpt-sources-warn')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-warnings')).toBeNull();
+
+    fixture.componentRef.setInput('table', aTable({ warnings: ['TEST-plan.xlsx: no column'] }));
+    await settle(fixture);
+
+    const mark = byTestId(fixture, 'sbp-rpt-sources-warn');
+    expect(mark?.tagName).toBe('SMT-BADGE');
+    const warnings = byTestId(fixture, 'sbp-rpt-warnings');
+    expect(warnings?.tagName).toBe('SMT-ALERT');
+    expect(textOf(warnings)).toContain('TEST-plan.xlsx: no column');
+    const list = fixture.nativeElement.querySelector('#sbp-rpt-sources-list') as HTMLElement;
+    expect(list.contains(warnings)).toBe(true);
+    expect(list.hidden).toBe(true);
+  });
+
   it('tells for every load how it reached a cut, where its period comes from and how its total stands', async () => {
     const { fixture } = await render();
 

@@ -148,12 +148,11 @@ describe('SbpReportTableComponent', () => {
     ]);
   });
 
-  it('lists what did not fall into the rows of the report in an alert of the kit', async () => {
+  it('keeps what did not fall into the rows of the report out of the card of the table', async () => {
     const { fixture } = await render(aTable({ warnings: ['TEST-plan.xlsx: no column'] }));
 
-    const warnings = byTestId(fixture, 'sbp-rpt-warnings');
-    expect(warnings?.tagName).toBe('SMT-ALERT');
-    expect(textOf(warnings)).toContain('TEST-plan.xlsx: no column');
+    expect(byTestId(fixture, 'sbp-rpt-warnings')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-table')).not.toBeNull();
   });
 
   it('says why there is no table yet', async () => {

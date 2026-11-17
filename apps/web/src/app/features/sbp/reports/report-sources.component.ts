@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
+import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTBadgeComponent } from '@shared/ui-kit/components/badge/badge.component';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
@@ -34,11 +35,12 @@ export interface SbpKeyChosen {
  * "Where the data is from", under the table: every loaded file with how it took part in the report — by which
  * column or link it reached every cut, what the whole file belongs to where it has no such column, where its
  * period comes from, which of its periods a newer file took the place of, and how its sums stand against its total.
+ * What did not fall into the rows of the report is told here too: a mark in the title, the list inside the card.
  */
 @Component({
   selector: 'app-sbp-report-sources',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TranslatePipe, SMTBadgeComponent, SMTButtonComponent, SMTSelectComponent],
+  imports: [DatePipe, TranslatePipe, SMTAlertComponent, SMTBadgeComponent, SMTButtonComponent, SMTSelectComponent],
   templateUrl: './report-sources.component.html',
   styleUrls: ['../sbp.css', './sbp-reports.css'],
 })
