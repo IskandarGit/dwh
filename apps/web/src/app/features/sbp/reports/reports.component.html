@@ -93,14 +93,66 @@
           }
         }
       }
-      <app-sbp-report-table
-        [table]="view()?.table ?? null"
-        [spec]="spec()"
-        [name]="active()?.name ?? ''"
-        [hasLoads]="view()?.hasLoads ?? true"
-        [busy]="busy()"
-        (asked)="onAsked($event)"
-      />
+      @if (formats.canFormat()) {
+        <app-sbp-report-format-bar
+          [formats]="formats.formats()"
+          [lookId]="formats.lookId()"
+          [open]="formats.open()"
+          [canOrg]="formats.canOrg()"
+          [canRep]="formats.canRep()"
+          [changed]="formats.changed()"
+          [own]="formats.own()"
+          [busy]="formats.busy()"
+          (chosen)="formats.choose($event)"
+          (toggled)="formats.toggle()"
+          (standard)="formats.backToStandard()"
+        />
+      }
+      <div class="sbp-rpt-work" [class.sbp-rpt-work--open]="formats.open()">
+        <app-sbp-report-table
+          #table
+          [table]="view()?.table ?? null"
+          [spec]="spec()"
+          [name]="active()?.name ?? ''"
+          [hasLoads]="view()?.hasLoads ?? true"
+          [busy]="busy()"
+          [format]="formats.inForce()"
+          [standard]="formats.standard()"
+          [formatting]="formats.open()"
+          [target]="formats.target()"
+          [canResize]="formats.canFormat()"
+          (asked)="onAsked($event)"
+          (picked)="formats.pick($event)"
+          (resized)="formats.resize($event, view()?.table?.valueKeys ?? [])"
+        />
+        @if (formats.open()) {
+          @if (formats.inForce(); as inForce) {
+            <app-sbp-report-format
+              [format]="inForce"
+              [targets]="formats.targets()"
+              [targetAt]="formats.targetAt()"
+              [scope]="formats.scope()"
+              [canOrg]="formats.canOrg()"
+              [canRep]="formats.canRep()"
+              [width]="table.widthOf(formats.target())"
+              [own]="formats.own()"
+              [changed]="formats.changed()"
+              [saving]="formats.busy()"
+              [message]="formats.message()"
+              [error]="formats.error()"
+              (scopeChange)="formats.setScope($event)"
+              (targetChange)="formats.setTargetAt($event)"
+              (propSet)="formats.setProp($event.prop, $event.value)"
+              (propDropped)="formats.dropProp($event)"
+              (partReset)="formats.resetPart()"
+              (scalarSet)="formats.setScalar($event.key, $event.value)"
+              (ownCleared)="formats.clearOwn()"
+              (saved)="formats.save($event)"
+              (closed)="formats.toggle()"
+            />
+          }
+        }
+      </div>
       @if (view(); as screen) {
         <app-sbp-report-sources
           [sources]="screen.sources"

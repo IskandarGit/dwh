@@ -1,0 +1,155 @@
+/* The format of reports: the line above a report, the panel beside it and the two controls of the panel. Only the
+   placing of the kit's controls is set here; their look is the kit's own. */
+
+/* --- the line above a report */
+.sbp-fmt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+}
+
+.sbp-fmt-bar__field {
+  flex: 0 1 20rem;
+  min-width: 14rem;
+}
+
+.sbp-fmt-bar__note {
+  align-self: center;
+  color: var(--warning-text);
+  font-size: 0.8125rem;
+}
+
+.sbp-fmt-bar__back {
+  margin-left: auto;
+}
+
+/* --- the panel */
+.sbp-fmt {
+  position: sticky;
+  top: 0.625rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: calc(100vh - 1.25rem);
+  overflow: auto;
+}
+
+.sbp-fmt__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sbp-fmt__sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sbp-fmt__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sbp-fmt__row {
+  display: block;
+}
+
+.sbp-fmt__none,
+.sbp-fmt__hint {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.sbp-fmt__own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* --- a slider for one number, with the number beside it */
+.sbp-fmt-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+
+.sbp-fmt-slider__thumb {
+  flex: 1 1 auto;
+  min-width: 5rem;
+  accent-color: var(--primary);
+}
+
+.sbp-fmt-slider__thumb:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sbp-fmt-slider__value {
+  flex: 0 0 2.75rem;
+  color: var(--text-main);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* --- the colours to pick from: each button is the colour itself */
+.sbp-fmt-color {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3125rem;
+}
+
+.sbp-fmt-color__swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sbp-fmt-color__swatch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.sbp-fmt-color__swatch--on {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.sbp-fmt-color__swatch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* "None": an empty button struck through. */
+.sbp-fmt-color__swatch--none {
+  background: linear-gradient(
+    135deg,
+    var(--bg-surface) 46%,
+    var(--danger-text) 47%,
+    var(--danger-text) 53%,
+    var(--bg-surface) 54%
+  );
+}
+
+.sbp-fmt-color__own {
+  width: 2.125rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  cursor: pointer;
+}

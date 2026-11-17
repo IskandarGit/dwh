@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 import { KeysetPage } from '@core/models/common.models';
 import { SbpHttp } from '../sbp-http';
+import { SbpFormat } from './sbp-report-format';
 
 /** A shelf of a report. */
 export type SbpShelf = 'rows' | 'cols' | 'values' | 'filters';
@@ -131,6 +132,8 @@ export interface SbpTableView {
   cols: SbpCol[];
   values: string[];
   shortValues: string[];
+  /** What a format names the values with: by what a value is, in no language. */
+  valueKeys?: string[] | null;
   kinds: SbpValueKind[];
   /** The earliest period of the entries in the report: "2026-01", else "2026-Q1", else "2026"; absent — none. */
   firstPeriod?: string | null;
@@ -252,13 +255,41 @@ export interface SbpSavedReport {
   id: number;
   name: string;
   spec: SbpReportSpec;
+  /** What the report changes over the format of the organization; empty — nothing. */
+  format?: SbpFormat | null;
   mine: boolean;
   shared: boolean;
   ownerName: string;
   revision: number;
 }
 
+/** A format that comes with the program: its name is in the dictionary, by the id. */
+export interface SbpFormatPreset {
+  id: string;
+  format: SbpFormat;
+}
+
+/** A format the organization saved under a name. */
+export interface SbpFormatSaved {
+  id: string;
+  name: string;
+  format: SbpFormat;
+}
+
+/** The formats to choose from and the one in force for all the reports of the organization. */
+export interface SbpFormatsView {
+  /** The id of the format in force. */
+  active: string;
+  /** The revision of that choice: a new choice names it. */
+  revision: number;
+  /** The reader may choose the format in force and save formats. */
+  canEdit: boolean;
+  presets: SbpFormatPreset[];
+  saved: SbpFormatSaved[];
+}
+
 const REPORTS = '/sbp/reports';
+const FORMATS = `${REPORTS}/formats`;
 const QUIET = { notifyError: false };
 
 /** A report with nothing on its shelves. */
@@ -305,9 +336,16 @@ export class SbpReportsApiService {
     );
   }
 
-  /** The table of the report the screen has just counted, as an Excel file. */
-  excel(token: string, name: string): Observable<Blob> {
-    return this.api.getBlob(`${REPORTS}/excel`, { token, name }, QUIET);
+  /**
+   * The table of the report the screen has just counted, as an Excel file. With `format` — the format the screen
+   * shows the report in — the format is handed over first and the file is written in it; without — in the format of
+   * the organization.
+   */
+  excel(token: string, name: string, format: SbpFormat | null = null): Observable<Blob> {
+    if (!format) return this.api.getBlob(`${REPORTS}/excel`, { token, name }, QUIET);
+    return this.api
+      .post<{ token: string }>(`${REPORTS}/excel/format`, { format }, QUIET)
+      .pipe(switchMap((kept) => this.api.getBlob(`${REPORTS}/excel`, { token, name, format: kept.token }, QUIET)));
   }
 
   /** The saved reports the reader may open, the newest first. */
@@ -319,12 +357,35 @@ export class SbpReportsApiService {
     return this.api.get<SbpSavedReport>(`${REPORTS}/${id}`, undefined, QUIET);
   }
 
-  /** Saves a report under a name: a new one, or over the one the person has under that name. */
-  save(name: string, spec: SbpReportSpec): Observable<SbpSavedReport> {
-    return this.api.post<SbpSavedReport>(REPORTS, { name, spec }, QUIET);
+  /**
+   * Saves a report under a name: a new one, or over the one the person has under that name. `format` — what the
+   * report changes over the format of the organization; null — nothing.
+   */
+  save(name: string, spec: SbpReportSpec, format: SbpFormat | null = null): Observable<SbpSavedReport> {
+    return this.api.post<SbpSavedReport>(REPORTS, { name, spec, format }, QUIET);
   }
 
   delete(id: number): Observable<void> {
     return this.api.delete<void>(`${REPORTS}/${id}`, QUIET);
   }
+
+  /** The formats of reports and the one in force. */
+  formats(): Observable<SbpFormatsView> {
+    return this.api.get<SbpFormatsView>(FORMATS, undefined, QUIET).pipe(map(whole));
+  }
+
+  /** Saves a format of the organization under a name and puts it in force. */
+  saveFormat(name: string, format: SbpFormat): Observable<SbpFormatsView> {
+    return this.api.post<SbpFormatsView>(FORMATS, { name, format }, QUIET).pipe(map(whole));
+  }
+
+  /** Puts another format in force; `revision` — the revision of the choice the person saw. */
+  chooseFormat(id: string, revision: number): Observable<SbpFormatsView> {
+    return this.api.put<SbpFormatsView>(`${FORMATS}/active`, { id }, { ...QUIET, ifMatch: revision }).pipe(map(whole));
+  }
+}
+
+/** The answer with nothing missing: the lists are there even when they are empty. */
+function whole(view: SbpFormatsView): SbpFormatsView {
+  return { ...view, presets: view.presets ?? [], saved: view.saved ?? [] };
 }

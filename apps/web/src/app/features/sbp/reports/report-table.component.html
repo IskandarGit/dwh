@@ -2,13 +2,38 @@
   class="sbp-block sbp-block--card sbp-rpt-report"
   data-testid="sbp-rpt-report"
   [class.sbp-rpt-report--full]="full()"
+  [class.sbp-rpt-report--formatting]="formatting()"
   [attr.aria-busy]="busy() || null"
 >
   <div class="sbp-section__head">
-    <div class="sbp-rpt-report__names">
-      <h2 class="sbp-section__title" data-testid="sbp-rpt-title">{{ name() || ('sbp.reports.ui.untitled' | t) }}</h2>
-      @if (counted()?.periodLine; as period) {
-        <p class="sbp-rpt-report__period" data-testid="sbp-rpt-period">{{ period }}</p>
+    <div
+      class="sbp-rpt-report__names"
+      [class.sbp-rpt-report__names--sheet]="paint().paper"
+      [style.background-color]="paint().paper"
+    >
+      <h2
+        class="sbp-section__title"
+        data-testid="sbp-rpt-title"
+        data-part="title"
+        [class.sbp-rpt-report__picked]="marks().title"
+        [style]="paint().title"
+        [attr.tabindex]="formatting() ? 0 : null"
+      >
+        {{ name() || ('sbp.reports.ui.untitled' | t) }}
+      </h2>
+      @if (paint().showSub) {
+        @if (counted()?.periodLine; as period) {
+          <p
+            class="sbp-rpt-report__period"
+            data-testid="sbp-rpt-period"
+            data-part="sub"
+            [class.sbp-rpt-report__picked]="marks().sub"
+            [style]="paint().sub"
+            [attr.tabindex]="formatting() ? 0 : null"
+          >
+            {{ period }}
+          </p>
+        }
       }
     </div>
     <button
@@ -26,6 +51,10 @@
     </button>
   </div>
 
+  @if (formatting() && !target()) {
+    <p class="sbp-rpt-report__hint" data-testid="sbp-rpt-format-hint">{{ 'sbp.reports.format.hint' | t }}</p>
+  }
+
   @if (counted(); as table) {
     <div
       #wrap
@@ -33,13 +62,16 @@
       tabindex="0"
       role="region"
       data-testid="sbp-rpt-wrap"
+      [style.background-color]="paint().paper"
+      [attr.data-look]="paint().mode"
       [attr.aria-label]="name() || ('sbp.reports.ui.untitled' | t)"
     >
       @if (look(); as view) {
         <table
           #grid
-          class="sbp-rpt-table"
           data-testid="sbp-rpt-table"
+          [class]="'sbp-rpt-table' + paint().classes"
+          [style]="paint().table"
           [style.width.px]="layout()?.width"
           [style.--sbp-rpt-upper.px]="upperLeft()"
         >
@@ -54,22 +86,37 @@
             }
           </colgroup>
           <thead>
-            @for (cells of view.head; track $index) {
+            @for (cells of view.head; track $index; let level = $index) {
               <tr>
-                @for (cell of cells; track cell.col) {
+                @for (cell of cells; track cell.col; let at = $index) {
                   <th
                     [attr.scope]="cell.type === 'group' ? 'colgroup' : 'col'"
                     [class]="cell.cls"
                     [class.sbp-rpt-table__stuck]="cell.type === 'label' && cell.at < stuck()"
+                    [class.sbp-rpt-table__selb]="marks().head[level]?.[at] === 'box'"
+                    [class.sbp-rpt-table__selc]="marks().head[level]?.[at] === 'col'"
                     [attr.colspan]="cell.colSpan > 1 ? cell.colSpan : null"
                     [attr.rowspan]="cell.rowSpan > 1 ? cell.rowSpan : null"
                     [attr.title]="cell.hint"
+                    [style]="paint().head[level]?.[at] ?? null"
                     [style.left.px]="cell.type === 'label' && cell.at < stuck() ? lefts()[cell.at] : null"
+                    [attr.tabindex]="formatting() ? 0 : null"
                   >
                     @if (cell.upper) {
                       <span class="sbp-rpt-table__upper">{{ cell.text }}</span>
                     } @else {
                       {{ cell.text }}
+                    }
+                    @if (canResize() && cell.type !== 'group') {
+                      <span
+                        class="sbp-rpt-table__grip"
+                        data-testid="sbp-rpt-grip"
+                        [attr.title]="'sbp.reports.format.grip' | t"
+                        (pointerdown)="grip($event, cell)"
+                        (pointermove)="dragTo($event)"
+                        (pointerup)="drop()"
+                        (pointercancel)="drop()"
+                      ></span>
                     }
                   </th>
                 }
@@ -77,22 +124,26 @@
             }
           </thead>
           <tbody>
-            @for (row of view.rows; track row.kind + row.line.key) {
+            @for (row of view.rows; track row.kind + row.line.key; let line = $index) {
               <tr
                 data-testid="sbp-rpt-row"
                 [attr.data-kind]="row.kind"
                 [class.sbp-rpt-table__grand]="row.kind === 'grand'"
+                [class.sbp-rpt-table__grand--loose]="row.kind === 'grand' && !paint().stickyTotal"
                 [class.sbp-rpt-table__group]="row.kind === 'group'"
                 [class.sbp-rpt-table__nested]="row.kind === 'nested'"
                 [class.sbp-rpt-table__miss]="row.miss"
+                [class.sbp-rpt-table__selr]="marks().rows[line]"
               >
                 @if (row.top) {
                   <th
                     scope="row"
                     class="sbp-rpt-table__lbl sbp-rpt-table__stuck"
                     [class.sbp-rpt-table__lbl--last]="stuck() === view.heads.length"
+                    [class.sbp-rpt-table__selc]="marks().labels[0]"
                     [attr.colspan]="stuck() > 1 ? stuck() : null"
                     [attr.title]="hint(row.labels[0])"
+                    [style]="paint().labels[line] ?? null"
                     [style.left.px]="0"
                   >
                     {{ row.labels[0] }}
@@ -101,6 +152,7 @@
                     <td
                       class="sbp-rpt-table__lbl sbp-rpt-table__lbl--last"
                       [attr.colspan]="view.heads.length - stuck()"
+                      [style]="paint().labels[line] ?? null"
                     ></td>
                   }
                 } @else {
@@ -111,7 +163,9 @@
                         class="sbp-rpt-table__lbl sbp-rpt-table__stuck"
                         [class.sbp-rpt-table__lbl--last]="view.heads.length === 1"
                         [class.sbp-rpt-table__lbl--nested]="row.kind === 'nested'"
+                        [class.sbp-rpt-table__selc]="marks().labels[0]"
                         [attr.title]="hint(label)"
+                        [style]="paint().labels[line] ?? null"
                         [style.left.px]="0"
                       >
                         {{ label }}
@@ -121,7 +175,9 @@
                         class="sbp-rpt-table__lbl"
                         [class.sbp-rpt-table__stuck]="at < stuck()"
                         [class.sbp-rpt-table__lbl--last]="at === view.heads.length - 1"
+                        [class.sbp-rpt-table__selc]="marks().labels[at]"
                         [attr.title]="hint(label)"
+                        [style]="paint().labels[line] ?? null"
                         [style.left.px]="at < stuck() ? lefts()[at] : null"
                       >
                         {{ label }}
@@ -134,6 +190,8 @@
                     [class]="column.cls"
                     [class.sbp-rpt-table__zero]="row.signs[at] === 1"
                     [class.sbp-rpt-table__neg]="row.signs[at] === 2"
+                    [class.sbp-rpt-table__selc]="marks().columns[at]"
+                    [style]="paint().cells[line]?.[at] ?? null"
                   >
                     @if (row.texts[at]; as text) {
                       <button

@@ -6,6 +6,7 @@ import com.smartup24.cms.instance.common.security.SecurityContext;
 import com.smartup24.cms.instance.common.web.AnswersRevision;
 import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.sbp.SbpPref;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.Download;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.ReportItem;
 import com.smartup24.cms.instance.sbp.reports.SbpReportService.ReportView;
@@ -61,7 +62,18 @@ public class SbpReportController {
     /** A cell of the table of a report: the keys of its row and column, the place of the value. */
     public record ExplainRequest(@Nullable Spec spec, String rowKey, String colKey, int value) {}
 
-    public record SaveRequest(@Nullable String name, @Nullable Spec spec) {}
+    /**
+     * A report to save.
+     *
+     * @param format what the report changes over the format of the organization; absent — nothing
+     */
+    public record SaveRequest(@Nullable String name, @Nullable Spec spec, @Nullable Format format) {}
+
+    /** The format the screen shows a report in: the one of the organization with what the report changes over it. */
+    public record ExcelFormatRequest(@Nullable Format format) {}
+
+    /** Names a format handed over for a while: the table is downloaded in it. */
+    public record ExcelFormatToken(String token) {}
 
     public record SharingRequest(@Nullable List<Long> roleIds) {}
 
@@ -93,14 +105,18 @@ public class SbpReportController {
     @Operation(
             summary = "Download the table of a report",
             description = "The table of a report the screen has just counted, as an Excel file named after the "
-                    + "report. The report is named by the token its count answered with; a token the server no "
-                    + "longer keeps answers 404, and the screen counts the report again.")
+                    + "report. The report is named by the token its count answered with. The file is written in "
+                    + "the format named by the token POST /excel/format answered with — the font, the sizes, the "
+                    + "fills and the colours of the parts, the lines, the widths, the decimals; without it — in "
+                    + "the format of the organization. The numbers of the file do not depend on the format. A "
+                    + "token the server no longer keeps answers 404, and the screen counts the report again.")
     @GetMapping(value = "/excel", produces = XLSX)
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<byte[]> excel(
             @RequestParam(required = false) @Nullable String token,
-            @RequestParam(required = false) @Nullable String name) {
-        Download file = service.excel(token, name);
+            @RequestParam(required = false) @Nullable String name,
+            @RequestParam(required = false) @Nullable String format) {
+        Download file = service.excel(token, name, format);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(XLSX))
                 .cacheControl(CacheControl.noStore())
@@ -112,6 +128,18 @@ public class SbpReportController {
                                 .toString())
                 .contentLength(file.content().length)
                 .body(file.content());
+    }
+
+    @Operation(
+            summary = "Hand over the format to download a report in",
+            description = "Takes the format the screen shows a report in — the one of the organization with what "
+                    + "the report changes over it, saved or not yet — and answers with a token that names it for "
+                    + "a while; GET /excel with that token writes the file in that format. What the document does "
+                    + "not say is taken from the standard format; what is out of place is left out.")
+    @PostMapping("/excel/format")
+    @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<ExcelFormatToken> excelFormat(@RequestBody ExcelFormatRequest request) {
+        return ResponseEntity.ok(new ExcelFormatToken(service.keepFormat(request.format())));
     }
 
     @Operation(
@@ -139,11 +167,12 @@ public class SbpReportController {
     @Operation(
             summary = "Save a report",
             description = "Keeps a report of the person under a name: a new name makes a new report, a name the "
-                    + "person already has a report under writes over that report and moves its revision on.")
+                    + "person already has a report under writes over that report and moves its revision on. "
+                    + "With the layout the report keeps what it changes over the format of the organization.")
     @PostMapping
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<ReportView> save(@RequestBody SaveRequest request) {
-        return ResponseEntity.ok(service.save(request.name(), request.spec(), userId()));
+        return ResponseEntity.ok(service.save(request.name(), request.spec(), request.format(), userId()));
     }
 
     @Operation(summary = "Remove a saved report", description = "Removes a report; only its owner may.")

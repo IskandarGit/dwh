@@ -1,15 +1,17 @@
+import { SbpFormat, paintOf } from './sbp-report-format';
 import { SbpReportSpec, SbpTableView, SbpValueKind } from './sbp-reports.api';
 import { SbpTableRow, arrangeRows, formatCell } from './sbp-report-view';
 
 /**
- * The standard look of a counted report, one for every report: a column of labels for every cut of the rows, a
- * label written once while the rows repeat it, the head by the cuts of the columns, one number of decimals for a
- * value, the widths of the columns by what stands in them. The rules read only the shape of the table.
+ * A counted report laid out one way for every report: a column of labels for every cut of the rows, a label
+ * written once while the rows repeat it, the head by the cuts of the columns, one number of decimals for a value,
+ * the widths of the columns by what stands in them. The rules read only the shape of the table; the format says
+ * how many decimals a value has, how wide a column is and whether a label is repeated.
  */
 
 /** What parts the keys of a column are joined with. */
 const SEP = '\u0001';
-const TOTAL = '__total';
+export const TOTAL = '__total';
 
 const VALUE_PAD = 24;
 const LABEL_PAD = 26;
@@ -28,6 +30,10 @@ export type SbpMeasure = (text: string, bold: boolean) => number;
 
 /** A row of the table with what its cells show. */
 export interface SbpLookRow extends SbpTableRow {
+  /** What a format names the row with: the key of its line; of a group — the key of its first cut. */
+  key: string;
+  /** The row in words: its labels through a dot. */
+  name: string;
   /** The grand total or a group: one label over all the columns of labels. */
   top: boolean;
   /** The labels with one left out where the row above carries it. */
@@ -73,28 +79,55 @@ export interface SbpLook {
   /** The names of the values as the head shows them. */
   names: string[];
   kinds: SbpValueKind[];
-  decimals: number[];
+  /** What a format names the values with. */
+  keys: string[];
+  /** How many decimals a value has; null — as it is, two at most. */
+  decimals: (number | null)[];
   /** The longest number of every value, as it is written. */
   longest: string[];
   /** The last word of the head over every column of the table: its own cut or "total". */
   leaf: string[];
   colCuts: number;
+  /** By the columns of the table: the keys of its cuts; a subtotal has its first cut alone, the total none. */
+  colParts: string[][];
+  /** By the columns of the table: "total" — the total of the columns, "sub" — a subtotal, "" — neither. */
+  colTotals: ('total' | 'sub' | '')[];
+  /** How the key of a cut of the columns reads. */
+  partLabels: Record<string, string>;
+  /** The name of the first field of the rows. */
+  firstRowHead: string;
 }
 
 /** The widths of the columns, in pixels. */
 export interface SbpLayout {
   /** The columns of labels. */
   labels: number[];
+  /** The columns of the values, one for a value: the same in every column of the table. */
+  values: number[];
   /** All the columns: the labels, then the numbers. */
   cols: number[];
   width: number;
 }
 
 /**
- * How many decimals a value has: a count is whole, a percent has one, a ratio two; a number has none when every
- * number of the value in the report is whole, else two.
+ * How many decimals a value has; null — as it is. The format says it for the value itself, else for its kind,
+ * else — for a number — for the whole report. Where nothing is said: a count is whole, a percent has one, a ratio
+ * two; a number has none when every number of the value in the report is whole, else two.
  */
-export function decimalsOf(kind: SbpValueKind, value: number, rows: SbpTableRow[]): number {
+export function decimalsOf(
+  kind: SbpValueKind,
+  value: number,
+  rows: SbpTableRow[],
+  format?: SbpFormat | null,
+  key = '',
+): number | null {
+  if (format) {
+    const own = paintOf(format, 'measures', key).dec ?? paintOf(format, 'kinds', kind).dec;
+    if (own !== null && own !== undefined) return own;
+    const asked = kind === 'num' ? format.dec : null;
+    if (asked === 'asis') return null;
+    if (asked && asked !== 'auto') return Number(asked);
+  }
   if (kind === 'cnt') return 0;
   if (kind === 'pct') return 1;
   if (kind === 'ratio') return 2;
@@ -127,14 +160,22 @@ export function hintOf(text: string): string | null {
   return text.length > HINT_FROM ? text : null;
 }
 
-/** The report laid out the standard way. */
-export function buildLook(table: SbpTableView, spec: SbpReportSpec, lang: string, totalWord: string): SbpLook {
+/** The report laid out; `format` — the format in force, absent — the standard one. */
+export function buildLook(
+  table: SbpTableView,
+  spec: SbpReportSpec,
+  lang: string,
+  totalWord: string,
+  format?: SbpFormat | null,
+): SbpLook {
   const arranged = arrangeRows(table, spec);
   const grouped = spec.rows.length >= 2 && spec.subRows;
   const values = table.shortValues.length;
   const colCuts = spec.cols.length;
   const kinds = table.kinds;
-  const decimals = kinds.map((kind, value) => decimalsOf(kind, value, arranged));
+  const keys = table.valueKeys ?? table.values;
+  const decimals = kinds.map((kind, value) => decimalsOf(kind, value, arranged, format, keys[value]));
+  const repeat = !!format?.repeat;
   // Two values that read alike in short are told apart by their full names.
   const names = table.shortValues.map((name, at) =>
     table.shortValues.indexOf(name) !== table.shortValues.lastIndexOf(name) ? table.values[at] : name,
@@ -178,15 +219,42 @@ export function buildLook(table: SbpTableView, spec: SbpReportSpec, lang: string
       texts.push(text);
       signs.push(number === null ? 0 : number < 0 ? 2 : number === 0 ? 1 : 0);
     }
-    rows.push({ ...row, labels, top, shown: top ? labels : once(labels, above), texts, signs });
+    const key = row.kind === 'grand' ? TOTAL : row.kind === 'group' ? row.line.key.split(SEP)[0] : row.line.key;
+    const name = top ? labels[0] : row.line.labels.filter(Boolean).join(' · ');
+    const shown = top || repeat ? labels : once(labels, above);
+    rows.push({ ...row, labels, key, name, top, shown, texts, signs });
     above = top ? null : labels;
   }
+  const partLabels: Record<string, string> = {};
+  table.cols.forEach((col, at) => {
+    if (col.key !== TOTAL) colParts[at].forEach((part, cut) => (partLabels[part] = col.labels[cut] ?? part));
+  });
+  const colTotals = table.cols.map((col) =>
+    col.sub ? ('sub' as const) : col.key === TOTAL && colCuts > 0 ? ('total' as const) : ('' as const),
+  );
 
   const leaf = table.cols.map((col) =>
     col.key === TOTAL || col.sub || !col.labels.length ? totalWord : col.labels[col.labels.length - 1],
   );
   const head = planHead(table, heads, names, colParts, newGroup, isTotal, colCuts, totalWord);
-  return { rows, heads, head, columns, names, kinds, decimals, longest, leaf, colCuts };
+  const firstRowHead = table.rowHeads[0] ?? '';
+  return {
+    rows,
+    heads,
+    head,
+    columns,
+    names,
+    kinds,
+    keys,
+    decimals,
+    longest,
+    leaf,
+    colCuts,
+    colParts,
+    colTotals,
+    partLabels,
+    firstRowHead,
+  };
 }
 
 /**
@@ -294,24 +362,38 @@ export function glue(text: string): string {
   return text.replace(/ \/ /g, '\u00a0/ ');
 }
 
-/** The widest word of a head: a head is wrapped by words, so its column needs room for the longest one. */
-function headWidth(text: string, measure: SbpMeasure): number {
-  return Math.max(
-    ...glue(text)
-      .split(' ')
-      .map((word) => measure(word, true)),
+/** Capital letters take a little more room than the letters they are measured as. */
+const UPPER = 1.07;
+
+/**
+ * How wide a head is: a head wrapped by words needs room for its longest word, one that is not wrapped — for the
+ * whole of it.
+ */
+function headWidth(text: string, measure: SbpMeasure, format?: SbpFormat | null): number {
+  const written = format?.upper ? text.toUpperCase() : text;
+  const scale = format?.upper ? UPPER : 1;
+  if (format?.wrap === false) return measure(written, true) * scale;
+  return (
+    Math.max(
+      ...glue(written)
+        .split(' ')
+        .map((word) => measure(word, true)),
+    ) * scale
   );
 }
 
 /**
  * The widths of the columns. A column of labels is as wide as its longest label, within limits; a value — as its
  * longest number or the longest word of its name; a group of columns leaves room for the longest word of its head.
- * A number is measured in the bold face: the totals are drawn bold, and a number must never be cut.
+ * A number is measured in the bold face: the totals are drawn bold, and a number must never be cut. A width the
+ * format sets for a value or for a column of labels takes the place of the counted one.
  */
-export function layoutLook(look: SbpLook, measure: SbpMeasure): SbpLayout {
+export function layoutLook(look: SbpLook, measure: SbpMeasure, format?: SbpFormat | null): SbpLayout {
   const single = look.heads.length === 1;
   const labels = look.heads.map((head, at) => {
-    let widest = headWidth(head, measure);
+    const own = format ? paintOf(format, 'labelW', String(at)).width : null;
+    if (own) return own;
+    let widest = headWidth(head, measure, format);
     const seen = new Set<string>();
     for (const row of look.rows) {
       if (row.top && (!single || at > 0)) continue;
@@ -325,18 +407,44 @@ export function layoutLook(look: SbpLook, measure: SbpMeasure): SbpLayout {
     return Math.max(single ? LABEL_MIN_ALONE : LABEL_MIN, Math.min(LABEL_MAX, Math.ceil(widest + LABEL_PAD)));
   });
   const values = look.names.map((name, value) => {
+    const own = format ? paintOf(format, 'measures', look.keys[value]).width : null;
+    if (own) return own;
     // The digits of a table are all as wide as a zero: a number is measured as so many zeros.
     const number = look.longest[value] ? measure(look.longest[value].replace(/\d/g, '0'), true) : 0;
-    return Math.ceil(Math.max(number, headWidth(name, measure)) + VALUE_PAD);
+    return Math.ceil(Math.max(number, headWidth(name, measure, format)) + VALUE_PAD);
   });
   const sum = values.reduce((one, other) => one + other, 0);
   const cols = labels.slice();
   for (const word of look.leaf) {
-    const need = look.colCuts > 0 ? Math.min(headWidth(word, measure), GROUP_HEAD_MAX) + GROUP_PAD : 0;
+    const need = look.colCuts > 0 ? Math.min(headWidth(word, measure, format), GROUP_HEAD_MAX) + GROUP_PAD : 0;
     const more = need > sum && values.length ? Math.ceil((need - sum) / values.length) : 0;
     for (const width of values) cols.push(width + more);
   }
-  return { labels, cols, width: cols.reduce((one, other) => one + other, 0) };
+  return { labels, values, cols, width: cols.reduce((one, other) => one + other, 0) };
+}
+
+/** What of a format the rows of a laid-out report depend on: the decimals and whether a label is repeated. */
+export function shapeKey(format: SbpFormat | null | undefined): string {
+  if (!format) return '';
+  const decimals = (paints: Record<string, { dec?: number | null }> | null | undefined) =>
+    Object.entries(paints ?? {})
+      .filter(([, paint]) => paint.dec !== null && paint.dec !== undefined)
+      .map(([key, paint]) => `${key}=${paint.dec}`)
+      .sort();
+  return JSON.stringify([format.dec ?? '', !!format.repeat, decimals(format.kinds), decimals(format.measures)]);
+}
+
+/** A format with one more width in it: of a column of labels by its place, or of a value by its place. */
+export function withWidth(
+  format: SbpFormat | null | undefined,
+  look: SbpLook,
+  column: { kind: 'label' | 'value'; at: number; width: number },
+): SbpFormat {
+  const section = column.kind === 'label' ? 'labelW' : 'measures';
+  const key = column.kind === 'label' ? String(column.at) : look.keys[column.at];
+  const paints = { ...(format?.[section] ?? {}) };
+  paints[key] = { ...paints[key], width: column.width };
+  return { ...(format ?? {}), [section]: paints };
 }
 
 /** How many columns of labels stay in place: all of them while they take no more than half of the window. */

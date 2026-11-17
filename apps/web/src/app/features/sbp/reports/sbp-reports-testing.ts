@@ -1,5 +1,7 @@
+import { SbpFormat } from './sbp-report-format';
 import {
   SbpFieldView,
+  SbpFormatsView,
   SbpItemView,
   SbpReportSpec,
   SbpSavedReport,
@@ -48,6 +50,11 @@ export function aSpec(patch: Partial<SbpReportSpec> = {}): SbpReportSpec {
   };
 }
 
+/** What a format names the values of the sample table with. */
+export const KEY_PLAN = 'm:Plan|sum|1';
+export const KEY_FACT = 'm:Fact|sum|1';
+export const KEY_RATIO = 'r:m:Fact|sum|1/m:Plan|sum|1|%';
+
 /** A table of two rows by one month and the total: the plan, the fact and their ratio. */
 export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
   return {
@@ -91,6 +98,7 @@ export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
       { key: '__total', label: 'Total', labels: [], sub: false },
     ],
     values: ['Plan', 'Fact', 'Fact / Plan, %'],
+    valueKeys: [KEY_PLAN, KEY_FACT, KEY_RATIO],
     shortValues: ['Plan', 'Fact', 'Fact / Plan, %'],
     kinds: ['num', 'num', 'pct'],
     firstPeriod: '2026-01',
@@ -184,6 +192,99 @@ export function aSaved(patch: Partial<SbpSavedReport> = {}): SbpSavedReport {
     shared: false,
     ownerName: 'TEST author',
     revision: 0,
+    ...patch,
+  };
+}
+
+/** The colours of the sample formats: of a format they are data, as the organization chooses them. */
+const HUES = {
+  title: '#111827',
+  muted: '#667085',
+  headFill: '#EEF2F7',
+  ink: '#1F2A37',
+  grand: '#DCE6F5',
+  group: '#F3F6FA',
+  miss: '#8A5A00',
+  total: '#F8FAFC',
+  blue: '#DAE3F3',
+  red: '#C00000',
+  grid: '#E3E7ED',
+  separator: '#C5CCD6',
+  zero: '#A3ABB8',
+  negative: '#C0392B',
+};
+
+/** The standard format, as the program lists it. */
+export function aStandard(): SbpFormat {
+  return {
+    font: 'std',
+    size: 13,
+    titleSize: 19,
+    rowH: 30,
+    grid: 'rows',
+    gridColor: HUES.grid,
+    sepColor: HUES.separator,
+    align: 'right',
+    headAlign: 'center',
+    dec: 'auto',
+    upper: false,
+    wrap: true,
+    showSub: true,
+    stickyTotal: true,
+    zeroColor: HUES.zero,
+    negColor: HUES.negative,
+    repeat: false,
+    wrapLabels: false,
+    parts: {
+      title: { bold: true, color: HUES.title },
+      sub: { color: HUES.muted },
+      head: { fill: HUES.headFill, color: HUES.ink, bold: true },
+      head2: { fill: HUES.headFill, color: HUES.ink, bold: true },
+      grand: { fill: HUES.grand, bold: true },
+      group: { fill: HUES.group, bold: true },
+      nested: {},
+      row: {},
+      miss: { color: HUES.miss, italic: true },
+      label: {},
+      totalcol: { fill: HUES.total, bold: true },
+      subcol: { fill: HUES.total, bold: true },
+    },
+    kinds: { num: {}, cnt: {}, pct: {}, ratio: {} },
+    measures: {},
+    groups: {},
+    rows: {},
+    labelW: {},
+  };
+}
+
+/** A format with a colour of its own: lines around every cell, numbers in the centre, a blue total. */
+export function aSheetFormat(): SbpFormat {
+  const format = aStandard();
+  return {
+    ...format,
+    font: 'calibri',
+    size: 15,
+    rowH: 32,
+    grid: 'full',
+    align: 'center',
+    dec: '0',
+    repeat: true,
+    parts: { ...format.parts, grand: { fill: HUES.blue, bold: true }, head: { color: HUES.red, bold: true } },
+    kinds: { ...format.kinds, pct: { dec: 0 } },
+  };
+}
+
+/** The formats to choose from: two of the program and one the organization saved; the standard one is in force. */
+export function aFormats(patch: Partial<SbpFormatsView> = {}): SbpFormatsView {
+  return {
+    active: 'std',
+    revision: 0,
+    canEdit: true,
+    presets: [
+      { id: 'std', format: aStandard() },
+      { id: 'sb', format: aSheetFormat() },
+    ],
+    saved: [{ id: 'u:7', name: 'TEST look', format: { ...aStandard(), size: 16 } }],
     ...patch,
   };
 }

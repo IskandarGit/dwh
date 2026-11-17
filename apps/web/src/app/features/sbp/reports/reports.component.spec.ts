@@ -10,8 +10,9 @@ import { SbpLoadsApiService } from '../sbp-loads.api';
 import { allByTestId, byTestId, settle, textOf } from '../sbp-testing';
 import { SbpReportExplainComponent } from './report-explain.component';
 import { SbpReportsComponent } from './reports.component';
-import { SbpReportSpec, SbpReportsApiService, SbpScreenView, emptySpec } from './sbp-reports.api';
-import { aField, aSaved, aScreen, aSpec, aTable } from './sbp-reports-testing';
+import { SbpFormat } from './sbp-report-format';
+import { SbpFormatsView, SbpReportSpec, SbpReportsApiService, SbpScreenView, emptySpec } from './sbp-reports.api';
+import { aField, aFormats, aSaved, aScreen, aSpec, aStandard, aTable } from './sbp-reports-testing';
 
 /** The answer for a report with nothing on its shelves. */
 function emptyScreen(): SbpScreenView {
@@ -25,6 +26,7 @@ function emptyScreen(): SbpScreenView {
 async function render(
   rights: string[] = ['sbp.reports.edit', 'sbp.loads.edit', 'md.settings.update'],
   screens?: (spec: SbpReportSpec) => Observable<SbpScreenView>,
+  formats: SbpFormatsView = aFormats({ canEdit: false }),
 ) {
   const asked: SbpReportSpec[] = [];
   const api = {
@@ -35,7 +37,12 @@ async function render(
       return of(spec.values.length ? aScreen({ spec }) : { ...emptyScreen(), spec });
     }),
     explain: vi.fn(() => of({ value: 'Plan', parts: [{ name: 'Plan', n: 1, rows: [] }] })),
-    excel: vi.fn(() => of(new Blob(['x']))),
+    excel: vi.fn((_token: string, _name: string, _format: SbpFormat | null) => of(new Blob(['x']))),
+    formats: vi.fn(() => of(formats)),
+    saveFormat: vi.fn((name: string, format: SbpFormat) =>
+      of({ ...formats, active: 'u:9', revision: formats.revision + 1, saved: [{ id: 'u:9', name, format }] }),
+    ),
+    chooseFormat: vi.fn((id: string, revision: number) => of({ ...formats, active: id, revision: revision + 1 })),
     list: vi.fn(() =>
       of({
         items: [{ id: 3, name: 'By districts', mine: true, shared: false, ownerName: 'TEST author', modifiedAt: '' }],
@@ -43,7 +50,9 @@ async function render(
       }),
     ),
     get: vi.fn(() => of(aSaved())),
-    save: vi.fn((name: string, spec: SbpReportSpec) => of(aSaved({ id: 9, name, spec }))),
+    save: vi.fn((name: string, spec: SbpReportSpec, format: SbpFormat | null) =>
+      of(aSaved({ id: 9, name, spec, format })),
+    ),
     delete: vi.fn(() => of(undefined)),
   };
   const loads = {
@@ -217,7 +226,7 @@ describe('SbpReportsComponent', () => {
 
     child('app-sbp-report-saved').triggerEventHandler('saved', 'Plan and fact');
     await settle(fixture);
-    expect(api.save).toHaveBeenCalledWith('Plan and fact', aSpec());
+    expect(api.save).toHaveBeenCalledWith('Plan and fact', aSpec(), null);
     expect(byTestId(fixture, 'sbp-rpt-note')?.tagName).toBe('SMT-ALERT');
     expect(textOf(byTestId(fixture, 'sbp-rpt-title'))).toBe('Plan and fact');
   });
@@ -253,7 +262,7 @@ describe('SbpReportsComponent', () => {
     await settle(fixture);
 
     expect(api.excel).toHaveBeenCalledTimes(2);
-    expect(api.excel).toHaveBeenLastCalledWith('token-1', '');
+    expect(api.excel).toHaveBeenLastCalledWith('token-1', '', aStandard());
     expect(api.screen.mock.calls.length).toBe(counts + 1);
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
@@ -299,5 +308,100 @@ describe('SbpReportsComponent', () => {
     await settle(fixture);
     expect(loads.readAt).toHaveBeenCalledTimes(2);
     expect(asked.length).toBe(before + 2);
+  });
+
+  it('shows a person without the right to format the report in the format chosen, with no way to change it', async () => {
+    const { fixture, api } = await render(['sbp.loads.edit'], undefined, aFormats({ active: 'sb', canEdit: false }));
+
+    expect(api.formats).toHaveBeenCalledTimes(1);
+    expect(byTestId(fixture, 'sbp-fmt-bar')).toBeNull();
+    expect(byTestId(fixture, 'sbp-fmt-panel')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-grip')).toBeNull();
+  });
+
+  it('draws the table in the format in force and downloads Excel in the same', async () => {
+    const formats = aFormats({ active: 'sb' });
+    const { fixture, api, child } = await render(undefined, undefined, formats);
+    child('app-sbp-report-fields').componentInstance.put.emit({
+      field: aField({ t: 'measure', name: 'Plan' }),
+      shelf: 'values',
+    });
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-rpt-wrap')!.getAttribute('data-look')).toBe('sheet');
+    byTestId(fixture, 'sbp-rpt-excel')!.click();
+    await settle(fixture);
+
+    expect(api.excel).toHaveBeenLastCalledWith('token-1', '', formats.presets[1].format);
+  });
+
+  it('opens the panel "format", picks a part by a click and changes this report alone', async () => {
+    const { fixture, api, child } = await render(undefined, undefined, aFormats({ canEdit: false }));
+    child('app-sbp-report-fields').componentInstance.put.emit({
+      field: aField({ t: 'measure', name: 'Plan' }),
+      shelf: 'values',
+    });
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-fmt-look')).toBeNull();
+    byTestId(fixture, 'sbp-fmt-toggle')!.click();
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-fmt-panel')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-format-hint')).not.toBeNull();
+
+    allByTestId(fixture, 'sbp-rpt-row')[0].querySelector('th')!.click();
+    await settle(fixture);
+    expect(allByTestId(fixture, 'sbp-rpt-row')[0].classList.contains('sbp-rpt-table__selr')).toBe(true);
+    allByTestId(fixture, 'sbp-fmt-fill-swatch')[6].click();
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-rpt-wrap')!.getAttribute('data-look')).toBe('sheet');
+    expect(allByTestId(fixture, 'sbp-rpt-row')[0].querySelector('th')!.style.backgroundColor).toBe(
+      'rgb(255, 242, 204)',
+    );
+    expect(textOf(byTestId(fixture, 'sbp-fmt-note'))).toContain('1');
+
+    child('app-sbp-report-saved').componentInstance.saved.emit('TEST own look');
+    await settle(fixture);
+    expect(api.save).toHaveBeenLastCalledWith('TEST own look', expect.anything(), {
+      parts: { grand: { fill: '#FFF2CC' } },
+    });
+  });
+
+  it('takes what a saved report changes with the report and drops it for a new one', async () => {
+    const { fixture, api, child } = await render();
+    api.get.mockReturnValueOnce(of(aSaved({ format: { rowH: 44 } })));
+
+    child('app-sbp-report-saved').componentInstance.opened.emit(3);
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-table')!.style.getPropertyValue('--sbp-f-row')).toBe('44px');
+
+    child('app-sbp-report-saved').componentInstance.created.emit();
+    await settle(fixture);
+    child('app-sbp-report-fields').componentInstance.put.emit({
+      field: aField({ t: 'measure', name: 'Plan' }),
+      shelf: 'values',
+    });
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-rpt-wrap')!.getAttribute('data-look')).toBe('plain');
+  });
+
+  it('lets a person with the right choose the format of the organization and save it under a name', async () => {
+    const { fixture, api, child } = await render(undefined, undefined, aFormats());
+
+    child('app-sbp-report-format-bar').componentInstance.chosen.emit('sb');
+    await settle(fixture);
+    expect(api.chooseFormat).toHaveBeenCalledWith('sb', 0);
+
+    byTestId(fixture, 'sbp-fmt-toggle')!.click();
+    await settle(fixture);
+    child('app-sbp-report-format').componentInstance.scalarSet.emit({ key: 'rowH', value: 40 });
+    await settle(fixture);
+    expect(textOf(byTestId(fixture, 'sbp-fmt-note'))).not.toBe('');
+    child('app-sbp-report-format').componentInstance.saved.emit('TEST look 2');
+    await settle(fixture);
+
+    expect(api.saveFormat).toHaveBeenCalledWith('TEST look 2', expect.objectContaining({ rowH: 40, font: 'calibri' }));
+    expect(textOf(byTestId(fixture, 'sbp-fmt-message'))).toContain('TEST look 2');
   });
 });

@@ -83,12 +83,13 @@ class SbpReportLookTest {
     private static final Map<String, String> BRANCHES =
             ordered("F1", "TEST отделение 1", "F2", "TEST отделение 2", "F3", "TEST отделение 3 с длинным названием");
     private static final Map<String, String> BANK_OF = ordered("F1", "B1", "F2", "B2", "F3", "B1");
-    private static final SbpReportTexts TEXTS = SbpReportFixtures.russian();
+    static final SbpReportTexts TEXTS = SbpReportFixtures.russian();
 
     @TempDir
     static Path folder;
 
     private static SbpBooks books;
+    private static boolean ready;
     private static final List<Loaded> MAIN = new ArrayList<>();
     private static final List<Loaded> WITH_EXAMPLE = new ArrayList<>();
     private static final List<Rec> RECORDS = new ArrayList<>();
@@ -137,7 +138,7 @@ class SbpReportLookTest {
      * @param codes the program is signed with its code as well, before the name
      * @param nameToo the program is signed with its name
      */
-    private record Form(
+    record Form(
             String id,
             List<String> rows,
             List<String> cols,
@@ -189,7 +190,7 @@ class SbpReportLookTest {
     }
 
     /** The thirteen forms of the prototype, one for every thing the generator can do. */
-    private static List<Form> forms() {
+    static List<Form> forms() {
         List<V> aggs = List.of(
                 V.m(PLAN),
                 V.m(FACT),
@@ -265,6 +266,18 @@ class SbpReportLookTest {
 
     @BeforeAll
     static void files() throws Exception {
+        prepare(folder);
+    }
+
+    /**
+     * Writes the TEST files of the forms into a folder and loads them. The test of the formats builds the same
+     * forms: the files are written once for both, by whichever of the two runs first.
+     */
+    static synchronized void prepare(Path dir) throws Exception {
+        if (ready) {
+            return;
+        }
+        folder = dir;
         books = new SbpBooks(List.of(
                 book(BANK, "Банк (TEST)", List.of(), BANKS, Map.of()),
                 book(BRANCH, "Отделение (TEST)", List.of(new BookCol(TO_BANK, "Банк", Kind.REF, BANK)), BRANCHES, BANK_OF),
@@ -295,6 +308,7 @@ class SbpReportLookTest {
         Loaded noDate = factLoad(14, "TEST факт без даты.xlsx", EXAMPLE.subList(3, 4), true, true, false);
         MAIN.addAll(List.of(fact, plan));
         WITH_EXAMPLE.addAll(List.of(noDate, gaps, noBranch, fact, plan));
+        ready = true;
     }
 
     private static Book book(long id, String name, List<BookCol> cols, Map<String, String> rows, Map<String, String> link) {
@@ -881,7 +895,7 @@ class SbpReportLookTest {
 
     // ---- helpers
 
-    private static Result build(Form form) {
+    static Result build(Form form) {
         List<Loaded> loads = form.example() ? WITH_EXAMPLE : MAIN;
         return new SbpReportBuilder(SbpReportFixtures.snapshot(books, loads), form.spec(), TEXTS).build();
     }
@@ -908,7 +922,7 @@ class SbpReportLookTest {
     }
 
     /** The letters of a column of a sheet, from 0: A, B … Z, AA. */
-    private static String letters(int col) {
+    static String letters(int col) {
         StringBuilder out = new StringBuilder();
         for (int at = col + 1; at > 0; at = (at - 1) / 26) {
             out.insert(0, (char) ('A' + (at - 1) % 26));

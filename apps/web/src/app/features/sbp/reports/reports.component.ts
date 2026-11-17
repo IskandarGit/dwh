@@ -12,12 +12,15 @@ import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpLoadsApiService } from '../sbp-loads.api';
 import { SbpExplainData, SbpReportExplainComponent } from './report-explain.component';
 import { SbpFieldPut, SbpReportFieldsComponent } from './report-fields.component';
+import { SbpReportFormatBarComponent } from './report-format-bar.component';
+import { SbpReportFormatComponent } from './report-format.component';
 import { SbpReportItemSetupComponent } from './report-item-setup.component';
 import { SbpReportSavedComponent } from './report-saved.component';
 import { SbpDrop, SbpReorder, SbpReportShelvesComponent } from './report-shelves.component';
 import { SbpKeyChosen, SbpPathChosen, SbpPeriodChosen, SbpReportSourcesComponent } from './report-sources.component';
 import { SbpCellAsked, SbpReportTableComponent } from './report-table.component';
 import { SbpReportDrag } from './sbp-report-drag';
+import { SbpReportFormatStore } from './sbp-report-format.store';
 import {
   SbpDraft,
   SbpSelected,
@@ -30,6 +33,7 @@ import {
   shownRevision,
   toggleField,
 } from './sbp-report-state';
+import { saveFile } from './sbp-report-view';
 import {
   SbpItemView,
   SbpReportItem,
@@ -47,7 +51,8 @@ const GONE = 404;
  * The "reports" screen: a person lays a report out of the fields — cuts, the period, measures — on the shelves
  * "rows", "columns", "values" and "filters", and the server counts the table from the loaded files and the
  * reference books at every change. Under the table every file tells how it took part; a number tells what it is
- * made of. A report is saved under a name, opened again, shared with roles and downloaded as Excel.
+ * made of. A report is saved under a name, opened again, shared with roles and downloaded as Excel. The table is
+ * shown in the format in force: one for all the reports of the organization, with what the report changes over it.
  */
 @Component({
   selector: 'app-sbp-reports',
@@ -63,12 +68,15 @@ const GONE = 404;
     SbpReportItemSetupComponent,
     SbpReportTableComponent,
     SbpReportSourcesComponent,
+    SbpReportFormatBarComponent,
+    SbpReportFormatComponent,
   ],
-  providers: [SbpReportDrag],
+  providers: [SbpReportDrag, SbpReportFormatStore],
   templateUrl: './reports.component.html',
   styleUrls: ['../sbp.css', './sbp-reports.css'],
 })
 export class SbpReportsComponent {
+  protected readonly formats = inject(SbpReportFormatStore);
   private readonly api = inject(SbpReportsApiService);
   private readonly loads = inject(SbpLoadsApiService);
   private readonly permissions = inject(PermissionService);
@@ -138,6 +146,8 @@ export class SbpReportsComponent {
       });
     this.count();
     this.reloadReports();
+    // What a report changes over the format of the organization is its owner's to change, as the report is.
+    this.formats.ownerIs(computed(() => this.canSave() && (this.active()?.mine ?? true)));
   }
 
   protected onPut(put: SbpFieldPut): void {
@@ -230,6 +240,7 @@ export class SbpReportsComponent {
         next: (report) => {
           this.active.set(report);
           this.note.set('');
+          this.formats.setReport(report.format);
           this.apply({ spec: report.spec, selected: null });
         },
         error: (problem: ProblemDetail) => {
@@ -243,7 +254,7 @@ export class SbpReportsComponent {
     this.saving.set(true);
     this.saveError.set('');
     this.api
-      .save(name, this.spec())
+      .save(name, this.spec(), this.formats.ownToSave())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (report) => {
@@ -280,6 +291,7 @@ export class SbpReportsComponent {
   protected onCreated(): void {
     this.active.set(null);
     this.note.set('');
+    this.formats.setReport(null);
     this.apply({ spec: emptySpec(), selected: null });
   }
 
@@ -296,7 +308,7 @@ export class SbpReportsComponent {
     const name = this.active()?.name ?? '';
     this.exporting.set(true);
     this.api
-      .excel(view.token, name)
+      .excel(view.token, name, this.formats.inForce())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (file) => {
@@ -383,18 +395,5 @@ export class SbpReportsComponent {
         next: (page) => this.reports.set(page.items),
         error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
       });
-  }
-}
-
-/** Hands a file to the browser to save under the name given. */
-function saveFile(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file);
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = name;
-    anchor.click();
-  } finally {
-    URL.revokeObjectURL(url);
   }
 }

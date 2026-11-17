@@ -68,6 +68,7 @@ public final class SbpReportViews {
      * @param rowHeads the names of the fields of the rows, one for a field
      * @param values the names of the values, in full
      * @param shortValues the names of the values as the head of the table shows them
+     * @param valueKeys what a format names the values with: by what a value is, in no language
      * @param kinds the kind of every value: "num" — a number, "cnt" — a count, "pct" — a ratio in percent, "ratio" —
      *     a ratio without percent
      * @param firstPeriod the earliest period of the entries in the report: "2026-01", else "2026-Q1", else "2026";
@@ -85,6 +86,7 @@ public final class SbpReportViews {
             List<Col> cols,
             List<String> values,
             List<String> shortValues,
+            List<String> valueKeys,
             List<String> kinds,
             @Nullable String firstPeriod,
             @Nullable String lastPeriod,

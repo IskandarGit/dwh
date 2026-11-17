@@ -1,0 +1,80 @@
+[
+  {
+    "id": "std",
+    "format": {
+      "font": "std", "size": 13, "titleSize": 19, "rowH": 30,
+      "grid": "rows", "gridColor": "#E3E7ED", "sepColor": "#C5CCD6",
+      "align": "right", "headAlign": "center", "dec": "auto",
+      "upper": false, "wrap": true, "showSub": true, "stickyTotal": true,
+      "zeroColor": "#A3ABB8", "negColor": "#C0392B", "repeat": false, "wrapLabels": false,
+      "parts": {
+        "title": {"bold": true, "color": "#111827"},
+        "sub": {"color": "#667085"},
+        "head": {"fill": "#EEF2F7", "color": "#1F2A37", "bold": true},
+        "head2": {"fill": "#EEF2F7", "color": "#1F2A37", "bold": true},
+        "grand": {"fill": "#DCE6F5", "bold": true},
+        "group": {"fill": "#F3F6FA", "bold": true},
+        "nested": {},
+        "row": {},
+        "miss": {"color": "#8A5A00", "italic": true},
+        "label": {},
+        "totalcol": {"fill": "#F8FAFC", "bold": true},
+        "subcol": {"fill": "#F8FAFC", "bold": true}
+      },
+      "kinds": {"num": {}, "cnt": {}, "pct": {}, "ratio": {}},
+      "measures": {}, "groups": {}, "rows": {}, "labelW": {}
+    }
+  },
+  {
+    "id": "sb",
+    "format": {
+      "font": "calibri", "size": 15, "titleSize": 22, "rowH": 32,
+      "grid": "full", "gridColor": "#8C96A3", "sepColor": "#5C6673",
+      "align": "center", "headAlign": "center", "dec": "0",
+      "upper": false, "wrap": true, "showSub": true, "stickyTotal": true,
+      "zeroColor": "#1F2A37", "negColor": "#FF0000", "repeat": true, "wrapLabels": false,
+      "parts": {
+        "title": {"bold": true, "color": "#1F4E79"},
+        "sub": {"bold": true, "italic": true, "color": "#111827"},
+        "head": {"color": "#C00000", "bold": true, "italic": true},
+        "head2": {"bold": true},
+        "grand": {"fill": "#DAE3F3", "bold": true},
+        "group": {"fill": "#DAE3F3", "bold": true},
+        "nested": {},
+        "row": {},
+        "miss": {"color": "#C00000"},
+        "label": {},
+        "totalcol": {"bold": true},
+        "subcol": {"bold": true}
+      },
+      "kinds": {"num": {}, "cnt": {}, "pct": {"dec": 0}, "ratio": {}},
+      "measures": {}, "groups": {}, "rows": {}, "labelW": {}
+    }
+  },
+  {
+    "id": "bw",
+    "format": {
+      "font": "arial", "size": 12, "titleSize": 17, "rowH": 26,
+      "grid": "full", "gridColor": "#000000", "sepColor": "#000000",
+      "align": "right", "headAlign": "center", "dec": "auto",
+      "upper": false, "wrap": true, "showSub": true, "stickyTotal": true,
+      "zeroColor": "#000000", "negColor": "#000000", "repeat": false, "wrapLabels": false,
+      "parts": {
+        "title": {"bold": true, "color": "#000000"},
+        "sub": {"color": "#000000"},
+        "head": {"bold": true, "color": "#000000"},
+        "head2": {"bold": true, "color": "#000000"},
+        "grand": {"fill": "#E7E6E6", "bold": true},
+        "group": {"bold": true},
+        "nested": {},
+        "row": {},
+        "miss": {"italic": true},
+        "label": {},
+        "totalcol": {"bold": true},
+        "subcol": {"bold": true}
+      },
+      "kinds": {"num": {}, "cnt": {}, "pct": {}, "ratio": {}},
+      "measures": {}, "groups": {}, "rows": {}, "labelW": {}
+    }
+  }
+]

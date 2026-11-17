@@ -36,6 +36,10 @@ const OWN_CONTROLS = {
   'shared/ui/ui-markdown-editor.component.html':
     'the markdown control: its textarea uses the control label or an aria-label fallback',
   'layout/command-palette/command-palette.component.html': 'the palette combobox: its search input and hidden label',
+  'features/sbp/reports/format-slider.component.ts':
+    'the slider of a report format: one number with its value beside it; the kit has a slider for a band of two',
+  'features/sbp/reports/format-color.component.ts':
+    'the colour of a part of a report: fills and inks to press, and any other from the picker of the browser',
 };
 const NATIVE_RULES = new Set(['raw-control', 'raw-label']);
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { SbpMeasure, buildLook, decimalsOf, glue, hintOf, layoutLook, stuckLabels } from './sbp-report-look';
+import {
+  SbpMeasure,
+  buildLook,
+  decimalsOf,
+  glue,
+  hintOf,
+  layoutLook,
+  shapeKey,
+  stuckLabels,
+  withWidth,
+} from './sbp-report-look';
 import { arrangeRows } from './sbp-report-view';
 import { SbpCol, SbpLine, SbpReportSpec, SbpTableView } from './sbp-reports.api';
 import { SEP, aSpec, aTable } from './sbp-reports-testing';
@@ -219,10 +229,104 @@ describe('the standard look of a report', () => {
   });
 
   it('keeps all the columns of labels in place while they take half of the window at most, else the first', () => {
-    const layout = { labels: [200, 150, 100], cols: [200, 150, 100, 80], width: 530 };
+    const layout = { labels: [200, 150, 100], values: [80], cols: [200, 150, 100, 80], width: 530 };
 
     expect(stuckLabels(layout, 900)).toBe(3);
     expect(stuckLabels(layout, 899)).toBe(1);
-    expect(stuckLabels({ labels: [340], cols: [340, 80], width: 420 }, 300)).toBe(1);
+    expect(stuckLabels({ labels: [340], values: [80], cols: [340, 80], width: 420 }, 300)).toBe(1);
+  });
+
+  it('takes the decimals from the format: of the value, else of its kind, else of the whole report', () => {
+    const rows = arrangeRows(aTable(), aSpec());
+    const format = { dec: '1', kinds: { pct: { dec: 0 } }, measures: { 'm:Fact|sum|1': { dec: 2 } } };
+
+    expect(decimalsOf('num', 0, rows, format, 'm:Plan|sum|1')).toBe(1);
+    expect(decimalsOf('num', 1, rows, format, 'm:Fact|sum|1')).toBe(2);
+    expect(decimalsOf('pct', 2, rows, format, 'r:x')).toBe(0);
+    expect(decimalsOf('cnt', 0, rows, format, 'l:5|uniq')).toBe(0);
+    expect(decimalsOf('num', 0, rows, { dec: 'asis' }, 'm:Plan|sum|1')).toBeNull();
+    expect(decimalsOf('pct', 2, rows, { dec: 'asis' }, 'r:x')).toBe(1);
+    expect(decimalsOf('num', 0, rows, { dec: 'auto' }, 'm:Plan|sum|1')).toBe(0);
+    expect(decimalsOf('num', 0, rows, null)).toBe(0);
+  });
+
+  it('writes a number as it is when the format asks so: two decimals at most, no zeros added', () => {
+    const table = aTable();
+    table.lines[1].cells[0][0] = 12.5;
+    table.lines[2].cells[0][0] = 7.129;
+
+    const look = buildLook(table, aSpec(), 'ru', 'Total', { dec: 'asis' });
+
+    expect(look.decimals).toEqual([null, null, 1]);
+    expect(look.rows[1].texts[0]).toBe('12,5');
+    expect(look.rows[2].texts[0]).toBe('7,13');
+    expect(look.rows[0].texts[0]).toBe('300');
+  });
+
+  it('names the rows, the values and the cuts of the columns the way a format does', () => {
+    const look = buildLook(aTable(), aSpec(), 'ru', 'Total');
+
+    expect(look.keys).toEqual(['m:Plan|sum|1', 'm:Fact|sum|1', 'r:m:Fact|sum|1/m:Plan|sum|1|%']);
+    expect(look.rows.map((row) => row.key)).toEqual(['__total', '01', '__unset']);
+    expect(look.colParts).toEqual([['2026-01'], []]);
+    expect(look.colTotals).toEqual(['', 'total']);
+    expect(look.partLabels).toEqual({ '2026-01': 'January 2026' });
+    expect(look.firstRowHead).toBe('District');
+  });
+
+  it('repeats a label in every row when the format says so', () => {
+    const SEP = '\u0001';
+    const table = aTable({
+      rowHeads: ['Bank', 'District'],
+      lines: [
+        { key: '__total', kind: 'total', labels: ['Total', ''], miss: false, cells: [[6, 3, 50]] },
+        { key: 'A' + SEP + 'N', kind: 'row', labels: ['Bank A', 'North'], miss: false, cells: [[1, 1, 100]] },
+        { key: 'A' + SEP + 'S', kind: 'row', labels: ['Bank A', 'South'], miss: false, cells: [[5, 2, 40]] },
+      ],
+      cols: [{ key: '__total', label: '', labels: [], sub: false }],
+    });
+    const spec = aSpec({
+      rows: [
+        { t: 'level', dim: '1' },
+        { t: 'level', dim: '5' },
+      ],
+      cols: [],
+      subRows: false,
+    });
+
+    expect(buildLook(table, spec, 'ru', 'Total').rows[2].shown).toEqual(['', 'South']);
+    expect(buildLook(table, spec, 'ru', 'Total', { repeat: true }).rows[2].shown).toEqual(['Bank A', 'South']);
+  });
+
+  it('gives a column the width the format sets for it and measures a head that is not wrapped whole', () => {
+    const look = buildLook(aTable(), aSpec(), 'ru', 'Total');
+    const measure = (text: string) => text.length * 10;
+    const usual = layoutLook(look, measure);
+
+    const own = layoutLook(look, measure, {
+      measures: { 'm:Fact|sum|1': { width: 222 } },
+      labelW: { '0': { width: 77 } },
+    });
+    expect(own.labels).toEqual([77]);
+    expect(own.values).toEqual([usual.values[0], 222, usual.values[2]]);
+    expect(own.cols).toEqual([77, usual.values[0], 222, usual.values[2], usual.values[0], 222, usual.values[2]]);
+
+    // "Fact / Plan, %" wrapped needs room for its longest word; not wrapped — for the whole of it.
+    expect(layoutLook(look, measure, { wrap: false }).values[2]).toBe('Fact / Plan, %'.length * 10 + 24);
+    expect(layoutLook(look, measure, { upper: true }).values[0]).toBe(Math.ceil('Plan'.length * 10 * 1.07 + 24));
+  });
+
+  it('builds the rows anew only for what of the format they depend on', () => {
+    expect(shapeKey(null)).toBe('');
+    expect(shapeKey({ size: 13, rowH: 30 })).toBe(shapeKey({ size: 20, grid: 'full', measures: { a: { width: 9 } } }));
+    expect(shapeKey({ dec: '1' })).not.toBe(shapeKey({ dec: '2' }));
+    expect(shapeKey({ repeat: true })).not.toBe(shapeKey({}));
+    expect(shapeKey({ kinds: { pct: { dec: 0 } } })).not.toBe(shapeKey({ kinds: { pct: { dec: 1 } } }));
+    const look = buildLook(aTable(), aSpec(), 'ru', 'Total');
+    expect(withWidth({ size: 16 }, look, { kind: 'value', at: 1, width: 99 })).toEqual({
+      size: 16,
+      measures: { 'm:Fact|sum|1': { width: 99 } },
+    });
+    expect(withWidth(null, look, { kind: 'label', at: 0, width: 88 })).toEqual({ labelW: { '0': { width: 88 } } });
   });
 });

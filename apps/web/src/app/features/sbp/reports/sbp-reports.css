@@ -294,6 +294,13 @@
   min-width: 0;
 }
 
+/* A report with a colour of its own is drawn as a sheet: its name and its periods lie on the same paper as the
+   table, so the colours of the format read the same in the light and in the dark theme. */
+.sbp-rpt-report__names--sheet {
+  padding: 0.25rem 0.625rem;
+  border-radius: 6px;
+}
+
 /* The periods of the data, under the name of the report. */
 .sbp-rpt-report__period {
   margin: 0;
@@ -488,6 +495,168 @@
 .sbp-rpt-table__cell:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
+}
+
+/* --- a report painted by a format: the sizes, the lines and the places of its texts come from the format; what a
+   cell is painted with is set on the cell itself */
+.sbp-rpt-table.sbp-rpt-table--own th,
+.sbp-rpt-table.sbp-rpt-table--own td {
+  border-bottom-color: var(--sbp-f-grid);
+  font-size: var(--sbp-f-size);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own tbody th,
+.sbp-rpt-table.sbp-rpt-table--own tbody td {
+  height: var(--sbp-f-row);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own .num {
+  text-align: var(--sbp-f-align);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own thead .sbp-rpt-table__grp {
+  text-align: var(--sbp-f-head-align);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own thead .sbp-rpt-table__grp--upper {
+  text-align: left;
+}
+
+.sbp-rpt-table.sbp-rpt-table--own .sbp-rpt-table__sep {
+  border-left-color: var(--sbp-f-sep);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own .sbp-rpt-table__lbl--last {
+  border-right-color: var(--sbp-f-sep);
+}
+
+/* Lines around every cell, as in a sheet: the line between two groups of columns is the darker one. */
+.sbp-rpt-table.sbp-rpt-table--full th,
+.sbp-rpt-table.sbp-rpt-table--full td {
+  border-right: 1px solid var(--sbp-f-grid);
+}
+
+.sbp-rpt-table.sbp-rpt-table--full .sbp-rpt-table__sep {
+  border-left-width: 0;
+}
+
+.sbp-rpt-table.sbp-rpt-table--full .sbp-rpt-table__sep--heavy {
+  border-left: 1px solid var(--sbp-f-sep);
+}
+
+.sbp-rpt-table.sbp-rpt-table--full .sbp-rpt-table__lbl--last {
+  border-right: 1px solid var(--sbp-f-sep);
+}
+
+.sbp-rpt-table.sbp-rpt-table--upper thead th {
+  font-size: 0.86em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sbp-rpt-table.sbp-rpt-table--nowrap thead th {
+  white-space: nowrap;
+}
+
+/* A long label goes on to a second line instead of being cut. */
+.sbp-rpt-table.sbp-rpt-table--wrap-labels tbody .sbp-rpt-table__lbl {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The total scrolls away with the rows when the format does not keep it in place. */
+.sbp-rpt-table .sbp-rpt-table__grand.sbp-rpt-table__grand--loose th,
+.sbp-rpt-table .sbp-rpt-table__grand.sbp-rpt-table__grand--loose td {
+  top: auto;
+  z-index: auto;
+}
+
+.sbp-rpt-table .sbp-rpt-table__grand.sbp-rpt-table__grand--loose .sbp-rpt-table__stuck {
+  z-index: 2;
+}
+
+/* --- the format is being set: a click picks a part, and the picked part is outlined; the colour of a cell stays
+   in sight under the lines */
+.sbp-rpt-report--formatting .sbp-section__title,
+.sbp-rpt-report--formatting .sbp-rpt-report__period,
+.sbp-rpt-report--formatting .sbp-rpt-table th,
+.sbp-rpt-report--formatting .sbp-rpt-table td,
+.sbp-rpt-report--formatting .sbp-rpt-table__cell {
+  cursor: pointer;
+}
+
+.sbp-rpt-report--formatting .sbp-rpt-table__cell:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sbp-rpt-report__picked {
+  border-radius: 4px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sbp-rpt-table .sbp-rpt-table__selr > th,
+.sbp-rpt-table .sbp-rpt-table__selr > td {
+  box-shadow:
+    inset 0 2px 0 var(--primary),
+    inset 0 -2px 0 var(--primary);
+}
+
+.sbp-rpt-table .sbp-rpt-table__selc {
+  box-shadow:
+    inset 2px 0 0 var(--primary),
+    inset -2px 0 0 var(--primary);
+}
+
+.sbp-rpt-table .sbp-rpt-table__selb {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.sbp-rpt-report__hint {
+  margin: 0 0 0.5rem;
+  padding: 0.4375rem 0.6875rem;
+  border-radius: 8px;
+  background-color: var(--primary-subtle);
+  color: var(--text-main);
+  font-size: 0.8125rem;
+}
+
+/* The right edge of a head cell: it is dragged to make the column wider or narrower. */
+.sbp-rpt-table__grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sbp-rpt-table__grip:hover,
+.sbp-rpt-table__grip:active {
+  background-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+/* The report and, beside it, the panel of its format; on a narrow screen the panel goes under the report. */
+.sbp-rpt-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.sbp-rpt-work--open {
+  grid-template-columns: minmax(0, 1fr) 21.75rem;
+}
+
+@media (max-width: 1100px) {
+  .sbp-rpt-work--open {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* --- where the data is from */

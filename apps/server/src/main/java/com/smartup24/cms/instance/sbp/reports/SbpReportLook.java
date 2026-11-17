@@ -3,6 +3,8 @@ package com.smartup24.cms.instance.sbp.reports;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Col;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Line;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Paint;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -14,9 +16,10 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A counted report laid out the standard way, one way for every report: the total first, every group of rows under
- * a row of its own that carries the subtotal, a column of labels for every cut of the rows, the head by the cuts of
- * the columns, one number of decimals for a value, the widths of the columns by what stands in them. The rules know
+ * A counted report laid out one way for every report: the total first, every group of rows under a row of its own
+ * that carries the subtotal, a column of labels for every cut of the rows, the head by the cuts of the columns, one
+ * number of decimals for a value, the widths of the columns by what stands in them. What a part of the report is
+ * painted with, how many decimals a value has and how wide a column is are told by the format; the rules know
  * nothing of a customer or of a report: they read only the shape of the table.
  */
 final class SbpReportLook {
@@ -33,17 +36,22 @@ final class SbpReportLook {
         VALUE
     }
 
+    /** The decimals of a value shown as it is: two at most, no zeros added. */
+    static final int AS_IS = -1;
+
     private static final String DOT = " · ";
     private static final double WHOLE = 1e-9;
     private static final int DIGITS = 15;
     private static final int DECIMALS_PERCENT = 1;
     private static final int DECIMALS_FRACTION = 2;
 
-    /** The widths are counted for the font of the screen, in its pixels. */
+    /** The widths of the signs are told for a font of this size, in pixels of the screen. */
     private static final double FONT_PX = 13;
 
     private static final double BOLD = 1.07;
-    private static final double LINE_PX = FONT_PX * 1.25;
+    private static final double UPPER = 1.07;
+    private static final double LINE = 1.25;
+    private static final double LABEL_PAD_ROW_PX = 6;
     private static final double HEAD_PAD_PX = 12;
     private static final double CELL_PAD_PX = 20;
     private static final double VALUE_PAD_PX = 24;
@@ -62,11 +70,18 @@ final class SbpReportLook {
      * A row as it is shown.
      *
      * @param kind one of the {@code ROW_*}
+     * @param key what a format names the row with: the key of its line; of a group — the key of its first cut
      * @param labels by the columns of labels; the total and a group have one
      * @param shown the same with a label left out where the row above carries it
      * @param miss a row of what is not set, empty, not in the book or has no period
      */
-    record Row(String kind, List<String> labels, List<String> shown, boolean miss, List<List<@Nullable Double>> cells) {
+    record Row(
+            String kind,
+            String key,
+            List<String> labels,
+            List<String> shown,
+            boolean miss,
+            List<List<@Nullable Double>> cells) {
 
         boolean top() {
             return kind.equals(ROW_GRAND) || kind.equals(ROW_GROUP);
@@ -97,13 +112,28 @@ final class SbpReportLook {
     private final int[] decimals;
     private final boolean[] newGroup;
     private final String totalWord;
+    private final Format format;
+    private final List<String> keys;
+    private final double size;
+    private final double scale;
 
-    private SbpReportLook(Result result, int rowCuts, int colCuts, boolean subRows, String totalWord) {
+    private SbpReportLook(
+            Result result,
+            int rowCuts,
+            int colCuts,
+            boolean subRows,
+            String totalWord,
+            Format format,
+            List<String> keys) {
         this.cols = result.cols();
         this.kinds = result.kinds();
         this.colCuts = colCuts;
         this.valueCount = result.values().size();
         this.totalWord = totalWord;
+        this.format = format;
+        this.keys = keys;
+        this.size = format.size() == null ? FONT_PX : format.size();
+        this.scale = size / FONT_PX;
         boolean grouped = rowCuts >= 2 && subRows;
         arrange(result.lines(), grouped);
         List<String> rowHeads = result.rowHeads();
@@ -142,13 +172,30 @@ final class SbpReportLook {
     }
 
     /**
+     * A report in the standard format.
+     *
      * @param rowCuts how many fields lie on the rows of the report
      * @param colCuts how many lie on its columns
      * @param subRows the subtotals of the rows are on
      * @param totalWord how the total is named
      */
     static SbpReportLook of(Result result, int rowCuts, int colCuts, boolean subRows, String totalWord) {
-        return new SbpReportLook(result, rowCuts, colCuts, subRows, totalWord);
+        return of(result, rowCuts, colCuts, subRows, totalWord, SbpReportFormats.standard(), result.values());
+    }
+
+    /**
+     * @param format the format in force, whole: the one of the organization with what the report changes over it
+     * @param keys what the format names the values of the report with, see {@link SbpReportFormat#valueKeys}
+     */
+    static SbpReportLook of(
+            Result result,
+            int rowCuts,
+            int colCuts,
+            boolean subRows,
+            String totalWord,
+            Format format,
+            List<String> keys) {
+        return new SbpReportLook(result, rowCuts, colCuts, subRows, totalWord, format, keys);
     }
 
     private static String firstPart(String key) {
@@ -174,7 +221,8 @@ final class SbpReportLook {
                 continue;
             }
             if (line.kind().equals(SbpReportBuilder.KIND_TOTAL)) {
-                rows.add(new Row(ROW_GRAND, List.of(totalWord), List.of(totalWord), false, line.cells()));
+                rows.add(new Row(
+                        ROW_GRAND, SbpReportBuilder.TOTAL, List.of(totalWord), List.of(totalWord), false, line.cells()));
                 above = null;
                 continue;
             }
@@ -186,13 +234,16 @@ final class SbpReportLook {
                     Line sub = subs.get(group + SbpReportBuilder.SEP + SbpReportBuilder.SUB);
                     if (sub != null) {
                         List<String> name = List.of(labels.getFirst());
-                        rows.add(new Row(ROW_GROUP, name, name, SbpReportBuilder.missKey(group), sub.cells()));
+                        rows.add(
+                                new Row(ROW_GROUP, group, name, name, SbpReportBuilder.missKey(group), sub.cells()));
                         above = null;
                     }
                 }
                 labels = labels.subList(1, labels.size());
             }
-            rows.add(new Row(grouped ? ROW_NESTED : ROW_PLAIN, labels, once(labels, above), line.miss(), line.cells()));
+            // A label the row above carries is written once, unless the format repeats it in every row.
+            List<String> shown = Boolean.TRUE.equals(format.repeat()) ? labels : once(labels, above);
+            rows.add(new Row(grouped ? ROW_NESTED : ROW_PLAIN, line.key(), labels, shown, line.miss(), line.cells()));
             above = labels;
         }
     }
@@ -210,10 +261,26 @@ final class SbpReportLook {
     }
 
     /**
-     * A count is whole; a percent has one decimal, a ratio two; a number has none when every number of the value in
-     * the report is whole, else two.
+     * How many decimals a value has. The format says it for the value itself, else for its kind, else — for a
+     * number — for the whole report. Where nothing is said: a count is whole; a percent has one decimal, a ratio
+     * two; a number has none when every number of the value in the report is whole, else two.
      */
     private int decimalsOf(String kind, int vi) {
+        Integer own = format.measure(key(vi)).dec();
+        if (own != null) {
+            return own;
+        }
+        Integer byKind = format.kind(kind).dec();
+        if (byKind != null) {
+            return byKind;
+        }
+        String asked = kind.equals(SbpReportBuilder.KIND_NUMBER) ? format.dec() : null;
+        if (SbpReportFormat.DECIMALS_AS_IS.equals(asked)) {
+            return AS_IS;
+        }
+        if (asked != null && !asked.equals(SbpReportFormat.DECIMALS_AUTO)) {
+            return Integer.parseInt(asked);
+        }
         if (kind.equals(SbpReportBuilder.KIND_COUNT)) {
             return 0;
         }
@@ -330,8 +397,75 @@ final class SbpReportLook {
         return kinds.get(value);
     }
 
+    /** How many decimals the value has; {@link #AS_IS} — as it is. */
     int decimals(int value) {
         return decimals[value];
+    }
+
+    Format format() {
+        return format;
+    }
+
+    /** What the format names the value with. */
+    String key(int value) {
+        return value < keys.size() ? keys.get(value) : "";
+    }
+
+    /** The size of the letters, in pixels of the screen. */
+    double size() {
+        return size;
+    }
+
+    // ---- what a part of the report is painted with
+
+    /**
+     * What a number of the table is painted with. The order of the rules is one for every report: the kind of the
+     * row, the kind of the value, the value, the groups of its column, the column of a total or of a subtotal, the
+     * row of a subtotal or of the total, the row of what is not in a book, the row itself.
+     */
+    Paint cellPaint(Row row, int col, int value) {
+        Paint paint = Paint.NONE;
+        if (!row.top()) {
+            paint = paint.painted(format.part(rowPart(row)));
+        }
+        paint = paint.painted(format.kind(kinds.get(value))).painted(format.measure(key(value)));
+        for (String part : colParts.get(col)) {
+            paint = paint.painted(format.group(part));
+        }
+        Col column = cols.get(col);
+        if (column.sub()) {
+            paint = paint.painted(format.part(SbpReportFormat.PART_SUB_COLUMN));
+        } else if (column.key().equals(SbpReportBuilder.TOTAL) && colCuts > 0) {
+            paint = paint.painted(format.part(SbpReportFormat.PART_TOTAL_COLUMN));
+        }
+        if (row.top()) {
+            paint = paint.painted(format.part(rowPart(row)));
+        }
+        if (row.miss()) {
+            paint = paint.painted(format.part(SbpReportFormat.PART_MISS));
+        }
+        return paint.painted(format.row(row.key()));
+    }
+
+    /** What the labels of a row are painted with: the columns of labels, the kind of the row, the row itself. */
+    Paint labelPaint(Row row) {
+        Paint paint = Paint.NONE
+                .painted(format.part(SbpReportFormat.PART_LABEL))
+                .painted(format.part(rowPart(row)));
+        if (row.miss()) {
+            paint = paint.painted(format.part(SbpReportFormat.PART_MISS));
+        }
+        return paint.painted(format.row(row.key()));
+    }
+
+    /** What a cell of the head is painted with: the names of the values apart from the rest of the head. */
+    Paint headPaint(HeadCell cell) {
+        boolean value = cell.type() == HeadType.VALUE;
+        return Paint.NONE.painted(format.part(value ? SbpReportFormat.PART_HEAD_VALUES : SbpReportFormat.PART_HEAD));
+    }
+
+    private static String rowPart(Row row) {
+        return row.kind().equals(ROW_PLAIN) ? SbpReportFormat.PART_ROW : row.kind();
     }
 
     /** The column of the table starts a group of columns of another first cut: a heavier line parts them. */
@@ -350,6 +484,11 @@ final class SbpReportLook {
     int[] labelWidths() {
         int[] widths = new int[heads.size()];
         for (int at = 0; at < widths.length; at++) {
+            Integer own = format.labelColumn(at).width();
+            if (own != null) {
+                widths[at] = own;
+                continue;
+            }
             double widest = headWidth(heads.get(at));
             for (Row row : rows) {
                 if (row.top() && (heads.size() > 1 || at > 0)) {
@@ -357,7 +496,7 @@ final class SbpReportLook {
                 }
                 String label = row.top() ? row.labels().getFirst() : row.labels().get(at);
                 double indent = at == 0 && row.kind().equals(ROW_NESTED) ? INDENT_PX : 0;
-                widest = Math.max(widest, textWidth(label, row.top()) + indent);
+                widest = Math.max(widest, width(label, row.top()) + indent);
             }
             int least = heads.size() == 1 ? LABEL_MIN_ALONE_PX : LABEL_MIN_PX;
             widths[at] = Math.max(least, Math.min(LABEL_MAX_PX, (int) Math.ceil(widest + LABEL_PAD_PX)));
@@ -375,8 +514,9 @@ final class SbpReportLook {
         int[] values = new int[valueCount];
         double sum = 0;
         for (int vi = 0; vi < valueCount; vi++) {
-            double number = textWidth(longestNumber(vi), true);
-            values[vi] = (int) Math.ceil(Math.max(number, headWidth(names.get(vi))) + VALUE_PAD_PX);
+            Integer own = format.measure(key(vi)).width();
+            double number = width(longestNumber(vi), true);
+            values[vi] = own != null ? own : (int) Math.ceil(Math.max(number, headWidth(names.get(vi))) + VALUE_PAD_PX);
             sum += values[vi];
         }
         int[] widths = new int[width()];
@@ -423,16 +563,25 @@ final class SbpReportLook {
         return heights;
     }
 
-    private static double cellHeight(HeadCell cell, int[] widths) {
+    private double cellHeight(HeadCell cell, int[] widths) {
         double room = -CELL_PAD_PX;
         for (int col = cell.col(); col < cell.col() + cell.colSpan(); col++) {
             room += widths[col];
         }
+        boolean wrapped = !Boolean.FALSE.equals(format.wrap());
+        return lines(headText(cell.text()), room, true, wrapped) * size() * LINE + HEAD_PAD_PX;
+    }
+
+    /** How many lines a text takes in a room this wide when it is wrapped by words. */
+    private int lines(String text, double room, boolean bold, boolean wrapped) {
+        if (!wrapped) {
+            return 1;
+        }
         int lines = 1;
         double line = 0;
-        double space = textWidth(" ", true);
-        for (String word : glue(cell.text()).split(" ")) {
-            double width = textWidth(word, true);
+        double space = width(" ", bold);
+        for (String word : glue(text).split(" ")) {
+            double width = width(word, bold);
             if (line > 0 && line + space + width > room) {
                 lines++;
                 line = width;
@@ -440,7 +589,30 @@ final class SbpReportLook {
                 line += (line > 0 ? space : 0) + width;
             }
         }
-        return lines * LINE_PX + HEAD_PAD_PX;
+        return lines;
+    }
+
+    /**
+     * The height of a row of the table, in pixels: the height the format sets, and more when long labels are
+     * wrapped and one of the row needs more lines.
+     */
+    double rowHeight(Row row, int[] widths) {
+        Integer set = format.rowH();
+        double height = set == null ? 0 : set;
+        if (!Boolean.TRUE.equals(format.wrapLabels()) || row.top()) {
+            return height;
+        }
+        for (int at = 0; at < row.shown().size(); at++) {
+            double indent = at == 0 && row.kind().equals(ROW_NESTED) ? INDENT_PX : 0;
+            int lines = lines(row.shown().get(at), widths[at] - CELL_PAD_PX - indent, false, true);
+            height = Math.max(height, lines * size() * LINE + LABEL_PAD_ROW_PX);
+        }
+        return height;
+    }
+
+    /** A text of the head as it is written: in capital letters when the format asks for them. */
+    String headText(String text) {
+        return Boolean.TRUE.equals(format.upper()) ? text.toUpperCase(Locale.ROOT) : text;
     }
 
     private String leaf(int col) {
@@ -467,7 +639,9 @@ final class SbpReportLook {
         if (value == null) {
             return "";
         }
-        String text = String.format(Locale.ROOT, "%,." + decimals + "f", rounded(value, decimals));
+        BigDecimal number =
+                decimals == AS_IS ? rounded(value, DECIMALS_FRACTION).stripTrailingZeros() : rounded(value, decimals);
+        String text = String.format(Locale.ROOT, "%,." + Math.max(0, number.scale()) + "f", number);
         return text.replace(',', ' ') + (kind.equals(SbpReportBuilder.KIND_PERCENT) ? " %" : "");
     }
 
@@ -487,13 +661,26 @@ final class SbpReportLook {
         return new BigDecimal(value).round(new MathContext(DIGITS, RoundingMode.HALF_UP));
     }
 
-    /** The widest word of a head: a head is wrapped by words, so its column needs room for the longest one. */
-    private static double headWidth(String text) {
+    /**
+     * How wide a head is: a head wrapped by words needs room for its longest word, one that is not wrapped — for
+     * the whole of it; capital letters take a little more.
+     */
+    private double headWidth(String text) {
+        String written = headText(text);
         double widest = 0;
-        for (String word : glue(text).split(" ")) {
-            widest = Math.max(widest, textWidth(word, true));
+        if (Boolean.FALSE.equals(format.wrap())) {
+            widest = width(written, true);
+        } else {
+            for (String word : glue(written).split(" ")) {
+                widest = Math.max(widest, width(word, true));
+            }
         }
-        return widest;
+        return widest * (Boolean.TRUE.equals(format.upper()) ? UPPER : 1);
+    }
+
+    /** How wide a text is in the size of the format. */
+    private double width(String text, boolean bold) {
+        return textWidth(text, bold) * scale;
     }
 
     /** "Fact / Plan": the slash is not torn off the first word when the name is wrapped. */
@@ -502,7 +689,7 @@ final class SbpReportLook {
     }
 
     /**
-     * How wide a text is, in pixels of the screen. The server has no screen to measure on, so the width is told by
+     * How wide a text is in the standard size, in pixels of the screen. The server has no screen to measure on, so the width is told by
      * the signs: a digit, a narrow sign, a capital letter, a small one. It errs on the wide side — a number must
      * never be cut.
      */

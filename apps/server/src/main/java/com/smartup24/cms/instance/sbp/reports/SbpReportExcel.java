@@ -1,7 +1,8 @@
 package com.smartup24.cms.instance.sbp.reports;
 
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Col;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Paint;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadCell;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadType;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.Row;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.dhatim.fastexcel.BorderSide;
 import org.dhatim.fastexcel.BorderStyle;
 import org.dhatim.fastexcel.PaperSize;
@@ -19,26 +21,28 @@ import org.dhatim.fastexcel.Worksheet;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The table of a report as an Excel sheet, in the standard look the screen shows it in: the name of the report and
- * the line of its periods, the head by the cuts of the columns with its cells joined, the total first and filled,
- * the subtotals bold, every value in the format of its kind, the widths by what stands in a column, the head, the
- * total and the labels kept in place. A number is written whole, to the fifteen digits Excel keeps, and the format
- * of the cell rounds it for the eye — so the sheet can be counted on.
+ * The table of a report as an Excel sheet, in the format the screen shows it in: the name of the report and the
+ * line of its periods, the head by the cuts of the columns with its cells joined, the total first, every part
+ * painted as the format says — the font, the sizes, the fills, the colours, bold and italic, the lines, the widths,
+ * the decimals of every value; the head, the total and the labels kept in place. A number is written whole, to the
+ * fifteen digits Excel keeps, and the format of the cell rounds it for the eye — so the sheet can be counted on.
  */
 final class SbpReportExcel {
 
     private static final String APPLICATION = "smartupcms";
     private static final String APP_VERSION = "1.0";
-    private static final String FONT = "Calibri";
-    private static final BigDecimal FONT_PT = new BigDecimal("10");
-    private static final BigDecimal TITLE_PT = new BigDecimal("14.5");
-    private static final double TITLE_ROW_PT = 24.65;
-    private static final double LINE_ROW_PT = 18;
-    private static final double ROW_PT = 22.5;
+
+    /** The fonts of a format as Excel names them; the font of the program has no name there. */
+    private static final Map<String, String> FONTS =
+            Map.of("std", "Calibri", "calibri", "Calibri", "arial", "Arial", "times", "Times New Roman");
+
+    private static final String FONT_DEFAULT = "Calibri";
 
     /** A pixel of the screen in points, and a column: its width in characters by its width in pixels. */
     private static final double PT_IN_PX = 0.75;
 
+    private static final double TITLE_ROW = 1.7;
+    private static final double LINE_ROW = 1.8;
     private static final double CHAR_PX = 7;
     private static final double COLUMN_PAD_PX = 5;
     private static final double COLUMN_MIN = 4;
@@ -47,47 +51,38 @@ final class SbpReportExcel {
     private static final float MARGIN_SIDE = 0.4f;
     private static final float MARGIN_TOP = 0.5f;
 
-    private static final String LEFT = "left";
-    private static final String CENTER = "center";
-    private static final String RIGHT = "right";
+    /** A colour is red enough for Excel's own red of a number below zero. */
+    private static final int RED_FROM = 150;
 
-    private static final String GRID = "E3E7ED";
-    private static final String SEPARATOR = "C5CCD6";
-    private static final String ZERO = "A3ABB8";
-    private static final Paint NONE = new Paint(false, false, null, null);
-    private static final Paint TITLE = new Paint(true, false, "111827", null);
-    private static final Paint PERIOD = new Paint(false, false, "667085", null);
-    private static final Paint HEAD = new Paint(true, false, "1F2A37", "EEF2F7");
-    private static final Paint GRAND = new Paint(true, false, null, "DCE6F5");
-    private static final Paint GROUP = new Paint(true, false, null, "F3F6FA");
-    private static final Paint TOTAL_COLUMN = new Paint(true, false, null, "F8FAFC");
-    private static final Paint MISS = new Paint(false, true, "8A5A00", null);
+    private static final int RED_OTHERS_BELOW = 110;
+    private static final int HEX = 16;
 
-    private SbpReportExcel() {}
+    private final Worksheet sheet;
+    private final SbpReportLook look;
+    private final Format format;
+    private final String font;
+    private final BigDecimal fontPt;
+    private final boolean fullGrid;
+    private final String grid;
+    private final String separator;
+    private final String numberAlign;
 
-    /**
-     * What a part of the report looks like: what is not set here is taken from the part under it.
-     *
-     * @param color the colour of the text; null — not set
-     * @param fill the colour of the cell; null — not set
-     */
-    private record Paint(boolean bold, boolean italic, @Nullable String color, @Nullable String fill) {
-
-        Paint over(Paint under) {
-            return new Paint(
-                    bold || under.bold,
-                    italic || under.italic,
-                    color != null ? color : under.color,
-                    fill != null ? fill : under.fill);
-        }
-
-        Paint color(String other) {
-            return new Paint(bold, italic, other, fill);
-        }
+    private SbpReportExcel(Worksheet sheet, SbpReportLook look) {
+        this.sheet = sheet;
+        this.look = look;
+        this.format = look.format();
+        this.font = FONTS.getOrDefault(String.valueOf(format.font()), FONT_DEFAULT);
+        this.fontPt = points(look.size());
+        this.fullGrid = format.fullGrid();
+        this.grid = hex(format.gridColor());
+        this.separator = hex(format.sepColor());
+        this.numberAlign = SbpReportFormat.ALIGN_CENTER.equals(format.align())
+                ? SbpReportFormat.ALIGN_CENTER
+                : SbpReportFormat.ALIGN_RIGHT;
     }
 
     /**
-     * @param look the report laid out the standard way
+     * @param look the report laid out in the format in force
      * @param title the name of the report
      * @param sheetName the name of the sheet
      */
@@ -95,29 +90,7 @@ final class SbpReportExcel {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
             Workbook workbook = new Workbook(out, APPLICATION, APP_VERSION);
-            Worksheet sheet = workbook.newWorksheet(sheetName);
-            int width = look.width();
-            int[] widths = look.columnWidths();
-            for (int at = 0; at < width; at++) {
-                sheet.width(at, Math.max(COLUMN_MIN, (widths[at] - COLUMN_PAD_PX) / CHAR_PX));
-            }
-            int row = 0;
-            line(sheet, row++, width, title, TITLE, TITLE_PT, TITLE_ROW_PT);
-            if (!result.periodLine().isEmpty()) {
-                line(sheet, row++, width, result.periodLine(), PERIOD, FONT_PT, LINE_ROW_PT);
-            }
-            head(sheet, look, row, widths);
-            row += look.headRows();
-            // The head and the total stay in place, as on the screen.
-            sheet.freezePane(look.frozenLabels(), row + 1);
-            for (Row line : look.rows()) {
-                labels(sheet, look, line, row);
-                values(sheet, look, line, row);
-                sheet.rowHeight(row, ROW_PT);
-                row++;
-            }
-            sheet.hideGridLines();
-            page(sheet);
+            new SbpReportExcel(workbook.newWorksheet(sheetName), look).sheet(result, title);
             workbook.finish();
         } catch (IOException failure) {
             throw new UncheckedIOException("The table of the report cannot be written", failure);
@@ -125,33 +98,82 @@ final class SbpReportExcel {
         return out.toByteArray();
     }
 
+    private void sheet(Result result, String title) {
+        int width = look.width();
+        int[] widths = look.columnWidths();
+        for (int at = 0; at < width; at++) {
+            sheet.width(at, Math.max(COLUMN_MIN, (widths[at] - COLUMN_PAD_PX) / CHAR_PX));
+        }
+        Integer titleSize = format.titleSize();
+        BigDecimal titlePt = points(titleSize == null ? look.size() : titleSize);
+        int row = 0;
+        line(row++, width, title, SbpReportFormat.PART_TITLE, titlePt, titlePt.doubleValue() * TITLE_ROW);
+        if (!Boolean.FALSE.equals(format.showSub()) && !result.periodLine().isEmpty()) {
+            line(row++, width, result.periodLine(), SbpReportFormat.PART_SUB, fontPt, fontPt.doubleValue() * LINE_ROW);
+        }
+        head(row, widths);
+        row += look.headRows();
+        // The head stays in place as on the screen, and the total with it when the format keeps it there.
+        sheet.freezePane(look.frozenLabels(), row + (Boolean.FALSE.equals(format.stickyTotal()) ? 0 : 1));
+        for (Row line : look.rows()) {
+            labels(line, row);
+            values(line, row);
+            sheet.rowHeight(row, look.rowHeight(line, widths) * PT_IN_PX);
+            row++;
+        }
+        sheet.hideGridLines();
+        page();
+    }
+
+    /** A size of the screen in points, to a half of a point. */
+    private static BigDecimal points(double px) {
+        return BigDecimal.valueOf(Math.round(px * PT_IN_PX * 2)).divide(BigDecimal.valueOf(2));
+    }
+
+    /** A colour as the sheet takes it: six signs without "#"; null stays null. */
+    private static @Nullable String hexOrNull(@Nullable String color) {
+        return color == null || color.isEmpty() ? null : color.substring(1);
+    }
+
+    private static String hex(@Nullable String color) {
+        String value = hexOrNull(color);
+        return value == null ? "000000" : value;
+    }
+
     /** A line above the table, over all its columns. */
-    private static void line(
-            Worksheet sheet, int row, int width, String text, Paint paint, BigDecimal size, double height) {
+    private void line(int row, int width, String text, String part, BigDecimal size, double height) {
         sheet.value(row, 0, text);
-        StyleSetter style = painted(sheet.style(row, 0), paint).fontSize(size);
-        style.horizontalAlignment(LEFT).verticalAlignment(CENTER).set();
+        StyleSetter style = painted(sheet.style(row, 0), Paint.NONE.painted(format.part(part))).fontSize(size);
+        style.horizontalAlignment(SbpReportFormat.ALIGN_LEFT)
+                .verticalAlignment(SbpReportFormat.ALIGN_CENTER)
+                .set();
         if (width > 1) {
             sheet.range(row, 0, row, width - 1).merge();
         }
         sheet.rowHeight(row, height);
     }
 
-    private static void head(Worksheet sheet, SbpReportLook look, int top, int[] widths) {
+    private void head(int top, int[] widths) {
         double[] heights = look.headHeights(widths);
         for (int at = 0; at < heights.length; at++) {
             sheet.rowHeight(top + at, heights[at] * PT_IN_PX);
         }
+        String groupAlign = format.headAlign() == null ? SbpReportFormat.ALIGN_CENTER : format.headAlign();
         for (HeadCell cell : look.head()) {
             boolean label = cell.type() == HeadType.LABEL;
             boolean first = !label && cell.at() > 0 && (cell.type() == HeadType.GROUP || cell.value() == 0);
             boolean last = label && cell.at() == look.labelCols() - 1;
-            String align = label || cell.upper() ? LEFT : cell.type() == HeadType.GROUP ? CENTER : RIGHT;
+            String align = label || cell.upper()
+                    ? SbpReportFormat.ALIGN_LEFT
+                    : cell.type() == HeadType.GROUP ? groupAlign : numberAlign;
             int bottom = top + cell.row() + cell.rowSpan() - 1;
             int right = cell.col() + cell.colSpan() - 1;
-            sheet.value(top + cell.row(), cell.col(), cell.text());
-            StyleSetter style = painted(sheet.range(top + cell.row(), cell.col(), bottom, right).style(), HEAD);
-            style.horizontalAlignment(align).verticalAlignment(CENTER).wrapText(true);
+            sheet.value(top + cell.row(), cell.col(), look.headText(cell.text()));
+            StyleSetter style =
+                    painted(sheet.range(top + cell.row(), cell.col(), bottom, right).style(), look.headPaint(cell));
+            style.horizontalAlignment(align)
+                    .verticalAlignment(SbpReportFormat.ALIGN_CENTER)
+                    .wrapText(true);
             edged(style, first, last, first && look.newGroup(cell.at())).set();
             if (bottom > top + cell.row() || right > cell.col()) {
                 sheet.range(top + cell.row(), cell.col(), bottom, right).merge();
@@ -159,16 +181,20 @@ final class SbpReportExcel {
         }
     }
 
-    private static void labels(Worksheet sheet, SbpReportLook look, Row line, int row) {
+    private void labels(Row line, int row) {
         int labels = look.labelCols();
-        Paint paint = line.miss() ? MISS.over(rowPaint(line)) : rowPaint(line);
+        Paint paint = look.labelPaint(line);
+        boolean wrapped = Boolean.TRUE.equals(format.wrapLabels()) && !line.top();
         for (int at = 0; at < labels; at++) {
             String text = line.top() ? (at == 0 ? line.labels().getFirst() : "") : line.shown().get(at);
             if (!text.isEmpty()) {
                 sheet.value(row, at, text);
             }
             StyleSetter style = painted(sheet.style(row, at), paint);
-            style.horizontalAlignment(LEFT).verticalAlignment(CENTER);
+            style.horizontalAlignment(SbpReportFormat.ALIGN_LEFT).verticalAlignment(SbpReportFormat.ALIGN_CENTER);
+            if (wrapped) {
+                style.wrapText(true);
+            }
             if (at == 0 && line.kind().equals(SbpReportLook.ROW_NESTED)) {
                 style.indent(NESTED_INDENT);
             }
@@ -179,92 +205,101 @@ final class SbpReportExcel {
         }
     }
 
-    private static void values(Worksheet sheet, SbpReportLook look, Row line, int row) {
+    private void values(Row line, int row) {
         int at = look.labelCols();
-        List<Col> cols = look.cols();
-        for (int col = 0; col < cols.size(); col++) {
-            Paint paint = cellPaint(look, line, cols.get(col));
+        String zero = hexOrNull(format.zeroColor());
+        boolean red = red(format.negColor());
+        for (int col = 0; col < look.cols().size(); col++) {
             List<@Nullable Double> cell = line.cells().get(col);
             for (int vi = 0; vi < look.valueCount(); vi++, at++) {
                 Double value = cell.get(vi);
                 boolean percent = look.kind(vi).equals(SbpReportBuilder.KIND_PERCENT);
-                Paint own = paint;
+                Paint paint = look.cellPaint(line, col, vi);
                 if (value != null) {
                     sheet.value(row, at, SbpReportLook.exact(percent ? value / PERCENT : value).doubleValue());
-                    if (value == 0 && paint.color() == null) {
-                        own = paint.color(ZERO);
+                    // A zero is paler than a number, unless its part has a colour of its own.
+                    if (value == 0 && paint.color() == null && zero != null) {
+                        paint = paint.withColor("#" + zero);
                     }
                 }
-                StyleSetter style = painted(sheet.style(row, at), own);
-                style.horizontalAlignment(RIGHT).verticalAlignment(CENTER).format(format(percent, look.decimals(vi)));
+                StyleSetter style = painted(sheet.style(row, at), paint);
+                style.horizontalAlignment(numberAlign)
+                        .verticalAlignment(SbpReportFormat.ALIGN_CENTER)
+                        .format(numberFormat(percent, look.decimals(vi), red));
                 boolean first = vi == 0 && col > 0;
                 edged(style, first, false, first && look.newGroup(col)).set();
             }
         }
     }
 
-    private static Paint rowPaint(Row line) {
-        return switch (line.kind()) {
-            case SbpReportLook.ROW_GRAND -> GRAND;
-            case SbpReportLook.ROW_GROUP -> GROUP;
-            default -> NONE;
-        };
+    /** The colour the format gives to a number below zero is a red: Excel writes such a number in its own red. */
+    private static boolean red(@Nullable String color) {
+        String value = hexOrNull(color);
+        if (value == null) {
+            return false;
+        }
+        int r = Integer.parseInt(value.substring(0, 2), HEX);
+        int g = Integer.parseInt(value.substring(2, 4), HEX);
+        int b = Integer.parseInt(value.substring(4, 6), HEX);
+        return r > RED_FROM && g < RED_OTHERS_BELOW && b < RED_OTHERS_BELOW;
     }
 
     /**
-     * What a number of the table looks like. The order of the rules is one for every report: the column of a total
-     * or of a subtotal, over it the row of a subtotal or of the total, over it the row of what is not in the book.
+     * The format of a value by its kind: a percent with its sign, a number by thousands; so many decimals, or — a
+     * value shown as it is — two at most.
      */
-    private static Paint cellPaint(SbpReportLook look, Row line, Col col) {
-        boolean totalColumn = col.sub() || (col.key().equals(SbpReportBuilder.TOTAL) && look.colCuts() > 0);
-        Paint paint = rowPaint(line).over(totalColumn ? TOTAL_COLUMN : NONE);
-        return line.miss() ? MISS.over(paint) : paint;
-    }
-
-    /** The format of a value by its kind: a percent with its sign, a number by thousands, a minus in red. */
-    private static String format(boolean percent, int decimals) {
-        String zeros = decimals == 0 ? "" : "." + "0".repeat(decimals);
+    static String numberFormat(boolean percent, int decimals, boolean red) {
+        String tail = decimals == SbpReportLook.AS_IS ? ".##" : decimals == 0 ? "" : "." + "0".repeat(decimals);
         if (percent) {
-            return "0" + zeros + "%";
+            return "0" + tail + "%";
         }
-        String number = "#,##0" + zeros;
-        return number + ";[Red]-" + number;
+        String number = "#,##0" + tail;
+        return red ? number + ";[Red]-" + number : number;
     }
 
-    private static StyleSetter painted(StyleSetter style, Paint paint) {
-        style.fontName(FONT).fontSize(FONT_PT);
-        if (paint.bold()) {
+    private StyleSetter painted(StyleSetter style, Paint paint) {
+        style.fontName(font).fontSize(fontPt);
+        if (paint.boldOn()) {
             style.bold();
         }
-        if (paint.italic()) {
+        if (paint.italicOn()) {
             style.italic();
         }
-        if (paint.color() != null) {
-            style.fontColor(paint.color());
+        String color = paint.colorHex();
+        if (color != null) {
+            style.fontColor(color);
         }
-        if (paint.fill() != null) {
-            style.fillColor(paint.fill());
+        String fill = paint.fillHex();
+        if (fill != null) {
+            style.fillColor(fill);
         }
         return style;
     }
 
     /**
-     * The lines of a cell: one under every cell; a darker one before a group of columns and after the labels, a heavy
-     * one before the columns of another first cut.
+     * The lines of a cell. With a line under every row: one under the cell; a darker one before a group of columns
+     * and after the labels, a heavy one before the columns of another first cut. With lines around every cell: all
+     * four, the same darker ones before a group and after the labels.
      */
-    private static StyleSetter edged(StyleSetter style, boolean first, boolean last, boolean heavy) {
-        style.borderStyle(BorderSide.BOTTOM, BorderStyle.THIN).borderColor(BorderSide.BOTTOM, GRID);
+    private StyleSetter edged(StyleSetter style, boolean first, boolean last, boolean heavy) {
+        style.borderStyle(BorderSide.BOTTOM, BorderStyle.THIN).borderColor(BorderSide.BOTTOM, grid);
+        if (fullGrid) {
+            style.borderStyle(BorderSide.TOP, BorderStyle.THIN).borderColor(BorderSide.TOP, grid);
+            style.borderStyle(BorderSide.LEFT, BorderStyle.THIN).borderColor(BorderSide.LEFT, first ? separator : grid);
+            style.borderStyle(BorderSide.RIGHT, BorderStyle.THIN).borderColor(BorderSide.RIGHT, last ? separator : grid);
+            return style;
+        }
         if (first) {
             style.borderStyle(BorderSide.LEFT, heavy ? BorderStyle.MEDIUM : BorderStyle.THIN)
-                    .borderColor(BorderSide.LEFT, SEPARATOR);
+                    .borderColor(BorderSide.LEFT, separator);
         }
         if (last) {
-            style.borderStyle(BorderSide.RIGHT, BorderStyle.THIN).borderColor(BorderSide.RIGHT, SEPARATOR);
+            style.borderStyle(BorderSide.RIGHT, BorderStyle.THIN).borderColor(BorderSide.RIGHT, separator);
         }
         return style;
     }
 
-    private static void page(Worksheet sheet) {
+    private void page() {
         sheet.setFitToPage(true);
         sheet.fitToWidth((short) 1);
         sheet.fitToHeight((short) 0);

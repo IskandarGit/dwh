@@ -57,4 +57,20 @@ public final class SbpReportErrors {
     public static ApiException nothingToExport() {
         return ApiException.validation("error.sbp.report_nothing_to_export", Map.of(), List.of());
     }
+
+    public static ApiException formatNameRequired() {
+        return ApiException.validation("error.sbp.report_format_name_required", Map.of(), List.of());
+    }
+
+    public static ApiException formatNameTooLong(int max) {
+        return ApiException.validation("error.sbp.report_format_name_too_long", Map.of("len", max), List.of());
+    }
+
+    public static ApiException formatNotFound() {
+        return ApiException.notFound(ErrorCode.NOT_FOUND, "error.sbp.report_format_not_found");
+    }
+
+    public static ApiException formatsLimit(int max) {
+        return ApiException.validation("error.sbp.report_formats_limit", Map.of("max", max), List.of());
+    }
 }

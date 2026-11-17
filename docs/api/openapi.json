@@ -143,6 +143,8 @@
   }, {
     "name" : "sbp-report-controller"
   }, {
+    "name" : "sbp-report-format-controller"
+  }, {
     "name" : "search-controller"
   }, {
     "name" : "search-management-controller"
@@ -16179,7 +16181,7 @@
         "tags" : [ "sbp-report-controller" ]
       },
       "post" : {
-        "description" : "Keeps a report of the person under a name: a new name makes a new report, a name the person already has a report under writes over that report and moves its revision on.",
+        "description" : "Keeps a report of the person under a name: a new name makes a new report, a name the person already has a report under writes over that report and moves its revision on. With the layout the report keeps what it changes over the format of the organization.",
         "operationId" : "save_1",
         "parameters" : [ {
           "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
@@ -16229,7 +16231,7 @@
     },
     "/api/v1/sbp/reports/excel" : {
       "get" : {
-        "description" : "The table of a report the screen has just counted, as an Excel file named after the report. The report is named by the token its count answered with; a token the server no longer keeps answers 404, and the screen counts the report again.",
+        "description" : "The table of a report the screen has just counted, as an Excel file named after the report. The report is named by the token its count answered with. The file is written in the format named by the token POST /excel/format answered with — the font, the sizes, the fills and the colours of the parts, the lines, the widths, the decimals; without it — in the format of the organization. The numbers of the file do not depend on the format. A token the server no longer keeps answers 404, and the screen counts the report again.",
         "operationId" : "excel",
         "parameters" : [ {
           "in" : "query",
@@ -16241,6 +16243,13 @@
         }, {
           "in" : "query",
           "name" : "name",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "format",
           "required" : false,
           "schema" : {
             "type" : "string"
@@ -16270,6 +16279,56 @@
           }
         },
         "summary" : "Download the table of a report",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/excel/format" : {
+      "post" : {
+        "description" : "Takes the format the screen shows a report in — the one of the organization with what the report changes over it, saved or not yet — and answers with a token that names it for a while; GET /excel with that token writes the file in that format. What the document does not say is taken from the standard format; what is out of place is left out.",
+        "operationId" : "excelFormat",
+        "parameters" : [ {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExcelFormatRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExcelFormatToken"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Hand over the format to download a report in",
         "tags" : [ "sbp-report-controller" ]
       }
     },
@@ -16328,6 +16387,185 @@
         },
         "summary" : "Tell what a cell of a report is made of",
         "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/formats" : {
+      "get" : {
+        "description" : "The formats that come with the program, the formats the organization saved (50 at most), the id of the format in force and whether the reader may change it. A format names the parts of a report — the title, the head, the total, the subtotals, a kind of values — never its cells, so it fits every report. ETag is the revision of the choice.",
+        "operationId" : "formats",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FormatsView"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Read the formats of reports",
+        "tags" : [ "sbp-report-format-controller" ]
+      },
+      "post" : {
+        "description" : "Keeps a format of the organization under a name and puts it in force for all its reports: a new name makes a new format, a name already taken writes over that format. What the document does not say is taken from the standard format; what is out of place is left out.",
+        "operationId" : "save_2",
+        "parameters" : [ {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FormatsView"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Save a format of reports",
+        "tags" : [ "sbp-report-format-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/formats/active" : {
+      "put" : {
+        "description" : "Puts a format of the program or a saved one in force for all the reports of the organization, with If-Match: the revision of the choice the person saw. A missing revision answers 428, a stale one 409.",
+        "operationId" : "choose",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChooseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FormatsView"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "The record changed since the revision named in If-Match"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "The change names no revision: send If-Match"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Choose the format in force",
+        "tags" : [ "sbp-report-format-controller" ]
       }
     },
     "/api/v1/sbp/reports/screen" : {
@@ -21370,6 +21608,14 @@
           }
         }
       },
+      "ChooseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          }
+        }
+      },
       "Col" : {
         "type" : "object",
         "properties" : {
@@ -23090,6 +23336,22 @@
         },
         "required" : [ "id", "revision" ]
       },
+      "ExcelFormatRequest" : {
+        "type" : "object",
+        "properties" : {
+          "format" : {
+            "$ref" : "#/components/schemas/Format"
+          }
+        }
+      },
+      "ExcelFormatToken" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
       "ExplainPart" : {
         "type" : "object",
         "properties" : {
@@ -24090,6 +24352,104 @@
           }
         }
       },
+      "Format" : {
+        "type" : "object",
+        "properties" : {
+          "align" : {
+            "type" : "string"
+          },
+          "dec" : {
+            "type" : "string"
+          },
+          "font" : {
+            "type" : "string"
+          },
+          "grid" : {
+            "type" : "string"
+          },
+          "gridColor" : {
+            "type" : "string"
+          },
+          "groups" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Paint"
+            }
+          },
+          "headAlign" : {
+            "type" : "string"
+          },
+          "kinds" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Paint"
+            }
+          },
+          "labelW" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Paint"
+            }
+          },
+          "measures" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Paint"
+            }
+          },
+          "negColor" : {
+            "type" : "string"
+          },
+          "parts" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Paint"
+            }
+          },
+          "repeat" : {
+            "type" : "boolean"
+          },
+          "rowH" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Paint"
+            }
+          },
+          "sepColor" : {
+            "type" : "string"
+          },
+          "showSub" : {
+            "type" : "boolean"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stickyTotal" : {
+            "type" : "boolean"
+          },
+          "titleSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "upper" : {
+            "type" : "boolean"
+          },
+          "wrap" : {
+            "type" : "boolean"
+          },
+          "wrapLabels" : {
+            "type" : "boolean"
+          },
+          "zeroColor" : {
+            "type" : "string"
+          }
+        }
+      },
       "FormatDraftRequest" : {
         "type" : "object",
         "properties" : {
@@ -24174,6 +24534,33 @@
           "version" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "FormatsView" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "string"
+          },
+          "canEdit" : {
+            "type" : "boolean"
+          },
+          "presets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PresetView"
+            }
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saved" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedView"
+            }
           }
         }
       },
@@ -27597,6 +27984,31 @@
           }
         }
       },
+      "Paint" : {
+        "type" : "object",
+        "properties" : {
+          "bold" : {
+            "type" : "boolean"
+          },
+          "color" : {
+            "type" : "string"
+          },
+          "dec" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fill" : {
+            "type" : "string"
+          },
+          "italic" : {
+            "type" : "boolean"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PairRequest" : {
         "type" : "object",
         "properties" : {
@@ -27725,6 +28137,17 @@
           "revision" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "PresetView" : {
+        "type" : "object",
+        "properties" : {
+          "format" : {
+            "$ref" : "#/components/schemas/Format"
+          },
+          "id" : {
+            "type" : "string"
           }
         }
       },
@@ -28785,6 +29208,9 @@
       "ReportView" : {
         "type" : "object",
         "properties" : {
+          "format" : {
+            "$ref" : "#/components/schemas/Format"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int64"
@@ -29093,11 +29519,28 @@
       "SaveRequest" : {
         "type" : "object",
         "properties" : {
+          "format" : {
+            "$ref" : "#/components/schemas/Format"
+          },
           "name" : {
             "type" : "string"
           },
           "spec" : {
             "$ref" : "#/components/schemas/Spec"
+          }
+        }
+      },
+      "SavedView" : {
+        "type" : "object",
+        "properties" : {
+          "format" : {
+            "$ref" : "#/components/schemas/Format"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -32730,6 +33173,12 @@
           "usedFileRows" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "valueKeys" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "values" : {
             "type" : "array",

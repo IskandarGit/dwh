@@ -433,6 +433,7 @@ final class SbpReportScreen {
                 result.cols(),
                 result.values(),
                 result.shortValues(),
+                SbpReportFormat.valueKeys(spec.values()),
                 result.kinds(),
                 result.firstPeriod(),
                 result.lastPeriod(),

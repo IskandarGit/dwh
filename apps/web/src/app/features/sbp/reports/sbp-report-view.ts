@@ -51,10 +51,13 @@ export function formatNumber(value: number, lang: string, decimals?: number): st
   return new Intl.NumberFormat(lang, options).format(roundTo(value, decimals ?? 2) + 0);
 }
 
-/** A cell of the table in words: a percent carries its sign, nothing is empty. */
-export function formatCell(kind: SbpValueKind, cell: number | null, decimals: number, lang: string): string {
+/**
+ * A cell of the table in words: a percent carries its sign, nothing is empty. `decimals` null — the number as it
+ * is, two decimals at most.
+ */
+export function formatCell(kind: SbpValueKind, cell: number | null, decimals: number | null, lang: string): string {
   if (cell === null || cell === undefined) return '';
-  return formatNumber(cell, lang, decimals) + (kind === 'pct' ? ' %' : '');
+  return formatNumber(cell, lang, decimals ?? undefined) + (kind === 'pct' ? ' %' : '');
 }
 
 /** The key of a cut names what is not set, empty, not in the book or has no period. */
@@ -120,4 +123,17 @@ export function totalText(source: SbpSourceView): SbpText {
 export function cellTitle(row: SbpTableRow, colLabel: string, totalWord: string): string {
   const head = row.kind === 'grand' ? totalWord : row.line.labels.filter(Boolean).join(' · ');
   return head + (colLabel ? ' · ' + colLabel : '');
+}
+
+/** Hands a file to the browser to save under the name given. */
+export function saveFile(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

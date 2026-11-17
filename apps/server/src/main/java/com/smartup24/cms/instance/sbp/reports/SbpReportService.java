@@ -12,6 +12,7 @@ import com.smartup24.cms.instance.md.service.MdUserService;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainPart;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Snapshot;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportRepository.Stored;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
@@ -38,7 +39,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Reports: counting one as it is laid out, telling what a cell is made of, writing the table to Excel, and keeping
  * the reports a person saves. A saved report is its owner's; shared with roles it opens for whoever holds one of
- * them, read only. Saving under a name the owner already has writes over that report.
+ * them, read only. Saving under a name the owner already has writes over that report. A report is shown and
+ * written to Excel in the format of the organization, with what the report itself changes laid over it.
  */
 @Service
 public class SbpReportService {
@@ -51,11 +53,13 @@ public class SbpReportService {
     public static final int PAGE_MAX = 100;
 
     private static final int KEPT_RESULTS = 32;
+    private static final int KEPT_FORMATS = 64;
     private static final int TOKEN_CHARS = 32;
     private static final String XLSX_TAIL = ".xlsx";
 
     private final SbpReportDataService data;
     private final SbpReportRepository reports;
+    private final SbpReportFormatService formats;
     private final MdI18nService i18n;
     private final MdUserService users;
     private final MdRoleService roles;
@@ -71,9 +75,18 @@ public class SbpReportService {
         }
     };
 
+    /** The formats handed over to download a table in, by their tokens. */
+    private final Map<String, Format> handed = new LinkedHashMap<>(KEPT_FORMATS, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Format> eldest) {
+            return size() > KEPT_FORMATS;
+        }
+    };
+
     public SbpReportService(
             SbpReportDataService data,
             SbpReportRepository reports,
+            SbpReportFormatService formats,
             MdI18nService i18n,
             MdUserService users,
             MdRoleService roles,
@@ -82,6 +95,7 @@ public class SbpReportService {
             ObjectMapper mapper) {
         this.data = data;
         this.reports = reports;
+        this.formats = formats;
         this.i18n = i18n;
         this.users = users;
         this.roles = roles;
@@ -107,9 +121,20 @@ public class SbpReportService {
      */
     public record ReportItem(long id, String name, boolean mine, boolean shared, String ownerName, Instant modifiedAt) {}
 
-    /** A saved report with its layout. */
+    /**
+     * A saved report with its layout.
+     *
+     * @param format what the report changes over the format of the organization; empty — nothing
+     */
     public record ReportView(
-            long id, String name, Spec spec, boolean mine, boolean shared, String ownerName, long revision) {}
+            long id,
+            String name,
+            Spec spec,
+            Format format,
+            boolean mine,
+            boolean shared,
+            String ownerName,
+            long revision) {}
 
     /** The roles a report is shared with, at a revision of the report. */
     public record Sharing(long revision, List<Long> roleIds) {}
@@ -140,17 +165,27 @@ public class SbpReportService {
     }
 
     /**
-     * The table of a counted report as an Excel file named after the report.
+     * The table of a counted report as an Excel file named after the report, in the format the screen shows it in.
      *
      * @param token the name the screen got with the counted report
+     * @param formatToken names the format handed over with {@link #keepFormat}; null — the format of the
+     *     organization as it is kept
      */
-    public Download excel(@Nullable String token, @Nullable String name) {
+    public Download excel(@Nullable String token, @Nullable String name, @Nullable String formatToken) {
         Counted report;
         synchronized (counted) {
             report = token == null ? null : counted.get(token);
         }
-        if (report == null) {
+        Format inForce;
+        synchronized (handed) {
+            inForce = formatToken == null || formatToken.isBlank() ? null : handed.get(formatToken);
+        }
+        // A token the server no longer keeps: the screen hands the format over and counts the report again.
+        if (report == null || (inForce == null && formatToken != null && !formatToken.isBlank())) {
             throw SbpReportErrors.countGone();
+        }
+        if (inForce == null) {
+            inForce = formats.inForce();
         }
         if (!report.result().ok()) {
             throw SbpReportErrors.nothingToExport();
@@ -159,15 +194,37 @@ public class SbpReportService {
         String named = name == null ? "" : name.strip();
         byte[] content = SbpReportExcel.write(
                 report.result(),
-                look(report.result(), report.spec(), texts),
+                look(report.result(), report.spec(), texts, inForce),
                 named.isEmpty() ? texts.of("ui.untitled") : named,
                 texts.of("excel.sheet"));
         String title = fileName(named);
         return new Download((title.isEmpty() ? texts.of("excel.file") : title) + XLSX_TAIL, content);
     }
 
-    /** A counted report laid out the standard way. */
+    /**
+     * Keeps the format the screen shows a report in for a while and names it: the table is then downloaded in it.
+     * What the document does not say is taken from the standard format.
+     */
+    public String keepFormat(@Nullable Format format) {
+        Format whole = SbpReportFormats.whole(SbpReportFormat.clean(format));
+        String token = token(mapper.writeValueAsString(whole));
+        synchronized (handed) {
+            handed.put(token, whole);
+        }
+        return token;
+    }
+
+    /** A counted report laid out in the standard format. */
     static SbpReportLook look(Result result, Spec spec, SbpReportTexts texts) {
+        return look(result, spec, texts, SbpReportFormats.standard());
+    }
+
+    /**
+     * A counted report laid out in a format.
+     *
+     * @param format the format in force, whole
+     */
+    static SbpReportLook look(Result result, Spec spec, SbpReportTexts texts, Format format) {
         List<Field> rows = spec.rows();
         List<Field> cols = spec.cols();
         return SbpReportLook.of(
@@ -175,7 +232,9 @@ public class SbpReportService {
                 rows == null ? 0 : rows.size(),
                 cols == null ? 0 : cols.size(),
                 !Boolean.FALSE.equals(spec.subRows()),
-                texts.of("total"));
+                texts.of("total"),
+                format,
+                SbpReportFormat.valueKeys(spec.values()));
     }
 
     private static String fileName(String name) {
@@ -238,8 +297,12 @@ public class SbpReportService {
         return view(reports.find(id, userId, rolesOf(userId)).orElseThrow(SbpReportErrors::notFound), userId);
     }
 
-    /** Saves a report of the person under a name: a new one, or over the one the person has under that name. */
-    public ReportView save(@Nullable String name, @Nullable Spec spec, long userId) {
+    /**
+     * Saves a report of the person under a name: a new one, or over the one the person has under that name.
+     *
+     * @param format what the report changes over the format of the organization; null or empty — nothing
+     */
+    public ReportView save(@Nullable String name, @Nullable Spec spec, @Nullable Format format, long userId) {
         String title = name == null ? "" : name.strip();
         if (title.isEmpty()) {
             throw SbpReportErrors.nameRequired();
@@ -248,8 +311,10 @@ public class SbpReportService {
             throw SbpReportErrors.nameTooLong(NAME_MAX);
         }
         Spec clean = SbpReportSpec.clean(spec);
+        Format own = SbpReportFormat.clean(format);
         String nameKey = title.toLowerCase(Locale.ROOT);
-        return inTransaction(userId, actor -> get(reports.save(userId, title, nameKey, clean), userId));
+        return inTransaction(
+                userId, actor -> get(reports.save(userId, title, nameKey, clean, own.empty() ? null : own), userId));
     }
 
     /** Removes a report; only its owner may. */
@@ -343,6 +408,7 @@ public class SbpReportService {
                 report.id(),
                 report.name(),
                 report.spec(),
+                report.format(),
                 report.ownerId() == userId,
                 report.shared(),
                 report.ownerName(),

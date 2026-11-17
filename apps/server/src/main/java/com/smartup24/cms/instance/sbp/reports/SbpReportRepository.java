@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,7 +13,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
-/** Reads and writes the saved reports and the roles they are shared with (migration V250). The service sets the transaction. */
+/**
+ * Reads and writes the saved reports and the roles they are shared with (migration V250); a report keeps what it
+ * changes over the format of the organization (migration V254). The service sets the transaction.
+ */
 @Repository
 public class SbpReportRepository {
 
@@ -23,7 +27,7 @@ public class SbpReportRepository {
     public static final String OWNER_SHARED = "shared";
 
     private static final String COLUMNS = """
-            r.id, r.owner_id, u.name as owner_name, r.name, r.spec, r.lock_version, r.modified_at,
+            r.id, r.owner_id, u.name as owner_name, r.name, r.spec, r.format, r.lock_version, r.modified_at,
             exists (select 1 from sbp_report_roles rr where rr.report_id = r.id) as shared
             """;
 
@@ -47,6 +51,7 @@ public class SbpReportRepository {
     /**
      * A saved report.
      *
+     * @param format what the report changes over the format of the organization; empty — nothing
      * @param shared the report is shared with at least one role
      */
     public record Stored(
@@ -55,6 +60,7 @@ public class SbpReportRepository {
             String ownerName,
             String name,
             Spec spec,
+            Format format,
             long revision,
             Instant modifiedAt,
             boolean shared) {}
@@ -112,13 +118,14 @@ public class SbpReportRepository {
      * the case of its letters. One statement, so two savings at once never meet.
      *
      * @param nameKey the name in lower case: the base lowers Latin letters only, so the service lowers the name
+     * @param format what the report changes over the format of the organization; null — nothing
      */
-    public long save(long ownerId, String name, String nameKey, Spec spec) {
+    public long save(long ownerId, String name, String nameKey, Spec spec, @Nullable Format format) {
         return jdbc.sql("""
-                        insert into sbp_reports (owner_id, name, name_key, spec)
-                        values (:ownerId, :name, :nameKey, cast(:spec as jsonb))
+                        insert into sbp_reports (owner_id, name, name_key, spec, format)
+                        values (:ownerId, :name, :nameKey, cast(:spec as jsonb), cast(:format as jsonb))
                         on conflict (owner_id, name_key) do update
-                        set name = excluded.name, spec = excluded.spec,
+                        set name = excluded.name, spec = excluded.spec, format = excluded.format,
                             lock_version = sbp_reports.lock_version + 1, modified_at = now()
                         returning id
                         """)
@@ -126,6 +133,7 @@ public class SbpReportRepository {
                 .param("name", name)
                 .param("nameKey", nameKey)
                 .param("spec", json.write(spec))
+                .param("format", format == null ? null : json.write(format))
                 .query(Long.class)
                 .single();
     }
@@ -203,12 +211,14 @@ public class SbpReportRepository {
     }
 
     private Stored map(ResultSet rs, int rowNum) throws SQLException {
+        String format = rs.getString("format");
         return new Stored(
                 rs.getLong("id"),
                 rs.getLong("owner_id"),
                 rs.getString("owner_name"),
                 rs.getString("name"),
                 SbpReportSpec.clean(json.read(rs.getString("spec"), Spec.class)),
+                format == null ? Format.EMPTY : SbpReportFormat.clean(json.read(format, Format.class)),
                 rs.getLong("lock_version"),
                 rs.getTimestamp("modified_at").toInstant(),
                 rs.getBoolean("shared"));

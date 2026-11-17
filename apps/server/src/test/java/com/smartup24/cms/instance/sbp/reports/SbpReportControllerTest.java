@@ -17,6 +17,8 @@ import com.smartup24.cms.instance.support.EmbeddedPostgresTest;
 import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,6 +31,7 @@ import org.dhatim.fastexcel.Worksheet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -161,6 +164,96 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 .getResponse();
         assertThat(gone.getStatus()).isEqualTo(404);
         assertThat((String) read(gone, "$.messageKey")).isEqualTo("error.sbp.report_count_gone");
+    }
+
+    @Test
+    @DisplayName("оформление: отчёт хранит свои правки поверх вида организации; Excel пишется в виде, отданном с экрана, числа те же; вида, которого сервер уже не помнит, — 404")
+    void keepsItsOwnFormatAndWritesExcelInTheFormatHandedOver(@TempDir Path folder) throws Exception {
+        Session admin = login(adminLogin);
+        long branches = loadedFile(admin);
+        Map<String, Object> spec = spec(String.valueOf(branches), "сони " + suffix);
+        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
+        String token = read(counted, "$.token");
+        assertThat((List<String>) read(counted, "$.table.valueKeys"))
+                .as("what a format names the value with")
+                .containsExactly("m:сони " + suffix + "|sum|1");
+
+        // A report keeps what it changes; what is out of place is left out; saved without it — it changes nothing.
+        String name = "TEST отчёт с видом " + suffix;
+        Map<String, Object> own = new LinkedHashMap<>();
+        own.put("rowH", 44);
+        own.put("font", "comic");
+        own.put("parts", Map.of("grand", Map.of("fill", "#E2F0D9"), "nowhere", Map.of("bold", true)));
+        var saved = send(admin, post(BASE), Map.of("name", name, "spec", spec, "format", own));
+        assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
+        long id = ((Number) read(saved, "$.id")).longValue();
+        var opened = sendGet(admin, BASE + "/" + id);
+        assertThat((Integer) read(opened, "$.format.rowH")).isEqualTo(44);
+        assertThat((Map<String, Object>) read(opened, "$.format.parts")).containsOnlyKeys("grand");
+        assertThat((Map<String, Object>) read(opened, "$.format.parts.grand")).isEqualTo(Map.of("fill", "#E2F0D9"));
+        assertThat((Map<String, Object>) read(opened, "$.format")).doesNotContainKeys("font", "size");
+        var plain = send(admin, post(BASE), Map.of("name", name, "spec", spec));
+        assertThat(plain.getStatus()).as(plain.getContentAsString()).isEqualTo(200);
+        assertThat((Map<String, Object>) read(sendGet(admin, BASE + "/" + id), "$.format")).isEmpty();
+
+        // Excel in the format of the organization, then in the format handed over from the screen.
+        SbpXlsxSheet usual = excel(admin, token, null, folder.resolve("usual.xlsx"));
+        Map<String, Object> shown = new LinkedHashMap<>();
+        shown.put("font", "times");
+        shown.put("size", 16);
+        shown.put("grid", "full");
+        shown.put("parts", Map.of("grand", Map.of("fill", "#FFF2CC", "italic", true)));
+        var handed = send(admin, post(BASE + "/excel/format"), Map.of("format", shown));
+        assertThat(handed.getStatus()).as(handed.getContentAsString()).isEqualTo(200);
+        String formatToken = read(handed, "$.token");
+        SbpXlsxSheet own16 = excel(admin, token, formatToken, folder.resolve("own.xlsx"));
+
+        // The name, the line of the periods and two rows of the head stand above the total.
+        String total = "A5";
+        assertThat(usual.cell(total).text()).isEqualTo("Итого");
+        assertThat(usual.cell(total).style().fill()).isEqualTo("DCE6F5");
+        assertThat(usual.cell(total).style().font()).isEqualTo("Calibri");
+        assertThat(usual.cell(total).style().size()).isEqualTo(10);
+        assertThat(own16.cell(total).text()).isEqualTo("Итого");
+        assertThat(own16.cell(total).style().fill()).isEqualTo("FFF2CC");
+        assertThat(own16.cell(total).style().italic()).isTrue();
+        assertThat(own16.cell(total).style().bold()).as("a part stands as it is said").isFalse();
+        assertThat(own16.cell(total).style().font()).isEqualTo("Times New Roman");
+        assertThat(own16.cell(total).style().size()).isEqualTo(12);
+        assertThat(own16.cell(total).style().top().style()).as("lines around every cell").isEqualTo("thin");
+        assertThat(own16.cell("B6").number()).isNotNull();
+        // The numbers of the file do not depend on the format.
+        usual.cells().forEach((ref, cell) -> assertThat(own16.cell(ref).number()).as(ref).isEqualTo(cell.number()));
+
+        // The same format handed over again is named the same; a token the server does not keep is refused.
+        assertThat((String) read(send(admin, post(BASE + "/excel/format"), Map.of("format", shown)), "$.token"))
+                .isEqualTo(formatToken);
+        var gone = mvc.perform(get(BASE + "/excel")
+                        .param("token", token)
+                        .param("format", "нет")
+                        .cookie(admin.session(), admin.csrf()))
+                .andReturn()
+                .getResponse();
+        assertThat(gone.getStatus()).isEqualTo(404);
+        assertThat((String) read(gone, "$.messageKey")).isEqualTo("error.sbp.report_count_gone");
+        // A reader hands a format over too: it changes nothing that is kept.
+        Session reader = login(readerLogin);
+        assertThat(send(reader, post(BASE + "/excel/format"), Map.of("format", shown)).getStatus()).isEqualTo(200);
+    }
+
+    private SbpXlsxSheet excel(Session session, String token, String format, Path file) throws Exception {
+        var request = get(BASE + "/excel").param("token", token).param("name", "TEST отчёт");
+        if (format != null) {
+            request.param("format", format);
+        }
+        var response = mvc.perform(request.cookie(session.session(), session.csrf()))
+                .andReturn()
+                .getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        assertThat(response.getContentType()).isEqualTo(XLSX);
+        Files.write(file, response.getContentAsByteArray());
+        return SbpXlsxSheet.read(file);
     }
 
     @Test
