@@ -156,6 +156,20 @@ describe('a report painted by a format', () => {
       'background-color:var(--bg-surface);color:var(--warning-text);font-weight:400;font-style:italic;',
     );
     expect(painted.cells[1][3]).toContain('background-color:var(--bg-app);');
+    // Letters of 16 for 13: the line under the name grows as much, the name keeps the size of the screen.
+    expect(painted.title).toBe('color:var(--text-main);font-weight:700;font-style:normal;');
+    expect(painted.sub).toBe('font-size:1rem;color:var(--text-muted);font-weight:400;font-style:normal;');
+  });
+
+  it('leaves the name of the report and the line under it in the sizes of the screen while the format asks for no other', () => {
+    const format = { ...aStandard(), repeat: true };
+
+    const painted = paintLook(look(format), format, aStandard());
+
+    expect(painted.mode).toBe('themed');
+    expect(painted.title).toBe('color:var(--text-main);font-weight:700;font-style:normal;');
+    expect(painted.sub).toBe('color:var(--text-muted);font-weight:400;font-style:normal;');
+    expect(paintLook(look(), { ...format, titleSize: 22 }, aStandard()).title).toContain('font-size:1.3026rem;');
   });
 
   it('draws a format with a colour of its own as a sheet: on white, in the exact colours', () => {
@@ -170,7 +184,9 @@ describe('a report painted by a format', () => {
     expect(painted.head[0][0]).toBe('background-color:#FFFFFF;color:#C00000;font-weight:600;font-style:normal;');
     expect(painted.labels[0]).toBe('background-color:#DAE3F3;color:#1F2A37;font-weight:600;font-style:normal;');
     expect(painted.cells[2][0]).toBe('background-color:#FFFFFF;color:#8A5A00;font-weight:400;font-style:italic;');
-    expect(painted.title).toContain('font-size:19px;color:#111827;font-weight:600;');
+    expect(painted.title).toContain('color:#111827;font-weight:700;');
+    expect(painted.title).not.toContain('font-size');
+    expect(painted.sub).toContain('font-size:0.9375rem;');
     expect(painted.showSub).toBe(true);
     expect(paintLook(look(), { ...format, showSub: false, stickyTotal: false }, aStandard())).toMatchObject({
       showSub: false,
