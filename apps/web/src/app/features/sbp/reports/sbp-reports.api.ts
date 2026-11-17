@@ -111,18 +111,32 @@ export interface SbpLine {
 
 export interface SbpCol {
   key: string;
+  /** The labels of its cuts, through a dot. */
   label: string;
+  /** The labels of its cuts, one for a cut; the total of the first cut has that cut alone, the total has none. */
+  labels: string[];
   sub: boolean;
 }
+
+/** The kind of a value: a number, a count, a ratio in percent, a ratio without percent. */
+export type SbpValueKind = 'num' | 'cnt' | 'pct' | 'ratio';
 
 export interface SbpTableView {
   /** Why there is no table: "no_loads", "no_values", "no_axes"; absent — there is one. */
   error?: string | null;
   rowHead: string;
+  /** The names of the fields of the rows, one for a field. */
+  rowHeads: string[];
   lines: SbpLine[];
   cols: SbpCol[];
   values: string[];
   shortValues: string[];
+  kinds: SbpValueKind[];
+  /** The earliest period of the entries in the report: "2026-01", else "2026-Q1", else "2026"; absent — none. */
+  firstPeriod?: string | null;
+  lastPeriod?: string | null;
+  /** The line under the name of the report: its periods in words, and that it is a running total. */
+  periodLine: string;
   warnings: string[];
   usedFileRows: number;
   loadedFileRows: number;

@@ -53,6 +53,7 @@ export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
   return {
     error: null,
     rowHead: 'District',
+    rowHeads: ['District'],
     lines: [
       {
         key: '__total',
@@ -86,11 +87,15 @@ export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
       },
     ],
     cols: [
-      { key: '2026-01', label: 'January 2026', sub: false },
-      { key: '__total', label: 'Total', sub: false },
+      { key: '2026-01', label: 'January 2026', labels: ['January 2026'], sub: false },
+      { key: '__total', label: 'Total', labels: [], sub: false },
     ],
     values: ['Plan', 'Fact', 'Fact / Plan, %'],
     shortValues: ['Plan', 'Fact', 'Fact / Plan, %'],
+    kinds: ['num', 'num', 'pct'],
+    firstPeriod: '2026-01',
+    lastPeriod: '2026-01',
+    periodLine: 'January 2026',
     warnings: [],
     usedFileRows: 12,
     loadedFileRows: 20,

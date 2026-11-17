@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  arrangeRows,
-  cellTitle,
-  columnTints,
-  formatCell,
-  formatNumber,
-  sourceHint,
-  totalText,
-} from './sbp-report-view';
+import { arrangeRows, cellTitle, formatCell, formatNumber, roundTo, sourceHint, totalText } from './sbp-report-view';
 import { SEP, aSource, aSpec, aTable } from './sbp-reports-testing';
 
 describe('the look of a counted report', () => {
@@ -16,16 +8,27 @@ describe('the look of a counted report', () => {
     expect(formatNumber(0, 'ru')).toBe('0');
   });
 
-  it('rounds a number to hundredths the way the file for Excel does', () => {
-    // 9501.675 is kept a hair under the half: the file writes 9501.67, and so does the screen.
-    expect(formatNumber(9501.675, 'ru').replace(/\s/g, ' ')).toBe('9 501,67');
+  it('rounds a number the way Excel shows it: a half goes away from zero', () => {
+    // 49.525 and 9501.675 are kept a hair under the half; Excel takes fifteen digits of them and rounds up.
+    expect(roundTo(49.525, 2)).toBe(49.53);
+    expect(roundTo(-49.525, 2)).toBe(-49.53);
+    expect(roundTo(1.005, 2)).toBe(1.01);
+    expect(roundTo(2.5, 0)).toBe(3);
+    expect(roundTo(1e21, 2)).toBe(1e21);
+    expect(formatNumber(9501.675, 'ru').replace(/\s/g, ' ')).toBe('9 501,68');
     expect(formatNumber(-0.004, 'ru')).toBe('0');
   });
 
+  it('writes a number with as many decimals as its column has', () => {
+    expect(formatNumber(1234, 'ru', 2).replace(/\s/g, ' ')).toBe('1 234,00');
+    expect(formatNumber(1234.4, 'ru', 0).replace(/\s/g, ' ')).toBe('1 234');
+  });
+
   it('shows nothing for no value, the percent sign for a ratio in percent', () => {
-    expect(formatCell({ t: 'measure', name: 'Plan' }, null, 'ru')).toBe('');
-    expect(formatCell({ t: 'ratio', a: 1, b: 0, pct: true }, 97.619, 'ru')).toBe('97,62 %');
-    expect(formatCell({ t: 'ratio', a: 1, b: 0, pct: false }, 0.5, 'ru')).toBe('0,5');
+    expect(formatCell('num', null, 2, 'ru')).toBe('');
+    expect(formatCell('pct', 97.65, 1, 'ru')).toBe('97,7 %');
+    expect(formatCell('ratio', 0.5, 2, 'ru')).toBe('0,50');
+    expect(formatCell('cnt', 12, 0, 'ru')).toBe('12');
   });
 
   it('puts the total first and the rows after it when the rows have one cut', () => {
@@ -42,7 +45,7 @@ describe('the look of a counted report', () => {
         { key: 'A' + SEP + '2', kind: 'row', labels: ['Bank A', 'Branch 2'], miss: false, cells: [[2]] },
         { key: 'A' + SEP + '__sub', kind: 'sub', labels: ['Total: Bank A', ''], miss: false, cells: [[3]] },
       ],
-      cols: [{ key: '__total', label: '', sub: false }],
+      cols: [{ key: '__total', label: '', labels: [], sub: false }],
     });
     const spec = aSpec({
       rows: [
@@ -62,16 +65,33 @@ describe('the look of a counted report', () => {
     expect(flat.map((row) => row.kind)).toEqual(['grand', 'plain', 'plain']);
   });
 
-  it('tints the columns in turn and leaves the totals without a tint', () => {
+  it('marks a group of what is not set by the key of the group, not by its first row', () => {
     const table = aTable({
-      cols: [
-        { key: 'a', label: 'A', sub: false },
-        { key: 'b', label: 'B', sub: false },
-        { key: 'x' + SEP + '__sub', label: 'Total: X', sub: true },
-        { key: '__total', label: 'Total', sub: false },
+      lines: [
+        { key: '__total', kind: 'total', labels: ['Total', ''], miss: false, cells: [[3]] },
+        { key: '__unset' + SEP + '1', kind: 'row', labels: ['(not set)', 'Branch 1'], miss: true, cells: [[1]] },
+        { key: '__unset' + SEP + '__sub', kind: 'sub', labels: ['Total: (not set)', ''], miss: false, cells: [[1]] },
+        { key: 'A' + SEP + '__empty', kind: 'row', labels: ['Bank A', '(empty)'], miss: true, cells: [[2]] },
+        { key: 'A' + SEP + '__sub', kind: 'sub', labels: ['Total: Bank A', ''], miss: false, cells: [[2]] },
       ],
+      cols: [{ key: '__total', label: '', labels: [], sub: false }],
     });
-    expect(columnTints(table)).toEqual([1, 2, 0, 0]);
+    const spec = aSpec({
+      rows: [
+        { t: 'level', dim: '2' },
+        { t: 'level', dim: '3' },
+      ],
+      cols: [],
+    });
+
+    const rows = arrangeRows(table, spec);
+    expect(rows.map((row) => row.kind + ':' + row.miss)).toEqual([
+      'grand:false',
+      'group:true',
+      'nested:true',
+      'group:false',
+      'nested:true',
+    ]);
   });
 
   it('tells how a load took part: counted, filtered, or left out for another cut of its sheet', () => {

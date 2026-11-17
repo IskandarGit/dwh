@@ -428,10 +428,15 @@ final class SbpReportScreen {
         return new TableView(
                 result.error(),
                 String.join(DOT, head),
+                head,
                 result.lines(),
                 result.cols(),
                 result.values(),
                 result.shortValues(),
+                result.kinds(),
+                result.firstPeriod(),
+                result.lastPeriod(),
+                result.periodLine(),
                 result.warnings(),
                 result.usedFileRows(),
                 result.loadedFileRows());

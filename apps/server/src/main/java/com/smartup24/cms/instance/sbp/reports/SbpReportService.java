@@ -155,18 +155,27 @@ public class SbpReportService {
         if (!report.result().ok()) {
             throw SbpReportErrors.nothingToExport();
         }
-        List<String> rowFields = new ArrayList<>();
-        List<Field> rows = report.spec().rows();
-        if (rows != null) {
-            synchronized (report.builder()) {
-                for (Field field : rows) {
-                    rowFields.add(report.builder().fieldName(field.t(), field.dim(), null));
-                }
-            }
-        }
-        byte[] content = SbpReportExcel.write(report.result(), rowFields, report.texts().of("excel.sheet"));
-        String title = name == null || name.isBlank() ? "" : fileName(name.strip());
-        return new Download((title.isEmpty() ? report.texts().of("excel.file") : title) + XLSX_TAIL, content);
+        SbpReportTexts texts = report.texts();
+        String named = name == null ? "" : name.strip();
+        byte[] content = SbpReportExcel.write(
+                report.result(),
+                look(report.result(), report.spec(), texts),
+                named.isEmpty() ? texts.of("ui.untitled") : named,
+                texts.of("excel.sheet"));
+        String title = fileName(named);
+        return new Download((title.isEmpty() ? texts.of("excel.file") : title) + XLSX_TAIL, content);
+    }
+
+    /** A counted report laid out the standard way. */
+    static SbpReportLook look(Result result, Spec spec, SbpReportTexts texts) {
+        List<Field> rows = spec.rows();
+        List<Field> cols = spec.cols();
+        return SbpReportLook.of(
+                result,
+                rows == null ? 0 : rows.size(),
+                cols == null ? 0 : cols.size(),
+                !Boolean.FALSE.equals(spec.subRows()),
+                texts.of("total"));
     }
 
     private static String fileName(String name) {

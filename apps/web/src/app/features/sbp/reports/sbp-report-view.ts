@@ -1,10 +1,10 @@
-import { SbpLine, SbpReportSpec, SbpSourceView, SbpSpecValue, SbpTableView } from './sbp-reports.api';
+import { SbpLine, SbpReportSpec, SbpSourceView, SbpTableView, SbpValueKind } from './sbp-reports.api';
 
 /** What parts the keys of a row are joined with. */
 const SEP = '\u0001';
 
-/** How many tints the groups of columns go through. */
-const TINTS = 4;
+/** How many digits Excel keeps of a number. */
+const DIGITS = 15;
 
 /** A text of the dictionary with what is put into it. */
 export interface SbpText {
@@ -26,20 +26,40 @@ export interface SbpTableRow {
 }
 
 /**
- * A number as the language of the reader writes it, two decimals at most: "1 234,56".
- *
- * The number is rounded to hundredths first, the way the file for Excel rounds it: the screen and the file never
- * differ in the last digit. Adding zero turns "minus zero" into zero.
+ * A number rounded the way Excel shows it with so many decimals: taken to the fifteen digits Excel keeps, and a
+ * half goes away from zero — 49.525 is 49.53. The screen and the file never differ in the last digit.
  */
-export function formatNumber(value: number, lang: string): string {
-  return new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100 + 0);
+export function roundTo(value: number, decimals: number): number {
+  if (Math.abs(value) < 1e-9) return 0;
+  // A number of fifteen digits and more has no decimals left to round.
+  if (Math.abs(value) >= 1e15) return value;
+  const kept = Math.abs(Number(value.toPrecision(DIGITS)));
+  const rounded = Number(`${Math.round(Number(`${kept}e${decimals}`))}e-${decimals}`);
+  const size = Number.isFinite(rounded) ? rounded : Math.round(kept * 10 ** decimals) / 10 ** decimals;
+  return value < 0 ? -size : size;
 }
 
-/** A cell of the table in words: a ratio in percent carries its sign, a count is whole, nothing is empty. */
-export function formatCell(value: SbpSpecValue | undefined, cell: number | null, lang: string): string {
+/**
+ * A number as the language of the reader writes it: "1 234,56". With `decimals` it has exactly so many; without —
+ * two at most.
+ */
+export function formatNumber(value: number, lang: string, decimals?: number): string {
+  const options =
+    decimals === undefined
+      ? { maximumFractionDigits: 2 }
+      : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+  return new Intl.NumberFormat(lang, options).format(roundTo(value, decimals ?? 2) + 0);
+}
+
+/** A cell of the table in words: a percent carries its sign, nothing is empty. */
+export function formatCell(kind: SbpValueKind, cell: number | null, decimals: number, lang: string): string {
   if (cell === null || cell === undefined) return '';
-  if (value?.t === 'ratio') return formatNumber(cell, lang) + (value.pct ? ' %' : '');
-  return formatNumber(cell, lang);
+  return formatNumber(cell, lang, decimals) + (kind === 'pct' ? ' %' : '');
+}
+
+/** The key of a cut names what is not set, empty, not in the book or has no period. */
+function isMissKey(key: string): boolean {
+  return key === '__unset' || key === '__empty' || key === '__none' || key.startsWith('__missing:');
 }
 
 /**
@@ -66,17 +86,11 @@ export function arrangeRows(table: SbpTableView, spec: SbpReportSpec): SbpTableR
     if (group !== lastGroup) {
       lastGroup = group;
       const sub = subs.get(group + SEP + '__sub');
-      if (sub) rows.push({ kind: 'group', labels: [line.labels[0]], miss: line.miss, line: sub });
+      if (sub) rows.push({ kind: 'group', labels: [line.labels[0]], miss: isMissKey(group), line: sub });
     }
     rows.push({ kind: 'nested', labels: line.labels.slice(1), miss: line.miss, line });
   }
   return rows;
-}
-
-/** The tint of every column of the table: the totals have none, the others go through the tints in turn. */
-export function columnTints(table: SbpTableView): number[] {
-  let next = 0;
-  return table.cols.map((col) => (col.key === '__total' || col.sub ? 0 : (next++ % TINTS) + 1));
 }
 
 /** How a load took part in the report, in a few words. */

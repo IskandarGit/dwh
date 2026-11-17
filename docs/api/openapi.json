@@ -21379,6 +21379,12 @@
           "label" : {
             "type" : "string"
           },
+          "labels" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "sub" : {
             "type" : "boolean"
           }
@@ -32681,6 +32687,18 @@
           "error" : {
             "type" : "string"
           },
+          "firstPeriod" : {
+            "type" : "string"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "lastPeriod" : {
+            "type" : "string"
+          },
           "lines" : {
             "type" : "array",
             "items" : {
@@ -32691,8 +32709,17 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "periodLine" : {
+            "type" : "string"
+          },
           "rowHead" : {
             "type" : "string"
+          },
+          "rowHeads" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "shortValues" : {
             "type" : "array",

@@ -65,18 +65,30 @@ public final class SbpReportViews {
      *
      * @param error why there is no table: "no_loads", "no_values", "no_axes"; null — there is one
      * @param rowHead the names of the fields of the rows, through a dot
+     * @param rowHeads the names of the fields of the rows, one for a field
      * @param values the names of the values, in full
      * @param shortValues the names of the values as the head of the table shows them
+     * @param kinds the kind of every value: "num" — a number, "cnt" — a count, "pct" — a ratio in percent, "ratio" —
+     *     a ratio without percent
+     * @param firstPeriod the earliest period of the entries in the report: "2026-01", else "2026-Q1", else "2026";
+     *     null — no entry has a period
+     * @param lastPeriod the latest one, written the same way
+     * @param periodLine the line under the name of the report: its periods in words, and that it is a running total
      * @param usedFileRows how many rows of the files are in the report
      * @param loadedFileRows how many rows of the files are loaded
      */
     public record TableView(
             @Nullable String error,
             String rowHead,
+            List<String> rowHeads,
             List<Line> lines,
             List<Col> cols,
             List<String> values,
             List<String> shortValues,
+            List<String> kinds,
+            @Nullable String firstPeriod,
+            @Nullable String lastPeriod,
+            String periodLine,
             List<String> warnings,
             int usedFileRows,
             int loadedFileRows) {}

@@ -281,22 +281,39 @@
   font-size: 0.8125rem;
 }
 
-/* --- the table: as the pivot table of the platform's reports */
+/* --- the table: the standard look of a report, one for every report */
 .sbp-rpt-report .sbp-section__head {
   justify-content: space-between;
+  align-items: flex-start;
 }
 
+.sbp-rpt-report__names {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+/* The periods of the data, under the name of the report. */
+.sbp-rpt-report__period {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* In the whole window the card keeps its head and scrolls the table alone, so the head of the table stays in place. */
 .sbp-rpt-report--full {
   position: fixed;
   inset: 0;
   z-index: 1000;
   border-radius: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .sbp-rpt-report--full .sbp-rpt-wrap {
   max-height: none;
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .sbp-rpt-warnings {
@@ -316,8 +333,9 @@
   outline-offset: 2px;
 }
 
+/* Every column has the width its numbers need, so the table is as wide as its columns, not as its window. */
 .sbp-rpt-table {
-  width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 13px;
@@ -325,43 +343,36 @@
 
 .sbp-rpt-table th,
 .sbp-rpt-table td {
-  padding: 6px 10px;
+  height: 30px;
+  padding: 0 10px;
+  overflow: hidden;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
   text-align: left;
+  text-overflow: ellipsis;
+  text-transform: none;
   white-space: nowrap;
 }
 
-.sbp-rpt-table thead {
+/* The head: its names are wrapped by words, and every row of it stays in place (its place is set by the script). */
+.sbp-rpt-table thead th {
   position: sticky;
   top: 0;
-  z-index: 2;
-}
-
-.sbp-rpt-table thead th {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-/* The label of a row is data: it reads as the cells of the tables of the application do, not as a head. */
-.sbp-rpt-table tbody th {
-  font-size: 13px;
-  letter-spacing: 0;
-  text-transform: none;
+  z-index: 4;
+  height: auto;
+  padding: 6px 10px;
+  background-color: var(--bg-hover);
   color: var(--text-main);
-}
-
-.sbp-rpt-table .sbp-rpt-table__lbl {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  font-weight: 500;
-  border-right: 1px solid var(--border-color);
-}
-
-.sbp-rpt-table thead .sbp-rpt-table__lbl {
-  z-index: 3;
-  vertical-align: bottom;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  vertical-align: middle;
+  white-space: normal;
 }
 
 .sbp-rpt-table .num {
@@ -369,48 +380,93 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sbp-rpt-table__measure {
-  font-size: 12px;
+.sbp-rpt-table thead .sbp-rpt-table__grp {
+  text-align: center;
 }
 
-/* The first value of a column of the table starts a group: a line parts the groups. */
-.sbp-rpt-table .sbp-rpt-table__first {
-  border-left: 1px solid var(--border-color);
+/* A cut of the columns that has cuts under it: its name stays in sight while its columns scroll. */
+.sbp-rpt-table thead .sbp-rpt-table__grp--upper {
+  overflow: visible;
+  text-align: left;
 }
 
-.sbp-rpt-table .sbp-rpt-table__total,
-.sbp-rpt-table__grand th,
-.sbp-rpt-table__grand td,
-.sbp-rpt-table__group th,
-.sbp-rpt-table__group td {
-  font-weight: 600;
+.sbp-rpt-table__upper {
+  position: sticky;
+  left: var(--sbp-rpt-upper, 0);
+  display: inline-block;
 }
 
-.sbp-rpt-table__grand th,
-.sbp-rpt-table__grand td {
-  border-bottom: 2px solid var(--border-color);
+/* The labels of the rows: the ones in place stay at the left edge (their place is set by the script). */
+.sbp-rpt-table .sbp-rpt-table__stuck {
+  position: sticky;
+  z-index: 2;
 }
 
-.sbp-rpt-table__group th,
-.sbp-rpt-table__group td {
-  background: var(--bg-hover);
+.sbp-rpt-table thead .sbp-rpt-table__stuck {
+  z-index: 6;
+}
+
+.sbp-rpt-table .sbp-rpt-table__lbl--last {
+  border-right: 1px solid var(--border-color);
 }
 
 .sbp-rpt-table .sbp-rpt-table__lbl--nested {
-  padding-left: 1.75rem;
+  padding-left: 28px;
 }
 
-.sbp-rpt-table__miss th,
-.sbp-rpt-table__miss .sbp-rpt-table__lbl2 {
+/* The first value of a column of the table starts a group: a line parts the groups, a heavier one — the first cuts. */
+.sbp-rpt-table .sbp-rpt-table__sep {
+  border-left: 1px solid var(--border-color);
+}
+
+.sbp-rpt-table .sbp-rpt-table__sep--heavy {
+  border-left-width: 2px;
+}
+
+/* The columns of a total and of a subtotal. */
+.sbp-rpt-table tbody .sbp-rpt-table__totalcol {
+  background-color: var(--bg-app);
+  font-weight: 600;
+}
+
+/* A group of rows: its name and its subtotal. */
+.sbp-rpt-table .sbp-rpt-table__group th,
+.sbp-rpt-table .sbp-rpt-table__group td {
+  background-color: var(--bg-hover);
+  font-weight: 600;
+}
+
+/* The total stays in place under the head. */
+.sbp-rpt-table .sbp-rpt-table__grand th,
+.sbp-rpt-table .sbp-rpt-table__grand td {
+  position: sticky;
+  top: var(--sbp-rpt-head, 0);
+  z-index: 3;
+  background-color: var(--primary-subtle);
+  font-weight: 600;
+}
+
+.sbp-rpt-table .sbp-rpt-table__grand .sbp-rpt-table__stuck {
+  z-index: 5;
+}
+
+/* A row of what is not set, empty or not in the book. */
+.sbp-rpt-table .sbp-rpt-table__miss th,
+.sbp-rpt-table .sbp-rpt-table__miss td {
   color: var(--warning-text);
+  font-style: italic;
 }
 
-.sbp-rpt-table__zero {
+.sbp-rpt-table .sbp-rpt-table__zero {
   color: var(--text-light);
 }
 
-.sbp-rpt-table__pct {
-  font-style: italic;
+.sbp-rpt-table .sbp-rpt-table__miss .sbp-rpt-table__zero {
+  color: var(--warning-text);
+}
+
+.sbp-rpt-table tbody .sbp-rpt-table__neg {
+  color: var(--danger-text);
 }
 
 /* A number of the table is a button that looks like the number it is. */
@@ -431,7 +487,7 @@
 
 .sbp-rpt-table__cell:focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: -1px;
 }
 
 /* --- where the data is from */

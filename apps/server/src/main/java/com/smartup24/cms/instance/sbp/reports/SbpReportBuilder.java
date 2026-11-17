@@ -47,6 +47,13 @@ final class SbpReportBuilder {
     /** How many entries of a cell are kept to show what it is made of. */
     static final int MAX_IDS = 300;
 
+    /** The kinds of a value: a number, a count, a ratio in percent, a ratio without percent. */
+    static final String KIND_NUMBER = "num";
+
+    static final String KIND_COUNT = "cnt";
+    static final String KIND_PERCENT = "pct";
+    static final String KIND_RATIO = "ratio";
+
     static final String ERROR_NO_LOADS = "no_loads";
     static final String ERROR_NO_VALUES = "no_values";
     static final String ERROR_NO_AXES = "no_axes";
@@ -107,8 +114,15 @@ final class SbpReportBuilder {
      */
     record Line(String key, String kind, List<String> labels, boolean miss, List<List<@Nullable Double>> cells) {}
 
-    /** A column of the table; {@code sub} — the total of the first cut of the columns. */
-    record Col(String key, String label, boolean sub) {}
+    /**
+     * A column of the table.
+     *
+     * @param label the labels of its cuts, through a dot
+     * @param labels the labels of its cuts, one for a cut: the total of the first cut has the label of that cut alone,
+     *     the total of the columns has none
+     * @param sub the total of the first cut of the columns
+     */
+    record Col(String key, String label, List<String> labels, boolean sub) {}
 
     /** How a load took part in the report. */
     static final class Use {
@@ -137,6 +151,12 @@ final class SbpReportBuilder {
      * @param error why there is no table: one of the {@code ERROR_*}; null — there is one
      * @param values the names of the values, in full
      * @param shortValues the names of the values as the head of the table shows them
+     * @param kinds the kind of every value: one of the {@code KIND_*}
+     * @param rowHeads the names of the fields of the rows, one for a field
+     * @param firstPeriod the earliest period of the counted entries: "2026-01", else "2026-Q1", else "2026" — by the
+     *     finest step the entries have; null — no entry has a period
+     * @param lastPeriod the latest one, written the same way
+     * @param periodLine the two in words, and that the report is a running total; empty — nothing to say
      * @param cells what every cell is counted from: by the key of the row, by the key of the column
      */
     record Result(
@@ -146,6 +166,11 @@ final class SbpReportBuilder {
             List<Col> cols,
             List<String> values,
             List<String> shortValues,
+            List<String> kinds,
+            List<String> rowHeads,
+            @Nullable String firstPeriod,
+            @Nullable String lastPeriod,
+            String periodLine,
             Map<String, Map<String, Acc[]>> cells,
             int lentaRows,
             int used,
@@ -158,7 +183,9 @@ final class SbpReportBuilder {
         }
 
         static Result failed(String error) {
-            return new Result(error, List.of(), List.of(), List.of(), List.of(), List.of(), Map.of(), 0, 0, 0, 0, List.of());
+            List<String> none = List.of();
+            return new Result(
+                    error, List.of(), List.of(), List.of(), none, none, none, none, null, null, "", Map.of(), 0, 0, 0, 0, none);
         }
     }
 
@@ -265,17 +292,21 @@ final class SbpReportBuilder {
         List<Col> colsOut = new ArrayList<>();
         for (int index = 0; index < colList.size(); index++) {
             RowKey col = colList.get(index);
-            colsOut.add(new Col(col.key, String.join(" · ", labels(col)), false));
+            List<String> colLabels = labels(col);
+            colsOut.add(new Col(col.key, String.join(" · ", colLabels), colLabels, false));
             if (subCols && cols.size() > 1) {
                 RowKey next = index + 1 < colList.size() ? colList.get(index + 1) : null;
                 Part first = col.parts.getFirst();
                 if (next == null || !next.parts.getFirst().key().equals(first.key())) {
                     colsOut.add(new Col(
-                            first.key() + SEP + SUB, texts.fill("total_of", Map.of("name", first.label())), true));
+                            first.key() + SEP + SUB,
+                            texts.fill("total_of", Map.of("name", first.label())),
+                            List.of(first.label()),
+                            true));
                 }
             }
         }
-        colsOut.add(new Col(TOTAL, cols.isEmpty() ? "" : texts.of("total"), false));
+        colsOut.add(new Col(TOTAL, cols.isEmpty() ? "" : texts.of("total"), List.of(), false));
 
         List<Line> lines = new ArrayList<>();
         for (LineHead head : heads) {
@@ -307,6 +338,11 @@ final class SbpReportBuilder {
                 colsOut,
                 values.stream().map(this::valueName).toList(),
                 values.stream().map(this::shortName).toList(),
+                values.stream().map(SbpReportBuilder::kindOf).toList(),
+                rows.stream().map(field -> fieldName(field.t(), field.dim(), null)).toList(),
+                counting.span.first(),
+                counting.span.last(),
+                periodLine(counting.span, counting.periodShown()),
                 counting.cells,
                 lenta.rows.size(),
                 used,
@@ -399,6 +435,104 @@ final class SbpReportBuilder {
             return valueName(value);
         }
         return part(value.a(), false) + " / " + part(value.b(), false) + (value.percent() ? ", %" : "");
+    }
+
+    /** The key of a cut names what is not set, empty, not in the book or has no period. */
+    static boolean missKey(String key) {
+        return key.equals(UNSET_KEY)
+                || key.equals(EMPTY_KEY)
+                || key.equals(SbpLenta.NONE_KEY)
+                || key.startsWith(MISSING_KEY);
+    }
+
+    /**
+     * The kind of a value: a ratio is a percent or a plain ratio; a count over a cut, a count of rows and a count of
+     * different values are counts; every other value is a number.
+     */
+    static String kindOf(Value value) {
+        if (SbpReportSpec.T_RATIO.equals(value.t())) {
+            return value.percent() ? KIND_PERCENT : KIND_RATIO;
+        }
+        boolean counted = SbpReportSpec.AGG_COUNT.equals(value.agg()) || SbpReportSpec.AGG_UNIQ.equals(value.agg());
+        return SbpReportSpec.T_LEVEL.equals(value.t()) || counted ? KIND_COUNT : KIND_NUMBER;
+    }
+
+    /**
+     * The periods of the counted entries, from the earliest to the latest, by the finest step they have: months when
+     * any entry names a month (an entry of a whole quarter or year neither narrows nor widens them), else quarters,
+     * else years.
+     */
+    static final class Span {
+        private static final int GRAINS = 3;
+        private final @Nullable String[] first = new String[GRAINS];
+        private final @Nullable String[] last = new String[GRAINS];
+
+        void take(@Nullable Period period) {
+            if (period == null) {
+                return;
+            }
+            int grain = period.m() > 0 ? 0 : period.q() > 0 ? 1 : 2;
+            String key = period.key();
+            String low = first[grain];
+            String high = last[grain];
+            if (low == null || key.compareTo(low) < 0) {
+                first[grain] = key;
+            }
+            if (high == null || key.compareTo(high) > 0) {
+                last[grain] = key;
+            }
+        }
+
+        @Nullable String first() {
+            return finest(first);
+        }
+
+        @Nullable String last() {
+            return finest(last);
+        }
+
+        private static @Nullable String finest(@Nullable String[] keys) {
+            for (String key : keys) {
+                if (key != null) {
+                    return key;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** The line under the name of a report: "January–June 2026", and that the report is a running total. */
+    private String periodLine(Span span, boolean periodShown) {
+        String first = span.first();
+        String last = span.last();
+        String range = first == null || last == null ? "" : rangeText(first, last);
+        if (!ytd || !periodShown) {
+            return range;
+        }
+        String running = texts.of("kind.ytd");
+        return range.isEmpty() ? running : range + " · " + running;
+    }
+
+    private String rangeText(String first, String last) {
+        String firstYear = first.substring(0, YEAR_CHARS);
+        String lastYear = last.substring(0, YEAR_CHARS);
+        if (first.length() == YEAR_CHARS) {
+            return first.equals(last) ? first : first + "–" + last;
+        }
+        if (first.charAt(MONTH_FROM) == 'Q') {
+            String from = quarterLabel("period.quarter", first.charAt(MONTH_FROM + 1) - '0', Integer.parseInt(firstYear));
+            String to = quarterLabel("period.quarter", last.charAt(MONTH_FROM + 1) - '0', Integer.parseInt(lastYear));
+            return first.equals(last) ? from : from + " – " + to;
+        }
+        int fromMonth = Integer.parseInt(first.substring(MONTH_FROM));
+        int toMonth = Integer.parseInt(last.substring(MONTH_FROM));
+        if (first.equals(last)) {
+            return texts.month(fromMonth) + " " + firstYear;
+        }
+        if (firstYear.equals(lastYear)) {
+            return texts.month(fromMonth) + "–" + texts.monthInside(toMonth) + " " + firstYear;
+        }
+        return texts.month(fromMonth) + " " + firstYear + " – " + texts.monthInside(toMonth) + " " + lastYear;
     }
 
     private String part(@Nullable Integer at, boolean full) {
@@ -726,6 +860,7 @@ final class SbpReportBuilder {
         final Map<String, Map<String, Acc[]>> cells = new HashMap<>();
         final Map<String, RowKey> rowKeys = new LinkedHashMap<>();
         final Map<String, RowKey> colKeys = new LinkedHashMap<>();
+        final Span span = new Span();
 
         private final SbpLenta lenta;
         private final Map<Long, Use> byLoad;
@@ -745,6 +880,11 @@ final class SbpReportBuilder {
         Counting(SbpLenta lenta, Map<Long, Use> byLoad) {
             this.lenta = lenta;
             this.byLoad = byLoad;
+        }
+
+        /** The period lies on the rows or on the columns of the report. */
+        boolean periodShown() {
+            return rowPeriodAt >= 0 || colPeriodAt >= 0;
         }
 
         private int periodAt(List<Field> fields) {
@@ -801,6 +941,7 @@ final class SbpReportBuilder {
                 List<Part> colParts = parts(cols, levelParts(entry, use, false), entry);
                 use.used++;
                 use.usedRows.add(entry.k.n);
+                span.take(lenta.periodOf(entry));
                 // With a running total an entry goes to several months, and still counts once in every total
                 // that stands above the months: the keys are gathered without repeats.
                 Set<String> rks = new LinkedHashSet<>();

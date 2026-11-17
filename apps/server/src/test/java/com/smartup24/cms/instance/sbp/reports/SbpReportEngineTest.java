@@ -557,15 +557,17 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("таблица уходит в Excel: шапка в две строки, итог и числа с двумя знаками")
+    @DisplayName("таблица уходит в Excel: название и период сверху, шапка в две строки, под ней итог и строки")
     void excel() throws Exception {
         Spec spec = spec(List.of(level(DIM_BRANCH)), List.of(period()), List.of(measure(PLAN_MEASURE)), List.of());
         Result result = build(List.of(plan), spec);
-        byte[] file = SbpReportExcel.write(result, List.of("Отделение (TEST)"), "Свод");
+        SbpReportLook look = SbpReportService.look(result, SbpReportSpec.clean(spec), TEXTS);
+        byte[] file = SbpReportExcel.write(result, look, "TEST свод", "Свод");
 
         Path saved = folder.resolve("TEST свод.xlsx");
         Files.write(saved, file);
-        var read = SbpReportFixtures.read(saved, "Свод", new Header(0, 1, 0), Map.of(), books);
+        // The name and the line of periods take two rows; the head of the table starts in the third.
+        var read = SbpReportFixtures.read(saved, "Свод", new Header(2, 3, 0), Map.of(), books);
         assertThat(read.columns()).extracting("name").contains("Январь 2026 / режа", "Итого / режа");
         assertThat(read.columns().getFirst().name()).isEqualTo("Отделение (TEST)");
     }
