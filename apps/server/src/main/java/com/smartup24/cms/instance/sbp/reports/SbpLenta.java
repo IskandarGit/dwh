@@ -189,7 +189,14 @@ final class SbpLenta {
         }
     }
 
+    /**
+     * The numbers of the ribbon, load after load, row after row of a file. The numbers of one row of a file stand
+     * together, with no number of another row between them: the count of the rows of data in a cell of a report
+     * ({@code SbpReportBuilder}) tells a new row from the same one by the row counted last. A change of this order
+     * has to change that count too.
+     */
     final List<Entry> rows;
+
     final Map<Long, Info> byLoad;
     final ZoneId zone;
 

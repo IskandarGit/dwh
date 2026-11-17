@@ -78,6 +78,10 @@ final class SbpReportBuilder {
         double min = Double.NaN;
         double max = Double.NaN;
         @Nullable Set<String> set;
+
+        /** A count of rows: the row of a file counted last. */
+        @Nullable FileRow row;
+
         int[] ids = new int[4];
         int kept;
         int n;
@@ -982,6 +986,16 @@ final class SbpReportBuilder {
                         acc.min = Double.isNaN(acc.min) ? entry.value : Math.min(acc.min, entry.value);
                         acc.max = Double.isNaN(acc.max) ? entry.value : Math.max(acc.max, entry.value);
                     }
+                } else if (SbpReportSpec.AGG_COUNT.equals(value.agg())) {
+                    // The rows of data: a row of a file counts once in a cell, however many of its numbers go
+                    // there. The numbers of one row stand together in the ribbon (see SbpLenta.rows), so the row
+                    // counted last tells a new row from the same one. What the cell is made of lists the row once
+                    // as well. A row with no number at all is not in the ribbon and is in no report.
+                    if (acc.row == entry.k) {
+                        continue;
+                    }
+                    acc.row = entry.k;
+                    acc.cnt++;
                 } else {
                     acc.cnt++;
                     String code = valueCode(entry, use, vi);

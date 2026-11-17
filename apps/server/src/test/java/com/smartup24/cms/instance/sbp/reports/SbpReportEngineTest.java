@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
@@ -70,6 +71,11 @@ class SbpReportEngineTest {
     private static final String PLAN_MEASURE = "режа";
     private static final String FACT_MEASURE = "суммаси";
     private static final String CONTRACT = "Шартнома рақами";
+    private static final long PLAN_YEAR = 13;
+    private static final String PLAN_YEAR_FILE = "TEST план на год.xlsx";
+    private static final List<String> MONTH_NAMES = List.of(
+            "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь",
+            "Декабрь");
 
     @TempDir
     static Path folder;
@@ -78,6 +84,7 @@ class SbpReportEngineTest {
     private static Loaded plan;
     private static Loaded fact;
     private static Loaded factNew;
+    private static Loaded planYear;
     private static final SbpReportTexts TEXTS = SbpReportFixtures.russian();
 
     @BeforeAll
@@ -167,6 +174,126 @@ class SbpReportEngineTest {
             fact(sheet, 1, "F1", LocalDate.of(2026, 2, 3), 500, "K-7", "R1", "R1");
         });
         factNew = factLoad(FACT_NEW, newFile, "TEST факт (новый).xlsx", Instant.parse("2026-03-05T10:00:00Z"));
+
+        Path yearFile = folder.resolve(PLAN_YEAR_FILE);
+        write(yearFile, "План", sheet -> {
+            sheet.value(0, 0, "Отделение");
+            sheet.range(0, 0, 1, 0).merge();
+            sheet.value(2, 0, "F1");
+            sheet.value(3, 0, "F3");
+            for (int month = 1; month <= MONTH_NAMES.size(); month++) {
+                sheet.value(0, month, MONTH_NAMES.get(month - 1));
+                sheet.value(1, month, PLAN_MEASURE);
+                sheet.value(2, month, 10 * month);
+                sheet.value(3, month, 20 * month);
+            }
+        });
+        Map<String, Left> yearColumns = new HashMap<>();
+        yearColumns.put("A", Left.link(BRANCH, SbpColumns.BY_CODE, true));
+        for (int month = 1; month <= MONTH_NAMES.size(); month++) {
+            yearColumns.put(String.valueOf((char) ('A' + month)), Left.of(SbpColumns.ROLE_NUM));
+        }
+        planYear = SbpReportFixtures.load(
+                PLAN_YEAR,
+                PLAN_YEAR_FILE,
+                "План",
+                planHeader,
+                SbpReportFixtures.read(yearFile, "План", planHeader, yearColumns, books),
+                Instant.parse("2026-03-01T12:00:00Z"),
+                PLAN_YEAR,
+                null,
+                List.of(),
+                books);
+    }
+
+    @Test
+    @DisplayName("«строки данных»: строка файла считается за одну, сколько бы чисел в ней ни было — в ячейке, в «Итого» и в промежуточном итоге")
+    void rowsOfDataCountRowsOfFilesNotNumbers() {
+        // A row of the fact holds two numbers (the sum and the contract), a row of the year plan holds twelve.
+        Spec byBranch = spec(
+                List.of(level(DIM_BRANCH)),
+                List.of(),
+                List.of(
+                        rowsOf(DIM_BANK),
+                        new Value("level", null, "uniq", null, DIM_BANK, null, null, null),
+                        new Value("measure", PLAN_MEASURE, "count", 1, null, null, null, null),
+                        new Value("measure", CONTRACT, "count", 1, null, null, null, null)),
+                List.of());
+        Result result = build(List.of(fact, planYear), byBranch);
+
+        assertThat(result.values().getFirst()).isEqualTo("строк: Банк (TEST)");
+        assertThat(cells(result, "F1"))
+                .as("two rows of the fact and one row of the plan; the count of a measure still counts numbers")
+                .containsExactly(3d, 1d, 12d, 2d);
+        assertThat(cells(result, "F2")).containsExactly(2d, 1d, null, 2d);
+        assertThat(cells(result, "F3")).containsExactly(1d, 1d, 12d, null);
+        assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(6d, 2d, 24d, 4d);
+        assertThat(result.usedFileRows()).as("the rows of files in the report").isEqualTo(6);
+
+        Result nested = build(
+                List.of(fact, planYear),
+                spec(List.of(level(DIM_BANK), level(DIM_BRANCH)), List.of(), List.of(rowsOf(DIM_BRANCH)), List.of()));
+        assertThat(nested.lines()).extracting("kind").containsExactly("total", "row", "row", "sub", "row", "sub");
+        assertThat(nested.lines())
+                .extracting(line -> line.cells().getFirst().getFirst())
+                .as("the total, F1, F3, the subtotal of the first bank, F2, the subtotal of the second bank")
+                .containsExactly(6d, 3d, 1d, 4d, 2d, 2d);
+
+        Result march = build(
+                List.of(fact, planYear),
+                spec(
+                        List.of(level(DIM_BRANCH)),
+                        List.of(),
+                        List.of(rowsOf(DIM_BANK)),
+                        List.of(new Filter("period", null, null, "2026-02", "2026-03"))));
+        assertThat(cells(march, "F1")).as("the row of the plan: two of its numbers pass the filter").containsExactly(1d);
+        assertThat(cells(march, "F2")).containsExactly(2d);
+        assertThat(cells(march, SbpReportBuilder.TOTAL)).containsExactly(4d);
+    }
+
+    @Test
+    @DisplayName("«строки данных» с периодом в колонках: строка файла считается один раз в каждой ячейке, куда попала, и один раз в «Итого»")
+    void rowsOfDataCountOnceInEveryCellOfPeriods() {
+        List<Field> rows = List.of(level(DIM_BRANCH));
+        List<Field> cols = List.of(period());
+        List<Value> values = List.of(rowsOf(DIM_BANK));
+
+        Result months = build(List.of(fact, planYear), new Spec(rows, cols, values, List.of(), Map.of(), "month", true, true));
+        assertThat(months.cols()).hasSize(13);
+        assertThat(months.cols().getLast().key()).isEqualTo(SbpReportBuilder.TOTAL);
+        assertThat(cells(months, "F1")).containsExactly(3d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 3d);
+        assertThat(cells(months, "F2"))
+                .containsExactly(null, 2d, null, null, null, null, null, null, null, null, null, null, 2d);
+        assertThat(cells(months, "F3")).containsExactly(1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d);
+        assertThat(cells(months, SbpReportBuilder.TOTAL))
+                .containsExactly(4d, 4d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 6d);
+
+        Result running = build(List.of(fact, planYear), new Spec(rows, cols, values, List.of(), Map.of(), "ytd", true, true));
+        assertThat(cells(running, "F1"))
+                .as("a running total: the rows of January stand in every month after it, once in each")
+                .containsExactly(3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d);
+        assertThat(cells(running, "F2")).containsExactly(null, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d);
+        assertThat(cells(running, "F3")).containsExactly(1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d);
+        assertThat(cells(running, SbpReportBuilder.TOTAL))
+                .containsExactly(4d, 6d, 6d, 6d, 6d, 6d, 6d, 6d, 6d, 6d, 6d, 6d, 6d);
+    }
+
+    @Test
+    @DisplayName("«строки данных», «из чего сложилось»: в списке строки файлов, каждая один раз, и их столько же, сколько в ячейке")
+    void rowsOfDataExplainListsRowsOfFiles() {
+        Spec spec = spec(List.of(level(DIM_BRANCH)), List.of(), List.of(rowsOf(DIM_BANK)), List.of());
+        Snapshot data = SbpReportFixtures.snapshot(books, List.of(fact, planYear));
+        SbpReportBuilder builder = new SbpReportBuilder(data, SbpReportSpec.clean(spec), TEXTS);
+        Result result = builder.build();
+
+        List<ExplainPart> parts = builder.explain(result, "F1", SbpReportBuilder.TOTAL, 0);
+        assertThat(parts).isNotNull();
+        assertThat(parts).hasSize(1);
+        assertThat(parts.getFirst().n()).isEqualTo(3);
+        assertThat(parts.getFirst().rows()).extracting("rowNo").containsExactly(2, 3, 3);
+        assertThat(parts.getFirst().rows())
+                .extracting("file")
+                .containsExactly("TEST факт.xlsx", "TEST факт.xlsx", PLAN_YEAR_FILE);
     }
 
     @Test
@@ -666,6 +793,11 @@ class SbpReportEngineTest {
 
     private static Value measure(String name) {
         return new Value("measure", name, "sum", 1, null, null, null, null);
+    }
+
+    /** The value "rows of data" over a cut: how many rows of files stand in a cell. */
+    private static Value rowsOf(String dim) {
+        return new Value("level", null, "count", null, dim, null, null, null);
     }
 
     /** The values of the row with this key, by the columns of the table: the first value of each. */

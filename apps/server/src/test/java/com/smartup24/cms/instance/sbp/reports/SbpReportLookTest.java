@@ -857,7 +857,18 @@ class SbpReportLookTest {
             }
             if (value.t().equals("level")) {
                 if (value.agg().equals("count")) {
-                    return (double) inside.size();
+                    // The rows of files, not their numbers: a row of the plan holds the numbers of all its months
+                    // (a program and a branch), a row of the fact holds one number.
+                    Set<String> planRows = new HashSet<>();
+                    int factRows = 0;
+                    for (Rec rec : inside) {
+                        if (rec.measure().equals(PLAN)) {
+                            planRows.add(rec.program() + "|" + rec.branch());
+                        } else {
+                            factRows++;
+                        }
+                    }
+                    return (double) (planRows.size() + factRows);
                 }
                 Set<String> different = new HashSet<>();
                 for (Rec rec : inside) {
