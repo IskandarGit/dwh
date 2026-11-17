@@ -4491,7 +4491,7 @@ export const PACKAGED_RUSSIAN: Readonly<Record<string, string>> = Object.freeze(
   "sbp.reports.format.preset.std": "Стандартный",
   "sbp.reports.format.preset.sb": "Как в файле SB",
   "sbp.reports.format.preset.bw": "Строгий, чёрно-белый (для печати)",
-  "sbp.reports.format.saved_look": "сохранённый вид организации",
+  "sbp.reports.format.saved_look": "сохранённый",
   "sbp.reports.format.hint": "Щёлкните по любой части отчёта — заголовку, шапке, строке «Итого», названию, числу. Справа появится, что можно поменять.",
   "sbp.reports.format.grip": "Потяните, чтобы изменить ширину",
   "sbp.reports.format.scope.title": "Где действует изменение",

@@ -4489,7 +4489,7 @@
   "sbp.reports.format.preset.std": "Standard",
   "sbp.reports.format.preset.sb": "As in the SB file",
   "sbp.reports.format.preset.bw": "Strict, black and white (for print)",
-  "sbp.reports.format.saved_look": "a look saved by the organization",
+  "sbp.reports.format.saved_look": "saved",
   "sbp.reports.format.hint": "Click any part of the report — the title, the head, the total, a label, a number. What can be changed appears on the right.",
   "sbp.reports.format.grip": "Drag to change the width",
   "sbp.reports.format.scope.title": "Where the change applies",

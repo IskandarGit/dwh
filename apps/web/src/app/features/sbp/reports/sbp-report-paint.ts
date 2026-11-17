@@ -61,6 +61,19 @@ const THEME: Record<string, string> = {
 const SHEET_PAPER = '#FFFFFF';
 const SHEET_INK = '#1F2A37';
 const BOLD = 600;
+/** The name of a report is heavier than a bold cell: the weight the screen always wrote it in. */
+const TITLE_BOLD = 700;
+/** The sizes the screen writes the name of a report and the line under it in, in rem, under the standard format. */
+const TITLE_REM = 1.125;
+const SUB_REM = 0.8125;
+
+/**
+ * The size of a line above the table: the size of the screen, larger or smaller by as much as the format asks
+ * for a size other than the standard one; nothing — the same size, the class of the screen gives it.
+ */
+function lineSize(rem: number, asked: number, usual: number): string {
+  return asked === usual ? '' : `font-size:${+((rem * asked) / usual).toFixed(4)}rem;`;
+}
 const PLAIN: SbpPainted = {
   mode: 'plain',
   classes: '',
@@ -122,6 +135,10 @@ export function paintLook(look: SbpLook, format: SbpFormat | null, standard: Sbp
   const family = SBP_FONTS[format.font ?? 'std'] ?? '';
   const font = family ? `font-family:${family};` : '';
   const size = format.size ?? 13;
+  // The name of the report and the line under it keep the sizes of the screen while the format asks for the
+  // standard ones — a change of a colour or of a width must not make them larger — and grow with the format.
+  const titleFont = lineSize(TITLE_REM, format.titleSize ?? 19, standard.titleSize ?? 19);
+  const subFont = lineSize(SUB_REM, size, standard.size ?? 13);
 
   const headPart = paintOf(format, 'parts', 'head');
   const head = look.head.map((cells) =>
@@ -168,15 +185,15 @@ export function paintLook(look: SbpLook, format: SbpFormat | null, standard: Sbp
   const title = paintOf(format, 'parts', 'title');
   const sub = paintOf(format, 'parts', 'sub');
   const lineColor = (paint: SbpPaint) => (paint.color ? `color:${tint(paint.color)};` : '');
-  const face = (paint: SbpPaint) =>
-    `font-weight:${paint.bold ? BOLD : 400};font-style:${paint.italic ? 'italic' : 'normal'};`;
+  const face = (paint: SbpPaint, bold = BOLD) =>
+    `font-weight:${paint.bold ? bold : 400};font-style:${paint.italic ? 'italic' : 'normal'};`;
   return {
     mode: sheet ? 'sheet' : 'themed',
     classes,
     table,
     paper: sheet ? SHEET_PAPER : null,
-    title: `${font}font-size:${format.titleSize ?? 19}px;${lineColor(title)}${face(title)}`,
-    sub: `${font}font-size:${size}px;${lineColor(sub)}${face(sub)}`,
+    title: `${font}${titleFont}${lineColor(title)}${face(title, TITLE_BOLD)}`,
+    sub: `${font}${subFont}${lineColor(sub)}${face(sub)}`,
     showSub: format.showSub !== false,
     stickyTotal: format.stickyTotal !== false,
     head,
