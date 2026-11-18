@@ -103,7 +103,8 @@ function placeHead(grid: HTMLTableElement): void {
  * the cuts of the columns; the total on top; the rows — grouped under their first cut when subtotals are on; a
  * column of labels for every other cut of the rows. The head, the total and the labels stay in place while the
  * table scrolls. A number is a button: it tells what it is made of. The table can take the whole window; the same
- * button or Escape brings it back.
+ * button or Escape brings it back. What the page puts inside this component — the choice of the format, the
+ * download — stands in the head of the card, before that button.
  *
  * The table is painted by the format in force. While its format is being set, a click picks a part of the report
  * instead — the title, the head, a row, a column, a number — and the picked part is outlined; the right edge of a

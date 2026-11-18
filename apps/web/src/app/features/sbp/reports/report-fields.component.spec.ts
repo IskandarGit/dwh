@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
+import { I18nService } from '@core/services/i18n.service';
 import { tickInZone } from '@shared/ui-kit/testing/zone-tick';
 import { allByTestId, byTestId, settle, textOf } from '../sbp-testing';
 import { SbpFieldPut, SbpReportFieldsComponent } from './report-fields.component';
@@ -45,6 +46,8 @@ async function openMenu(fixture: ComponentFixture<SbpReportFieldsComponent>, cut
 
 const signOf = (node: Element): string => textOf(node.querySelector('.material-symbols-outlined'));
 
+const word = (key: string, args?: Record<string, string | number>) => TestBed.inject(I18nService).translate(key, args);
+
 describe('SbpReportFieldsComponent', () => {
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
@@ -69,7 +72,6 @@ describe('SbpReportFieldsComponent', () => {
     const { fixture } = await render();
 
     expect(fixture.nativeElement.querySelectorAll('[data-testid^="sbp-rpt-to-"]').length).toBe(0);
-    expect(byTestId(fixture, 'sbp-rpt-fields-hint')).not.toBeNull();
     const fields = allByTestId(fixture, 'sbp-rpt-field');
     expect(fields.every((field) => field.getAttribute('draggable') === 'true')).toBe(true);
     expect(fields.every((field) => textOf(field.querySelector('.sbp-rpt-field__grip')) === 'drag_indicator')).toBe(
@@ -90,8 +92,32 @@ describe('SbpReportFieldsComponent', () => {
       expect(button.classList.contains('smt-button--ghost')).toBe(true);
       expect(button.getAttribute('aria-label')).toBeTruthy();
     }
-    expect(allByTestId(fixture, 'sbp-rpt-field-where').length).toBe(2);
     expect(byTestId(fixture, 'sbp-rpt-search')?.closest('smt-input')).not.toBeNull();
+  });
+
+  it('marks a cut that lies on a shelf by a tick on its one button, with no words beside its name', async () => {
+    const { fixture } = await render();
+
+    expect(allByTestId(fixture, 'sbp-rpt-field-where').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('.sbp-rpt-field__where')).toBeNull();
+    const [lies, free] = allByTestId(fixture, 'sbp-rpt-add').map((menu) => menu.querySelector('button')!);
+    expect(signOf(lies)).toBe('check');
+    expect(signOf(free)).toBe('add');
+    // Where the cut lies is said by the hint of the button, for a pointer and for a screen reader alike.
+    const put = word('sbp.reports.ui.put_named', { name: 'District' });
+    expect(lies.getAttribute('aria-label')).toBe(`${put} (${word('sbp.reports.ui.on.rows')})`);
+    expect(lies.parentElement!.getAttribute('title')).toBe(lies.getAttribute('aria-label'));
+    expect(free.getAttribute('aria-label')).toBe(word('sbp.reports.ui.put_named', { name: 'from' }));
+  });
+
+  it('shows the hint about dragging only while the report has no value', async () => {
+    const full = await render();
+    expect(byTestId(full.fixture, 'sbp-rpt-fields-hint')).toBeNull();
+    full.fixture.nativeElement.remove();
+    TestBed.resetTestingModule();
+
+    const { fixture } = await render(FIELDS.map((field) => ({ ...field, on: field.t === 'measure' ? [] : field.on })));
+    expect(textOf(byTestId(fixture, 'sbp-rpt-fields-hint'))).toBe(word('sbp.reports.ui.drag_hint'));
   });
 
   it('opens the shelves of a cut in a menu and ticks the shelf the cut lies on', async () => {

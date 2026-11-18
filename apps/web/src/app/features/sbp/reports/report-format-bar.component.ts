@@ -1,35 +1,52 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
-import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SbpFormatsView } from './sbp-reports.api';
 
 /**
- * The line above a report: the format in force — one for all the reports of the organization — to choose from the
- * formats of the program and the ones the organization saved; the button that opens the panel "format"; the way
- * back to the standard format; and a note of what is changed and not saved yet. A person without the right to
- * change the format of the organization sees no list: the reports are simply shown in the format chosen.
+ * The format of a report, in the head of its card: the format in force — one for all the reports of the
+ * organization — to choose from the formats of the program and the ones the organization saved; the button that
+ * opens the panel "format"; a note of what is changed and not saved yet; and the way back to the standard format,
+ * in sight only while the format on the screen is not the standard one. A person without the right to change the
+ * format of the organization sees no list: the reports are simply shown in the format chosen.
  */
 @Component({
   selector: 'app-sbp-report-format-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SMTButtonComponent, SMTControlComponent, SMTSelectComponent],
-  styleUrls: ['../sbp.css', './sbp-report-format.css'],
+  imports: [TranslatePipe, SMTButtonComponent, SMTSelectComponent],
+  styleUrls: ['../sbp.css', './sbp-report-format.css', './sbp-reports.css'],
   template: `
-    <div class="sbp-fmt-bar" data-testid="sbp-fmt-bar">
+    <div class="sbp-rpt-tools" data-testid="sbp-fmt-bar">
+      @if (note(); as text) {
+        <span class="sbp-fmt-bar__note" data-testid="sbp-fmt-note">{{ text }}</span>
+      }
+      @if (canOrg() && !plain()) {
+        <button
+          smt-button
+          type="button"
+          smtVariant="ghost"
+          smtSize="sm"
+          smtIcon="restart_alt"
+          data-testid="sbp-fmt-standard"
+          [disabled]="busy()"
+          (click)="standard.emit()"
+        >
+          {{ 'sbp.reports.format.standard_back' | t }}
+        </button>
+      }
       @if (canOrg()) {
-        <smt-control class="sbp-fmt-bar__field" [smtLabel]="'sbp.reports.format.look' | t">
-          <smt-select
-            smtTriggerId="sbp-fmt-look-field"
-            data-testid="sbp-fmt-look"
-            [options]="options()"
-            [allowClear]="false"
-            [disabled]="busy()"
-            [value]="lookId()"
-            (valueChange)="pick($event)"
-          />
-        </smt-control>
+        <smt-select
+          class="sbp-rpt-tools__look"
+          smtTriggerId="sbp-fmt-look-field"
+          data-testid="sbp-fmt-look"
+          [options]="options()"
+          [allowClear]="false"
+          [disabled]="busy()"
+          [ariaLabel]="'sbp.reports.format.look' | t"
+          [value]="lookId()"
+          (valueChange)="pick($event)"
+        />
       }
       @if (canOrg() || canRep()) {
         <button
@@ -37,31 +54,14 @@ import { SbpFormatsView } from './sbp-reports.api';
           type="button"
           smtSize="sm"
           smtIcon="format_paint"
+          smtIconOnly
           data-testid="sbp-fmt-toggle"
-          [smtVariant]="open() ? 'primary' : 'secondary'"
+          [smtVariant]="open() ? 'primary' : 'ghost'"
           [attr.aria-pressed]="open()"
+          [attr.aria-label]="'sbp.reports.format.button' | t"
+          [attr.title]="'sbp.reports.format.button' | t"
           (click)="toggled.emit()"
-        >
-          {{ 'sbp.reports.format.button' | t }}
-        </button>
-      }
-      @if (note(); as text) {
-        <span class="sbp-fmt-bar__note" data-testid="sbp-fmt-note">{{ text }}</span>
-      }
-      @if (canOrg()) {
-        <button
-          smt-button
-          type="button"
-          smtVariant="ghost"
-          smtSize="sm"
-          smtIcon="restart_alt"
-          class="sbp-fmt-bar__back"
-          data-testid="sbp-fmt-standard"
-          [disabled]="busy()"
-          (click)="standard.emit()"
-        >
-          {{ 'sbp.reports.format.standard_back' | t }}
-        </button>
+        ></button>
       }
     </div>
   `,
@@ -98,6 +98,12 @@ export class SbpReportFormatBarComponent {
       })),
       ...formats.saved.map((format) => ({ id: format.id, label: format.name, subLabel: saved })),
     ];
+  });
+
+  /** The standard format — the first of the formats of the program — is on the screen with nothing changed over it. */
+  protected readonly plain = computed(() => {
+    const standard = this.formats()?.presets[0]?.id;
+    return !!standard && this.lookId() === standard && !this.changed() && !this.own();
   });
 
   /** What is changed and not saved yet, in words; empty — nothing. */

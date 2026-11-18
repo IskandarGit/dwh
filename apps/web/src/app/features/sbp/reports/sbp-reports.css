@@ -1,9 +1,23 @@
 /*
- * The "reports" screen of module sbp. Buttons, fields, selects, checkboxes, tags, alerts, the sortable lists of the
- * shelves, the windows and the side panel are the components of the kit; this sheet places them and draws what the
- * kit has no component for: the list of fields with their drag handles, the drop zone of a shelf, and
- * the table of a report — which takes the look of the pivot table of the platform's own reports.
+ * The "reports" screen of module sbp. Buttons, menu buttons, fields, selects, checkboxes, alerts, the windows and
+ * the side panel are the components of the kit; this sheet places them and draws what the kit has no component
+ * for: the list of fields with their drag handles, the strip of the shelves with the frame of a chip and the drop
+ * zone of a shelf, and the table of a report — which takes the look of the pivot table of the platform's own
+ * reports.
  */
+
+/* --- the head of the page: the title, the saved reports and what is done with the report — in one line */
+.sbp-rpt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.sbp-rpt-head__saved {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
 
 /* --- the page: the fields on the left, the layout and the table on the right */
 .sbp-rpt-grid {
@@ -30,24 +44,17 @@
   }
 }
 
-/* --- the saved reports above the layout */
+/* --- the saved reports: the list right after the title, the buttons at the right edge */
 .sbp-rpt-saved {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.5rem;
 }
 
 .sbp-rpt-saved__field {
   flex: 0 1 20rem;
-  min-width: 14rem;
-}
-
-/* A button beside the field stands on the line of the field: a field keeps room under itself. */
-.sbp-rpt-saved > button,
-.sbp-rpt-saved > .sbp-inline,
-.sbp-rpt-saved > smt-report-sharing {
-  margin-bottom: 14px;
+  min-width: 12rem;
 }
 
 /* --- the fields a report may take */
@@ -140,44 +147,36 @@
   color: var(--text-main);
 }
 
-.sbp-rpt-field__where {
-  font-size: 0.75rem;
-  color: var(--primary);
-}
-
 .sbp-rpt-field > button,
 .sbp-rpt-field > smt-dropdown-button {
   flex-shrink: 0;
 }
 
-/* --- the shelves */
-/* A chip is a row of the sortable list of the kit: its buttons take room, so two shelves stand in a row. */
-.sbp-rpt-shelves {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+/* --- the shelves: one strip above the table, the four shelves in a row and the totals at its end */
+.sbp-rpt-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.25rem;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
 }
 
-@media (width >= 1900px) {
-  .sbp-rpt-shelves {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (width <= 1100px) {
-  .sbp-rpt-shelves {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+/* A shelf is as wide as its chips; when the strip is tight, the whole shelf goes to the next line. Its edge is
+   not seen until something is dragged. */
 .sbp-rpt-shelf {
   display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
   min-width: 0;
-  min-height: 6rem;
-  padding: 0.625rem;
-  border: 1px dashed var(--border-color);
+  min-height: 2.25rem;
+  padding: 0.125rem 0.375rem;
+  border: 1px dashed transparent;
   border-radius: var(--radius-md);
 }
 
@@ -195,49 +194,54 @@
 }
 
 .sbp-rpt-shelf__title {
-  margin: 0;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 
 .sbp-rpt-shelf__empty {
-  margin: 0;
   font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
+/* A chip: the button of its name and its "more" button in one frame. */
 .sbp-rpt-chip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem;
+  display: inline-flex;
+  align-items: center;
   min-width: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
   cursor: grab;
 }
 
+.sbp-rpt-chip--open {
+  border-color: var(--primary);
+}
+
 .sbp-rpt-chip__name {
-  min-width: 0;
-  overflow-wrap: break-word;
   font-weight: 500;
-}
-
-/* The name of a chip keeps a readable width: the row of the list wraps its buttons under the name when it is tight. */
-.sbp-rpt-shelf .smt-sortable-list__row {
-  flex-wrap: wrap;
-}
-
-.sbp-rpt-shelf .smt-sortable-list__body {
-  flex: 1 1 8rem;
+  color: var(--text-main);
 }
 
 .sbp-rpt-chip--open .sbp-rpt-chip__name {
   color: var(--primary);
 }
 
-.sbp-rpt-options {
-  gap: 1.25rem;
+.sbp-rpt-chip__hint {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-strip__end {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-left: 0.25rem;
+  border-left: 1px solid var(--border-color);
 }
 
 /* --- the setting of the chosen field */
@@ -287,6 +291,20 @@
   align-items: flex-start;
 }
 
+/* What is done with the report, in the head of its card: the format, the download, the whole window. */
+.sbp-rpt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.sbp-rpt-tools__look {
+  width: 14rem;
+}
+
 .sbp-rpt-report__names {
   display: flex;
   flex-direction: column;
@@ -328,9 +346,11 @@
   padding-left: 1.125rem;
 }
 
+/* The window of the table reaches the bottom of the screen when the shelves stand in one line above it; on a low
+   screen it is never lower than it was. */
 .sbp-rpt-wrap {
   overflow: auto;
-  max-height: 34rem;
+  max-height: max(34rem, calc(100vh - 19rem));
   border: 1px solid var(--border-color);
   border-radius: 8px;
 }

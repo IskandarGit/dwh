@@ -40,14 +40,44 @@ describe('SbpReportFormatBarComponent', () => {
   });
 
   it('tells the format chosen, the press of "format" and the way back to the standard one', async () => {
-    const { fixture, events, select } = await render();
+    const { fixture, events, select } = await render({ lookId: 'sb' });
 
-    select()!.value.set('sb');
     select()!.value.set('std');
+    select()!.value.set('sb');
     byTestId(fixture, 'sbp-fmt-toggle')!.click();
     byTestId(fixture, 'sbp-fmt-standard')!.click();
 
-    expect(events).toEqual(['chosen:sb', 'toggled', 'standard']);
+    expect(events).toEqual(['chosen:std', 'toggled', 'standard']);
+  });
+
+  it('stands in the head of a report as quiet controls: a list with no label above, "format" by its sign', async () => {
+    const { fixture, select } = await render();
+
+    expect(fixture.nativeElement.querySelector('smt-control')).toBeNull();
+    expect(select()!.ariaLabel()).toBe(word('sbp.reports.format.look'));
+    const toggle = byTestId(fixture, 'sbp-fmt-toggle')!;
+    expect(toggle.classList.contains('smt-button--icon-only')).toBe(true);
+    expect(toggle.classList.contains('smt-button--ghost')).toBe(true);
+    expect(toggle.getAttribute('aria-label')).toBe(word('sbp.reports.format.button'));
+    expect(toggle.getAttribute('title')).toBe(word('sbp.reports.format.button'));
+    expect(textOf(toggle)).toBe('format_paint');
+  });
+
+  it('keeps the way back to the standard format out of sight while that format is on the screen unchanged', async () => {
+    const shown = async (inputs: Record<string, unknown>) => {
+      const { fixture } = await render(inputs);
+      const there = byTestId(fixture, 'sbp-fmt-standard') !== null;
+      TestBed.resetTestingModule();
+      return there;
+    };
+
+    expect(await shown({})).toBe(false);
+    expect(await shown({ lookId: 'sb' })).toBe(true);
+    expect(await shown({ lookId: 'u:7' })).toBe(true);
+    expect(await shown({ changed: true })).toBe(true);
+    expect(await shown({ own: 1 })).toBe(true);
+    // The formats are not read yet: nothing says the format on the screen is the standard one.
+    expect(await shown({ formats: null })).toBe(true);
   });
 
   it('says what is changed and not saved yet', async () => {
@@ -63,7 +93,7 @@ describe('SbpReportFormatBarComponent', () => {
   });
 
   it('gives a person who may change only this report the button alone: no list, no way back', async () => {
-    const { fixture, select } = await render({ canOrg: false });
+    const { fixture, select } = await render({ canOrg: false, lookId: 'sb' });
 
     expect(select()).toBeUndefined();
     expect(byTestId(fixture, 'sbp-fmt-standard')).toBeNull();

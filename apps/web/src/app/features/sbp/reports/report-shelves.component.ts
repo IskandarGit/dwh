@@ -1,20 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { TranslatePipe } from '@core/services/i18n.service';
+import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
-import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
-import {
-  SMTSortableActionsDirective,
-  SMTSortableItemDirective,
-  SMTSortableListComponent,
-} from '@shared/ui-kit/components/sortable-list';
+import { SMTDropdownButtonComponent, SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SbpReportDrag } from './sbp-report-drag';
 import { SbpDragged, SbpSelected } from './sbp-report-state';
 import { SbpItemView, SbpReportSpec, SbpShelf, SbpShelves } from './sbp-reports.api';
 
-/** A chip of a shelf: its place on the shelf and how it reads. */
+/** What the "more" menu of a chip does. */
+type SbpChipAct = 'up' | 'down' | 'remove';
+
+/** The totals a report shows or not. */
+type SbpTotal = 'rows' | 'cols';
+
+/** A chip of a shelf: its place on the shelf, how it reads and the menu of its "more" button. */
 export interface SbpChip {
   i: number;
   view: SbpItemView;
+  menu: SMTMenuItem<SbpChipAct>[];
 }
 
 /** The chips of a shelf in a new order: at every new place — the old place of its chip. */
@@ -37,28 +39,28 @@ const SHELVES: readonly { id: SbpShelf; title: string }[] = [
   { id: 'filters', title: 'sbp.reports.ui.shelf.filters' },
 ];
 
+/** The sign of a total in the menu: a ticked box when the report shows it. */
+function tick(on: boolean): string {
+  return on ? 'check_box' : 'check_box_outline_blank';
+}
+
 /**
- * The layout of a report: the shelves "rows", "columns", "values" and "filters" with the fields laid on them.
- * A chip changes its place on a shelf by its handle or by the "up" and "down" buttons; a field of the list on the
- * left and a chip of another shelf are dropped on a shelf by dragging — while one is dragged, the shelves that
- * would take it are lit; every chip opens its setting and is taken off by its own button.
+ * The layout of a report, one strip above the table: the shelves "rows", "columns", "values" and "filters" in a
+ * row with the fields laid on them, and the totals at its end. A chip is its name — pressed, it opens the setting
+ * of the field — and one quiet "more" button: move up, move down, take off. A field of the list on the left and
+ * a chip are dropped on a shelf by dragging, a chip of the same shelf — to another place on it; only while one is
+ * dragged, the shelves that would take it are lit.
  */
 @Component({
   selector: 'app-sbp-report-shelves',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    SMTButtonComponent,
-    SMTCheckboxComponent,
-    SMTSortableListComponent,
-    SMTSortableItemDirective,
-    SMTSortableActionsDirective,
-  ],
+  imports: [TranslatePipe, SMTButtonComponent, SMTDropdownButtonComponent],
   templateUrl: './report-shelves.component.html',
   styleUrls: ['../sbp.css', './sbp-reports.css'],
 })
 export class SbpReportShelvesComponent {
   private readonly dragging = inject(SbpReportDrag);
+  private readonly i18n = inject(I18nService);
 
   readonly spec = input.required<SbpReportSpec>();
   readonly shelves = input.required<SbpShelves>();
@@ -75,7 +77,8 @@ export class SbpReportShelvesComponent {
 
   protected readonly chips = computed<Record<SbpShelf, SbpChip[]>>(() => {
     const shelves = this.shelves();
-    const chips = (views: SbpItemView[]): SbpChip[] => views.map((view, i) => ({ i, view }));
+    const chips = (views: SbpItemView[]): SbpChip[] =>
+      views.map((view, i) => ({ i, view, menu: this.menuOf(i, views.length) }));
     return {
       rows: chips(shelves.rows),
       cols: chips(shelves.cols),
@@ -84,17 +87,32 @@ export class SbpReportShelvesComponent {
     };
   });
 
+  /** The menu of the totals: each is ticked while the report shows it, and chosen again goes away. */
+  protected readonly totals = computed<SMTMenuItem<SbpTotal>[]>(() => [
+    { id: 'rows', label: this.i18n.translate('sbp.reports.ui.sub_rows'), icon: tick(this.spec().subRows) },
+    { id: 'cols', label: this.i18n.translate('sbp.reports.ui.sub_cols'), icon: tick(this.spec().subCols) },
+  ]);
+
   protected readonly list = SHELVES;
-  protected readonly byPlace = (chip: SbpChip): number => chip.i;
-  protected readonly labelOf = (chip: SbpChip): string => chip.view.label;
 
   protected isSelected(shelf: SbpShelf, i: number): boolean {
     const selected = this.selected();
     return !!selected && selected.shelf === shelf && selected.i === i;
   }
 
-  protected reordered(shelf: SbpShelf, chips: SbpChip[]): void {
-    this.reorder.emit({ shelf, order: chips.map((chip) => chip.i) });
+  /** What the "more" menu of a chip asks for: a place nearer the start or the end of its shelf, or off the shelf. */
+  protected act(shelf: SbpShelf, i: number, act: SbpChipAct): void {
+    if (act === 'remove') return this.remove.emit({ shelf, i });
+    const to = act === 'up' ? i - 1 : i + 1;
+    const order = this.chips()[shelf].map((chip) => chip.i);
+    if (to < 0 || to >= order.length) return;
+    [order[i], order[to]] = [order[to], order[i]];
+    this.reorder.emit({ shelf, order });
+  }
+
+  protected total(total: SbpTotal): void {
+    if (total === 'rows') this.subRows.emit(!this.spec().subRows);
+    else this.subCols.emit(!this.spec().subCols);
   }
 
   protected dragChip(event: DragEvent, shelf: SbpShelf, i: number): void {
@@ -132,15 +150,28 @@ export class SbpReportShelvesComponent {
     event.preventDefault();
     this.dropped.emit({ shelf, dragged, pos: dropPlace(event) });
   }
+
+  private menuOf(i: number, count: number): SMTMenuItem<SbpChipAct>[] {
+    return [
+      { id: 'up', label: this.i18n.translate('sbp.reports.ui.chip_up'), icon: 'arrow_upward', disabled: i === 0 },
+      {
+        id: 'down',
+        label: this.i18n.translate('sbp.reports.ui.chip_down'),
+        icon: 'arrow_downward',
+        disabled: i === count - 1,
+      },
+      { id: 'remove', label: this.i18n.translate('sbp.reports.ui.remove'), icon: 'close', separated: true },
+    ];
+  }
 }
 
-/** The place a drop falls at: the chip under the pointer, or the one after it when the pointer is in its lower half. */
+/** The place a drop falls at: the chip under the pointer, or the one after it when the pointer is in its right half. */
 function dropPlace(event: DragEvent): number | undefined {
-  const row = (event.target as HTMLElement | null)?.closest('.smt-sortable-list__row');
-  const rows = row?.parentElement?.querySelectorAll(':scope > .smt-sortable-list__row');
-  if (!row || !rows) return undefined;
-  const at = Array.from(rows).indexOf(row);
+  const chip = (event.target as HTMLElement | null)?.closest('.sbp-rpt-chip');
+  const chips = chip?.parentElement?.querySelectorAll(':scope > .sbp-rpt-chip');
+  if (!chip || !chips) return undefined;
+  const at = Array.from(chips).indexOf(chip);
   if (at < 0) return undefined;
-  const box = row.getBoundingClientRect();
-  return at + (event.clientY > box.top + box.height / 2 ? 1 : 0);
+  const box = chip.getBoundingClientRect();
+  return at + (event.clientX > box.left + box.width / 2 ? 1 : 0);
 }

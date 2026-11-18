@@ -185,6 +185,11 @@ describe('SbpReportTableComponent', () => {
     const { fixture } = await render();
     const card = byTestId(fixture, 'sbp-rpt-report')!;
     const button = byTestId(fixture, 'sbp-rpt-full')!;
+    // The button is a sign with a name and a hint, in the head of the card with the other tools of the report.
+    expect(button.classList.contains('smt-button--icon-only')).toBe(true);
+    expect(button.getAttribute('aria-label')).toBeTruthy();
+    expect(button.getAttribute('title')).toBeTruthy();
+    expect(button.closest('.sbp-rpt-tools')?.closest('.sbp-section__head')).not.toBeNull();
 
     button.click();
     await settle(fixture);

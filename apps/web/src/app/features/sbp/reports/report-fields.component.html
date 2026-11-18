@@ -16,7 +16,11 @@
       {{ 'common.retry' | t }}
     </button>
   } @else {
-    <p class="sbp-muted sbp-rpt-fields__hint" data-testid="sbp-rpt-fields-hint">{{ 'sbp.reports.ui.drag_hint' | t }}</p>
+    @if (!hasValues()) {
+      <p class="sbp-muted sbp-rpt-fields__hint" data-testid="sbp-rpt-fields-hint">
+        {{ 'sbp.reports.ui.drag_hint' | t }}
+      </p>
+    }
     <smt-input
       type="search"
       smtSize="sm"
@@ -51,18 +55,16 @@
               @if (field.roleText) {
                 <span class="sbp-muted" data-testid="sbp-rpt-field-role">· {{ field.roleText }}</span>
               }
-              @if (field.on.length) {
-                <span class="sbp-rpt-field__where" data-testid="sbp-rpt-field-where">{{ where(field) }}</span>
-              }
             </span>
           </span>
+          @let puts = ('sbp.reports.ui.put_named' | t: { name: field.name }) + where(field);
           <smt-dropdown-button
             smtIconOnly
-            icon="add"
             data-testid="sbp-rpt-add"
+            [icon]="field.on.length ? 'check' : 'add'"
             [items]="row.menu"
-            [smtAriaLabel]="'sbp.reports.ui.put_named' | t: { name: field.name }"
-            [attr.title]="'sbp.reports.ui.put_named' | t: { name: field.name }"
+            [smtAriaLabel]="puts"
+            [attr.title]="puts"
             (itemSelect)="put.emit({ field, shelf: $event })"
           />
         </li>
@@ -92,9 +94,6 @@
               <span class="sbp-rpt-field__name">{{ field.name }}</span>
               @if (field.id) {
                 <span class="sbp-muted">· {{ 'sbp.reports.ui.id_kind' | t }}</span>
-              }
-              @if (field.on.length) {
-                <span class="sbp-rpt-field__where" data-testid="sbp-rpt-field-where">{{ where(field) }}</span>
               }
             </span>
           </span>

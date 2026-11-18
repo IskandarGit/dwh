@@ -29,10 +29,12 @@ const MENU: readonly { shelf: SbpShelf; icon: string }[] = [
 /**
  * The fields a report may take, on the left of the screen: the cuts (one per reference book, the other roles of a
  * book under it, and the period) and the measures by their names in the headers of the files. A field goes on a
- * shelf by dragging — its handle and the hint under the title say so — or, without a mouse, by its one small
- * button: a cut opens a menu of the shelves, where a shelf the cut lies on is ticked and chosen again takes it
- * off; a measure goes straight to the values and, pressed again, leaves them. Until the list has come from the
- * server the card says "loading" instead of standing empty; when it did not come, it says so and offers to ask again.
+ * shelf by dragging — its handle says so, and while the report has no value yet, the hint under the title too —
+ * or, without a mouse, by its one small button: a cut opens a menu of the shelves, where a shelf the cut lies on
+ * is ticked and chosen again takes it off; a measure goes straight to the values and, pressed again, leaves them.
+ * A field that lies on a shelf has a tick on its button instead of the plus, and the hint of the button names the
+ * shelves. Until the list has come from the server the card says "loading" instead of standing empty; when it did
+ * not come, it says so and offers to ask again.
  */
 @Component({
   selector: 'app-sbp-report-fields',
@@ -67,6 +69,8 @@ export class SbpReportFieldsComponent {
       .map((field) => ({ field, menu: this.menuOf(field) })),
   );
   protected readonly measures = computed(() => this.found().filter((field) => field.t === 'measure'));
+  /** Something lies among the values: the report has a table, and the hint about dragging is not needed. */
+  protected readonly hasValues = computed(() => this.fields().some((field) => field.on.includes('values')));
 
   private readonly found = computed(() => {
     const query = this.search().trim().toLowerCase();
@@ -85,9 +89,10 @@ export class SbpReportFieldsComponent {
     return field.t === 'measure' ? 'tag' : 'sell';
   }
 
-  /** The shelves the field lies on, in words. */
+  /** The shelves the field lies on, in words after a name: " (rows · filter)"; empty — it lies on none. */
   protected where(field: SbpFieldView): string {
-    return field.on.map((shelf) => this.i18n.translate(`sbp.reports.ui.on.${shelf}`)).join(' · ');
+    if (!field.on.length) return '';
+    return ` (${field.on.map((shelf) => this.i18n.translate(`sbp.reports.ui.on.${shelf}`)).join(' · ')})`;
   }
 
   protected key(field: SbpFieldView): string {

@@ -1,8 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { I18nService } from '@core/services/i18n.service';
 import { ReportCatalogApi } from '@shared/entity/report/report-catalog.api';
+import { SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SMTModalService } from '@shared/ui-kit/components/modal';
 import { byTestId, settle, textOf } from '../sbp-testing';
 import { SbpReportSavedComponent } from './report-saved.component';
@@ -24,6 +26,8 @@ const LIST: SbpReportItem[] = [
 /** The window is drawn over the page, outside the component. */
 const inWindow = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
+const word = (key: string, args?: Record<string, string | number>) => TestBed.inject(I18nService).translate(key, args);
+
 interface Setup {
   active?: SbpSavedReport | null;
   canSave?: boolean;
@@ -32,7 +36,11 @@ interface Setup {
 }
 
 async function render({ active = null, canSave = true, canShare = true, confirmed = true }: Setup = {}) {
-  const catalog = { sharing: vi.fn(), share: vi.fn(), roles: vi.fn(() => of({ items: [], hasMore: false })) };
+  const catalog = {
+    sharing: vi.fn(() => of({ roleIds: [], revision: 1 })),
+    share: vi.fn(),
+    roles: vi.fn(() => of({ items: [], hasMore: false })),
+  };
   TestBed.configureTestingModule({
     imports: [SbpReportSavedComponent],
     providers: [{ provide: ReportCatalogApi, useValue: catalog }],
@@ -44,65 +52,118 @@ async function render({ active = null, canSave = true, canShare = true, confirme
   fixture.componentRef.setInput('active', active);
   fixture.componentRef.setInput('canSave', canSave);
   fixture.componentRef.setInput('canShare', canShare);
-  fixture.componentRef.setInput('canExport', true);
-  const seen = { opened: [] as number[], saved: [] as string[], removed: 0, created: 0, exported: 0 };
+  const seen = { opened: [] as number[], saved: [] as string[], removed: 0, created: 0 };
   const bar = fixture.componentInstance;
   bar.opened.subscribe((id) => seen.opened.push(id));
   bar.saved.subscribe((name) => seen.saved.push(name));
   bar.removed.subscribe(() => seen.removed++);
   bar.created.subscribe(() => seen.created++);
-  bar.exported.subscribe(() => seen.exported++);
   await settle(fixture);
   return { fixture, seen, modal };
+}
+
+/** The one quiet "more" button beside "save": the items of its menu and the choice of one. */
+function more(fixture: ComponentFixture<SbpReportSavedComponent>) {
+  const button = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-more"]'));
+  return {
+    button,
+    items: () => button.componentInstance.items() as SMTMenuItem[],
+    choose: (id: string) => button.triggerEventHandler('itemSelect', id),
+  };
 }
 
 describe('SbpReportSavedComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('lists the saved reports in a select of the kit and opens the one chosen', async () => {
+  it('lists the saved reports in a select of the kit with no label above and opens the one chosen', async () => {
     const { fixture, seen } = await render();
 
     const pick = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-saved-pick"]'));
     const options = pick.componentInstance.options() as { id: number; label: string; subLabel?: string }[];
     expect(options.map((option) => option.label)).toEqual(['By districts', 'By banks']);
-    expect(options[1].subLabel).toBeTruthy();
+    expect(pick.nativeElement.closest('smt-control')).toBeNull();
+    expect(pick.componentInstance.ariaLabel()).toBe(word('sbp.reports.ui.saved'));
     pick.triggerEventHandler('valueChange', 4);
 
     expect(seen.opened).toEqual([4]);
-    expect(byTestId(fixture, 'sbp-rpt-tags')).toBeNull();
   });
 
-  it('marks whose the open report is and whether it is shared, and lets its owner save, share and remove it', async () => {
+  it('says in the list whose every report is and whether it is shared, instead of tags beside it', async () => {
+    const { fixture } = await render({ active: aSaved({ shared: true }) });
+
+    const pick = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-saved-pick"]'));
+    const options = pick.componentInstance.options() as { subLabel?: string }[];
+    expect(options.map((option) => option.subLabel)).toEqual([
+      word('sbp.reports.ui.tag.mine'),
+      word('sbp.reports.ui.by', { name: 'TEST other' }) + ' · ' + word('sbp.reports.ui.tag.shared'),
+    ]);
+    expect(byTestId(fixture, 'sbp-rpt-tags')).toBeNull();
+    expect(fixture.nativeElement.querySelector('smt-tag')).toBeNull();
+  });
+
+  it('keeps one main button "save" and one quiet "more" button with the rest, at the right edge', async () => {
+    const { fixture } = await render({ active: aSaved() });
+
+    const bar = byTestId(fixture, 'sbp-rpt-saved')!;
+    const seenParts = [...bar.children].filter((node) => !node.hasAttribute('hidden'));
+    expect(seenParts.map((node) => node.getAttribute('data-testid') ?? node.className)).toEqual([
+      'sbp-rpt-saved-pick',
+      'sbp-spacer',
+      'sbp-rpt-save',
+      'sbp-rpt-more',
+    ]);
+    expect(byTestId(fixture, 'sbp-rpt-save')!.classList.contains('smt-button--primary')).toBe(true);
+    const menu = more(fixture);
+    expect(menu.button.nativeElement.tagName).toBe('SMT-DROPDOWN-BUTTON');
+    const trigger = menu.button.nativeElement.querySelector('button') as HTMLElement;
+    expect(trigger.classList.contains('smt-dropdown-button__trigger--icon')).toBe(true);
+    expect(trigger.getAttribute('aria-label')).toBe(word('sbp.reports.ui.more'));
+    expect(menu.items().map((item) => item.id)).toEqual(['new', 'save_as', 'share', 'delete']);
+    expect(menu.items().some((item) => item.disabled)).toBe(false);
+    expect(menu.items()[3].danger).toBe(true);
+  });
+
+  it('lets the owner of the open report save it at once, share it and remove it from the menu', async () => {
     const { fixture, seen, modal } = await render({ active: aSaved({ shared: true }) });
 
-    expect(byTestId(fixture, 'sbp-rpt-tag-mine')?.tagName).toBe('SMT-TAG');
-    expect(byTestId(fixture, 'sbp-rpt-tag-shared')).not.toBeNull();
-    // The sharing window is the one of the platform's own reports.
+    byTestId(fixture, 'sbp-rpt-save')!.click();
+    expect(seen.saved).toEqual(['By districts']);
+    expect(inWindow('sbp-rpt-save-form')).toBeNull();
+
+    // The sharing window is the one of the platform's own reports; its own button is out of sight.
     const sharing = fixture.debugElement.query(By.css('smt-report-sharing'));
     expect(sharing.componentInstance.path()).toBe('/sbp/reports/3');
+    expect(sharing.nativeElement.hasAttribute('hidden')).toBe(true);
+    more(fixture).choose('share');
+    expect(sharing.componentInstance.open()).toBe(true);
 
-    byTestId(fixture, 'sbp-rpt-save')!.click();
-    byTestId(fixture, 'sbp-rpt-delete')!.click();
-
-    expect(seen.saved).toEqual(['By districts']);
+    more(fixture).choose('delete');
     expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
     expect(seen.removed).toBe(1);
   });
 
-  it('lets a report of another person be opened only: no save over it, no sharing, no removal', async () => {
-    const { fixture } = await render({ active: aSaved({ id: 4, name: 'By banks', mine: false, shared: true }) });
+  it('lets a report of another person be opened only: "save" asks for a new name, no sharing, no removal', async () => {
+    const { fixture, seen, modal } = await render({
+      active: aSaved({ id: 4, name: 'By banks', mine: false, shared: true }),
+    });
 
-    expect(byTestId(fixture, 'sbp-rpt-tag-other')).not.toBeNull();
-    expect(byTestId(fixture, 'sbp-rpt-save')).toBeNull();
-    expect(byTestId(fixture, 'sbp-rpt-delete')).toBeNull();
+    const menu = more(fixture);
+    const off = menu.items().filter((item) => item.disabled);
+    expect(off.map((item) => item.id)).toEqual(['share', 'delete']);
     expect(fixture.nativeElement.querySelector('smt-report-sharing')).toBeNull();
-    expect(byTestId(fixture, 'sbp-rpt-save-as')).not.toBeNull();
+    menu.choose('delete');
+    expect(modal.confirm).not.toHaveBeenCalled();
+
+    byTestId(fixture, 'sbp-rpt-save')!.click();
+    await settle(fixture);
+    expect(seen.saved).toEqual([]);
+    expect(inWindow('sbp-rpt-save-form')).not.toBeNull();
   });
 
   it('asks for a name in a window of the kit, refuses an empty one and warns of a name already taken', async () => {
     const { fixture, seen } = await render({ active: aSaved() });
 
-    byTestId(fixture, 'sbp-rpt-save-as')!.click();
+    more(fixture).choose('save_as');
     await settle(fixture);
     expect(inWindow('sbp-rpt-save-form')?.closest('.smt-dialog')).not.toBeNull();
     expect(inWindow('sbp-rpt-save-actions')?.tagName).toBe('UI-FORM-ACTIONS');
@@ -123,23 +184,27 @@ describe('SbpReportSavedComponent', () => {
     expect(seen.saved).toEqual(['New name']);
   });
 
-  it('starts a new report and downloads the table by buttons of the kit', async () => {
+  it('starts a new report from the menu; a report not saved yet is asked its name by "save"', async () => {
     const { fixture, seen } = await render();
 
-    byTestId(fixture, 'sbp-rpt-new')!.click();
-    byTestId(fixture, 'sbp-rpt-excel')!.click();
-
+    more(fixture).choose('new');
     expect(seen.created).toBe(1);
-    expect(seen.exported).toBe(1);
-    expect(byTestId(fixture, 'sbp-rpt-excel')!.classList.contains('smt-button--secondary')).toBe(true);
+
+    byTestId(fixture, 'sbp-rpt-save')!.click();
+    await settle(fixture);
+    expect(seen.saved).toEqual([]);
+    expect(inWindow('sbp-rpt-save-form')).not.toBeNull();
   });
 
   it('offers a person who may not save reports nothing that saves', async () => {
     const { fixture } = await render({ active: aSaved(), canSave: false, canShare: false });
 
     expect(byTestId(fixture, 'sbp-rpt-save')).toBeNull();
-    expect(byTestId(fixture, 'sbp-rpt-save-as')).toBeNull();
+    expect(
+      more(fixture)
+        .items()
+        .map((item) => item.id),
+    ).toEqual(['new']);
     expect(fixture.nativeElement.querySelector('smt-report-sharing')).toBeNull();
-    expect(byTestId(fixture, 'sbp-rpt-excel')).not.toBeNull();
   });
 });

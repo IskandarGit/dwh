@@ -4,6 +4,7 @@ import { Observable, Subject, catchError, of, switchMap, tap } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
+import { readStoredValue } from '@core/services/storage-keys';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
@@ -46,6 +47,10 @@ import {
 
 /** The answer of the server that the counted report it was asked for is no longer kept. */
 const GONE = 404;
+
+/** Browser storage key of the choice to keep the fields and the shelves out of sight, and what it holds then. */
+const BUILDER_KEY = 'smc_sbp_reports_builder';
+const BUILDER_OFF = 'off';
 
 /**
  * The "reports" screen: a person lays a report out of the fields — cuts, the period, measures — on the shelves
@@ -99,8 +104,8 @@ export class SbpReportsComponent {
   protected readonly refused = signal(0);
   protected readonly saveError = signal('');
   protected readonly note = signal('');
-  protected readonly showFields = signal(true);
-  protected readonly showLayout = signal(true);
+  /** The fields and the shelves — the builder — are in sight; off — the table takes the whole width. */
+  protected readonly builder = signal(readStoredValue(BUILDER_KEY) !== BUILDER_OFF);
 
   protected readonly canSave = computed(() => this.permissions.hasPermission('sbp.reports', 'edit'));
   protected readonly canShare = computed(() => this.permissions.hasPermission('md.settings', 'update'));
@@ -331,16 +336,10 @@ export class SbpReportsComponent {
     return screen.shelves.values.map((value) => value.label);
   }
 
-  protected toggleFields(): void {
-    this.showFields.update((on) => !on);
-  }
-
-  protected toggleLayout(): void {
-    this.showLayout.update((on) => !on);
-  }
-
-  protected dismissNote(): void {
-    this.note.set('');
+  /** Hides or shows the builder; the browser keeps the choice for the next visit, when it has where to. */
+  protected toggleBuilder(): void {
+    this.builder.update((on) => !on);
+    if (typeof localStorage !== 'undefined') localStorage.setItem(BUILDER_KEY, this.builder() ? 'on' : BUILDER_OFF);
   }
 
   private draft(): SbpDraft {

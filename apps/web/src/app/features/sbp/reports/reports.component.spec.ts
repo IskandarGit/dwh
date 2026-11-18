@@ -83,8 +83,14 @@ async function render(
   return { fixture, api, loads, drawer, asked, child };
 }
 
+/** Where the browser keeps the choice to hide the fields and the shelves. */
+const BUILDER_KEY = 'smc_sbp_reports_builder';
+
 describe('SbpReportsComponent', () => {
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    localStorage.removeItem(BUILDER_KEY);
+    TestBed.resetTestingModule();
+  });
 
   it('says "loading" in the fields card until the first answer; an answer that did not come is asked again', async () => {
     const first = new Subject<SbpScreenView>();
@@ -158,17 +164,72 @@ describe('SbpReportsComponent', () => {
     expect(byTestId(fixture, 'sbp-rpt-setup')).toBeNull();
   });
 
-  it('hides the fields and the layout by the buttons of the page header', async () => {
+  it('hides the fields and the shelves together by the one button "builder", and shows them again', async () => {
     const { fixture } = await render();
+    const builder = byTestId(fixture, 'sbp-rpt-toggle-builder')!;
+    expect(builder.getAttribute('aria-pressed')).toBe('true');
+    expect(byTestId(fixture, 'sbp-rpt-toggle-fields')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-toggle-layout')).toBeNull();
 
-    byTestId(fixture, 'sbp-rpt-toggle-fields')!.click();
-    byTestId(fixture, 'sbp-rpt-toggle-layout')!.click();
+    builder.click();
     await settle(fixture);
 
     expect(fixture.nativeElement.querySelector('app-sbp-report-fields')).toBeNull();
     expect(fixture.nativeElement.querySelector('app-sbp-report-shelves')).toBeNull();
-    expect(byTestId(fixture, 'sbp-rpt-toggle-fields')!.getAttribute('aria-pressed')).toBe('false');
+    expect(builder.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.nativeElement.querySelector('.sbp-rpt-grid--wide app-sbp-report-table')).not.toBeNull();
+    expect(localStorage.getItem(BUILDER_KEY)).toBe('off');
+
+    builder.click();
+    await settle(fixture);
+
+    expect(fixture.nativeElement.querySelector('app-sbp-report-fields')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-sbp-report-shelves')).not.toBeNull();
+    expect(localStorage.getItem(BUILDER_KEY)).toBe('on');
+  });
+
+  it('opens with the builder hidden when the browser remembers it hidden', async () => {
+    localStorage.setItem(BUILDER_KEY, 'off');
+
+    const { fixture } = await render();
+
+    expect(fixture.nativeElement.querySelector('app-sbp-report-fields')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-sbp-report-shelves')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-toggle-builder')!.getAttribute('aria-pressed')).toBe('false');
     expect(fixture.nativeElement.querySelector('app-sbp-report-table')).not.toBeNull();
+  });
+
+  it('keeps the head of the page in one line: the title, the saved reports, "builder", "save" and "more"', async () => {
+    const { fixture } = await render();
+
+    const head = fixture.nativeElement.querySelector('.sbp-rpt-head') as HTMLElement;
+    expect([...head.children].map((node) => node.tagName)).toEqual(['UI-PAGE-HEADER', 'APP-SBP-REPORT-SAVED']);
+    const bar = byTestId(fixture, 'sbp-rpt-saved')!;
+    expect([...bar.children].map((node) => node.getAttribute('data-testid') ?? node.className)).toEqual([
+      'sbp-rpt-saved-pick',
+      'sbp-spacer',
+      'sbp-rpt-toggle-builder',
+      'sbp-rpt-save',
+      'sbp-rpt-more',
+    ]);
+    // Nothing of the report itself stands in the head of the page: the download went to the head of the report.
+    expect(head.querySelector('[data-testid="sbp-rpt-excel"]')).toBeNull();
+  });
+
+  it('puts the download and the whole window in the head of the report card, as signs with names', async () => {
+    // A person who may only look: no format to choose, so the head of the report holds these two alone.
+    const { fixture } = await render(['sbp.loads.edit']);
+
+    const tools = byTestId(fixture, 'sbp-rpt-report')!.querySelector('.sbp-section__head .sbp-rpt-tools')!;
+    expect([...tools.children].map((node) => node.getAttribute('data-testid'))).toEqual([
+      'sbp-rpt-excel',
+      'sbp-rpt-full',
+    ]);
+    const excel = byTestId(fixture, 'sbp-rpt-excel') as HTMLButtonElement;
+    expect(excel.classList.contains('smt-button--icon-only')).toBe(true);
+    expect(excel.getAttribute('aria-label')).toBeTruthy();
+    // A report with nothing on its shelves has no table to download.
+    expect(excel.disabled).toBe(true);
   });
 
   it('shows what a number is made of in the side panel of the kit', async () => {
@@ -258,7 +319,7 @@ describe('SbpReportsComponent', () => {
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
 
-    child('app-sbp-report-saved').triggerEventHandler('exported', undefined);
+    byTestId(fixture, 'sbp-rpt-excel')!.click();
     await settle(fixture);
 
     expect(api.excel).toHaveBeenCalledTimes(2);
@@ -280,9 +341,11 @@ describe('SbpReportsComponent', () => {
   });
 
   it('gives a person who may only look no way to save a report or to change a load', async () => {
-    const { fixture } = await render([]);
+    const { fixture, child } = await render([]);
 
-    expect(byTestId(fixture, 'sbp-rpt-save-as')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-save')).toBeNull();
+    const more = child('[data-testid="sbp-rpt-more"]').componentInstance.items() as { id: string }[];
+    expect(more.map((item) => item.id)).toEqual(['new']);
     byTestId(fixture, 'sbp-rpt-sources-toggle')!.click();
     await settle(fixture);
     expect(byTestId(fixture, 'sbp-rpt-src-period-select')).toBeNull();
@@ -344,6 +407,9 @@ describe('SbpReportsComponent', () => {
     await settle(fixture);
 
     expect(byTestId(fixture, 'sbp-fmt-look')).toBeNull();
+    // The format stands in the head of the report card, before the download.
+    const tools = byTestId(fixture, 'sbp-rpt-report')!.querySelector('.sbp-section__head .sbp-rpt-tools')!;
+    expect([...tools.children].map((node) => node.tagName)).toEqual(['APP-SBP-REPORT-FORMAT-BAR', 'BUTTON', 'BUTTON']);
     byTestId(fixture, 'sbp-fmt-toggle')!.click();
     await settle(fixture);
     expect(byTestId(fixture, 'sbp-fmt-panel')).not.toBeNull();

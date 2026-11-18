@@ -1,24 +1,38 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { ReportSharingComponent } from '@shared/entity/report/report-sharing.component';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTDropdownButtonComponent, SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SMTDialogComponent, SMTDialogContentDirective, SMTModalService } from '@shared/ui-kit/components/modal';
-import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { UiFormActionsComponent } from '@shared/ui/ui-form-actions.component';
 import { SbpReportItem, SbpSavedReport, sharingPath } from './sbp-reports.api';
 
 /** The longest name a report is saved under. */
 const NAME_MAX = 200;
 
+/** What the "more" menu beside "save" does. */
+type SbpSavedAct = 'new' | 'save_as' | 'share' | 'delete';
+
 /**
- * The saved reports, above the layout: the list to open one from, whose the open report is and whether it is
- * shared, and what is done with it — save, save under a name, share with roles (the sharing window of the
- * platform), remove, start a new one, download the table as Excel.
+ * The saved reports, in the line of the title of the page: the list to open one from — every report says in it
+ * whose it is and whether it is shared; the one main button "save"; and one quiet "more" button with the rest —
+ * start a new report, save under a name, share with roles (the sharing window of the platform), remove. What the
+ * page puts inside this component stands before "save".
  */
 @Component({
   selector: 'app-sbp-report-saved',
@@ -28,12 +42,12 @@ const NAME_MAX = 200;
     ReportSharingComponent,
     SMTAlertComponent,
     SMTButtonComponent,
+    SMTDropdownButtonComponent,
     SMTControlComponent,
     SMTInputComponent,
     SMTSelectComponent,
     SMTDialogComponent,
     SMTDialogContentDirective,
-    SMTTagComponent,
     UiFormActionsComponent,
   ],
   templateUrl: './report-saved.component.html',
@@ -51,10 +65,7 @@ export class SbpReportSavedComponent {
   readonly canSave = input(false);
   /** Whether the person may share reports with roles: the right of the platform to change settings. */
   readonly canShare = input(false);
-  /** Whether the report on the screen has a table to download. */
-  readonly canExport = input(false);
   readonly busy = input(false);
-  readonly exporting = input(false);
   /** Why the last save did not go through; empty — it did. */
   readonly saveError = input('');
 
@@ -62,20 +73,38 @@ export class SbpReportSavedComponent {
   readonly saved = output<string>();
   readonly removed = output<void>();
   readonly created = output<void>();
-  readonly exported = output<void>();
   readonly shared = output<boolean>();
+
+  private readonly sharing = viewChild(ReportSharingComponent);
 
   protected readonly saveAsOpen = signal(false);
   protected readonly name = signal('');
   protected readonly nameError = signal('');
 
+  /** Every report of the list says whose it is and whether it is shared. */
   protected readonly options = computed<SMTSelectOption<number>[]>(() =>
-    this.reports().map((report) => ({
-      id: report.id,
-      label: report.name,
-      subLabel: report.mine ? undefined : this.i18n.translate('sbp.reports.ui.by', { name: report.ownerName }),
-    })),
+    this.reports().map((report) => ({ id: report.id, label: report.name, subLabel: this.whose(report) })),
   );
+
+  /** The "more" menu: what the person has no right to is not in it; what needs a report of their own is off. */
+  protected readonly menu = computed<SMTMenuItem<SbpSavedAct>[]>(() => {
+    const mine = !!this.active()?.mine;
+    const items: SMTMenuItem<SbpSavedAct>[] = [
+      { id: 'new', label: this.i18n.translate('sbp.reports.ui.new'), icon: 'add' },
+    ];
+    if (this.canSave()) {
+      items.push({ id: 'save_as', label: this.i18n.translate('sbp.reports.ui.save_as'), icon: 'bookmark_add' });
+    }
+    if (this.canShare()) {
+      const label = this.i18n.translate('ui.report.share');
+      items.push({ id: 'share', label, icon: 'group', disabled: !mine, separated: true });
+    }
+    if (this.canSave()) {
+      const label = this.i18n.translate('common.delete');
+      items.push({ id: 'delete', label, icon: 'delete', disabled: !mine, danger: true, separated: true });
+    }
+    return items;
+  });
 
   protected readonly path = computed(() => {
     const report = this.active();
@@ -124,8 +153,19 @@ export class SbpReportSavedComponent {
     this.saved.emit(name);
   }
 
-  protected saveActive(report: SbpSavedReport): void {
-    this.saved.emit(report.name);
+  /** A report of the person's own is saved over itself; a new one or another person's asks for a name first. */
+  protected save(): void {
+    const report = this.active();
+    if (report?.mine) this.saved.emit(report.name);
+    else this.openSaveAs();
+  }
+
+  protected run(act: SbpSavedAct): void {
+    const report = this.active();
+    if (act === 'new') this.created.emit();
+    else if (act === 'save_as') this.openSaveAs();
+    else if (act === 'share') this.sharing()?.show();
+    else if (report?.mine) this.askRemove(report);
   }
 
   protected askRemove(report: SbpSavedReport): void {
@@ -144,5 +184,12 @@ export class SbpReportSavedComponent {
 
   protected sharingChanged(sharing: { roleIds: readonly number[] }): void {
     this.shared.emit(sharing.roleIds.length > 0);
+  }
+
+  private whose(report: SbpReportItem): string {
+    const owner = report.mine
+      ? this.i18n.translate('sbp.reports.ui.tag.mine')
+      : this.i18n.translate('sbp.reports.ui.by', { name: report.ownerName });
+    return report.shared ? `${owner} · ${this.i18n.translate('sbp.reports.ui.tag.shared')}` : owner;
   }
 }

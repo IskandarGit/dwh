@@ -36,19 +36,22 @@
         }
       }
     </div>
-    <button
-      smt-button
-      type="button"
-      smtVariant="ghost"
-      smtSize="sm"
-      data-testid="sbp-rpt-full"
-      [smtIcon]="full() ? 'close_fullscreen' : 'open_in_full'"
-      [attr.aria-pressed]="full()"
-      [attr.title]="'sbp.reports.ui.full_hint' | t"
-      (click)="toggleFull()"
-    >
-      {{ (full() ? 'sbp.reports.ui.full_off' : 'sbp.reports.ui.full_on') | t }}
-    </button>
+    <div class="sbp-rpt-tools">
+      <ng-content />
+      <button
+        smt-button
+        type="button"
+        smtVariant="ghost"
+        smtSize="sm"
+        smtIconOnly
+        data-testid="sbp-rpt-full"
+        [smtIcon]="full() ? 'close_fullscreen' : 'open_in_full'"
+        [attr.aria-pressed]="full()"
+        [attr.aria-label]="(full() ? 'sbp.reports.ui.full_off' : 'sbp.reports.ui.full_on') | t"
+        [attr.title]="'sbp.reports.ui.full_hint' | t"
+        (click)="toggleFull()"
+      ></button>
+    </div>
   </div>
 
   @if (formatting() && !target()) {

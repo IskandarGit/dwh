@@ -1,103 +1,48 @@
 <div class="sbp-rpt-saved" data-testid="sbp-rpt-saved">
-  <smt-control class="sbp-rpt-saved__field" [smtLabel]="'sbp.reports.ui.saved' | t">
-    <smt-select
-      smtTriggerId="sbp-rpt-saved-field"
-      data-testid="sbp-rpt-saved-pick"
-      [options]="options()"
-      [disabled]="busy() || !reports().length"
-      [allowClear]="false"
-      [placeholder]="(reports().length ? 'sbp.reports.ui.saved_pick' : 'sbp.reports.ui.saved_none') | t"
-      [value]="active()?.id ?? null"
-      (valueChange)="pick($event)"
-    />
-  </smt-control>
-
-  @if (active(); as report) {
-    <span class="sbp-inline" data-testid="sbp-rpt-tags">
-      @if (report.mine) {
-        <smt-tag smtTone="success" data-testid="sbp-rpt-tag-mine" [label]="'sbp.reports.ui.tag.mine' | t" />
-      } @else {
-        <smt-tag
-          smtTone="info"
-          data-testid="sbp-rpt-tag-other"
-          [label]="'sbp.reports.ui.by' | t: { name: report.ownerName }"
-        />
-      }
-      @if (report.shared) {
-        <smt-tag smtTone="primary" data-testid="sbp-rpt-tag-shared" [label]="'sbp.reports.ui.tag.shared' | t" />
-      }
-    </span>
-    @if (report.mine && canShare()) {
-      <smt-report-sharing [path]="path()" (changed)="sharingChanged($event)" />
-    }
-    @if (report.mine && canSave()) {
-      <button
-        smt-button
-        type="button"
-        smtVariant="secondary"
-        smtSize="sm"
-        smtIcon="save"
-        data-testid="sbp-rpt-save"
-        [smtLoading]="busy()"
-        (click)="saveActive(report)"
-      >
-        {{ 'common.save' | t }}
-      </button>
-      <button
-        smt-button
-        type="button"
-        smtVariant="ghost"
-        smtSize="sm"
-        smtIcon="delete"
-        data-testid="sbp-rpt-delete"
-        [disabled]="busy()"
-        (click)="askRemove(report)"
-      >
-        {{ 'common.delete' | t }}
-      </button>
-    }
-  }
+  <smt-select
+    class="sbp-rpt-saved__field"
+    smtTriggerId="sbp-rpt-saved-field"
+    data-testid="sbp-rpt-saved-pick"
+    [options]="options()"
+    [disabled]="busy() || !reports().length"
+    [allowClear]="false"
+    [ariaLabel]="'sbp.reports.ui.saved' | t"
+    [placeholder]="(reports().length ? 'sbp.reports.ui.saved_pick' : 'sbp.reports.ui.saved_none') | t"
+    [value]="active()?.id ?? null"
+    (valueChange)="pick($event)"
+  />
 
   <span class="sbp-spacer"></span>
 
-  <button
-    smt-button
-    type="button"
-    smtVariant="secondary"
-    smtSize="sm"
-    smtIcon="add"
-    data-testid="sbp-rpt-new"
-    [disabled]="busy()"
-    (click)="created.emit()"
-  >
-    {{ 'sbp.reports.ui.new' | t }}
-  </button>
-  <button
-    smt-button
-    type="button"
-    smtVariant="secondary"
-    smtSize="sm"
-    smtIcon="download"
-    data-testid="sbp-rpt-excel"
-    [disabled]="!canExport()"
-    [smtLoading]="exporting()"
-    (click)="exported.emit()"
-  >
-    {{ 'sbp.reports.ui.excel' | t }}
-  </button>
+  <ng-content />
   @if (canSave()) {
     <button
       smt-button
       type="button"
       smtVariant="primary"
-      smtSize="sm"
-      smtIcon="bookmark_add"
-      data-testid="sbp-rpt-save-as"
-      [disabled]="busy()"
-      (click)="openSaveAs()"
+      smtIcon="save"
+      data-testid="sbp-rpt-save"
+      [smtLoading]="busy()"
+      (click)="save()"
     >
-      {{ 'sbp.reports.ui.save_as' | t }}
+      {{ 'common.save' | t }}
     </button>
+  }
+  <smt-dropdown-button
+    smtIconOnly
+    icon="more_horiz"
+    data-testid="sbp-rpt-more"
+    [items]="menu()"
+    [disabled]="busy()"
+    [smtAriaLabel]="'sbp.reports.ui.more' | t"
+    [attr.title]="'sbp.reports.ui.more' | t"
+    (itemSelect)="run($event)"
+  />
+  @if (active(); as report) {
+    @if (report.mine && canShare()) {
+      <!-- The sharing window of the platform is opened from the menu: its own button stays out of sight. -->
+      <smt-report-sharing hidden [path]="path()" (changed)="sharingChanged($event)" />
+    }
   }
 </div>
 

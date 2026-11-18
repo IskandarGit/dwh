@@ -1,59 +1,46 @@
 <div class="sbp-page sbp-rpt-page">
-  <ui-page-header [title]="'sbp.nav.reports' | t">
-    <button
-      smt-button
-      type="button"
-      smtVariant="secondary"
-      smtSize="sm"
-      smtIcon="view_sidebar"
-      data-testid="sbp-rpt-toggle-fields"
-      [attr.aria-pressed]="showFields()"
-      (click)="toggleFields()"
+  <div class="sbp-rpt-head">
+    <ui-page-header [title]="'sbp.nav.reports' | t" />
+    <app-sbp-report-saved
+      class="sbp-rpt-head__saved"
+      [reports]="reports()"
+      [active]="active()"
+      [canSave]="canSave()"
+      [canShare]="canShare()"
+      [busy]="saving()"
+      [saveError]="saveError()"
+      (opened)="onOpened($event)"
+      (saved)="onSaved($event)"
+      (removed)="onRemoved()"
+      (created)="onCreated()"
+      (shared)="onShared($event)"
     >
-      {{ 'sbp.reports.ui.fields' | t }}
-    </button>
-    <button
-      smt-button
-      type="button"
-      smtVariant="secondary"
-      smtSize="sm"
-      smtIcon="dashboard_customize"
-      data-testid="sbp-rpt-toggle-layout"
-      [attr.aria-pressed]="showLayout()"
-      (click)="toggleLayout()"
-    >
-      {{ 'sbp.reports.ui.layout_short' | t }}
-    </button>
-  </ui-page-header>
-
-  <app-sbp-report-saved
-    [reports]="reports()"
-    [active]="active()"
-    [canSave]="canSave()"
-    [canShare]="canShare()"
-    [canExport]="canExport()"
-    [busy]="saving()"
-    [exporting]="exporting()"
-    [saveError]="saveError()"
-    (opened)="onOpened($event)"
-    (saved)="onSaved($event)"
-    (removed)="onRemoved()"
-    (created)="onCreated()"
-    (exported)="onExported()"
-    (shared)="onShared($event)"
-  />
+      <button
+        smt-button
+        type="button"
+        smtVariant="ghost"
+        smtIcon="view_sidebar"
+        data-testid="sbp-rpt-toggle-builder"
+        [attr.aria-pressed]="builder()"
+        [attr.title]="'sbp.reports.ui.builder_hint' | t"
+        (click)="toggleBuilder()"
+      >
+        {{ 'sbp.reports.ui.builder' | t }}
+      </button>
+    </app-sbp-report-saved>
+  </div>
 
   @if (errors().length) {
     <smt-alert smtTone="danger" data-testid="sbp-rpt-error">{{ errors().join('; ') }}</smt-alert>
   }
   @if (note()) {
-    <smt-alert smtTone="success" smtDismissible data-testid="sbp-rpt-note" (smtDismiss)="dismissNote()">{{
+    <smt-alert smtTone="success" smtDismissible data-testid="sbp-rpt-note" (smtDismiss)="note.set('')">{{
       note()
     }}</smt-alert>
   }
 
-  <div class="sbp-rpt-grid" [class.sbp-rpt-grid--wide]="!showFields()">
-    @if (showFields()) {
+  <div class="sbp-rpt-grid" [class.sbp-rpt-grid--wide]="!builder()">
+    @if (builder()) {
       <app-sbp-report-fields
         [fields]="view()?.fields ?? []"
         [hasLoads]="view()?.hasLoads ?? true"
@@ -66,7 +53,7 @@
       />
     }
     <div class="sbp-rpt-main">
-      @if (showLayout()) {
+      @if (builder()) {
         @if (view(); as screen) {
           <app-sbp-report-shelves
             [spec]="spec()"
@@ -93,21 +80,6 @@
           }
         }
       }
-      @if (formats.canFormat()) {
-        <app-sbp-report-format-bar
-          [formats]="formats.formats()"
-          [lookId]="formats.lookId()"
-          [open]="formats.open()"
-          [canOrg]="formats.canOrg()"
-          [canRep]="formats.canRep()"
-          [changed]="formats.changed()"
-          [own]="formats.own()"
-          [busy]="formats.busy()"
-          (chosen)="formats.choose($event)"
-          (toggled)="formats.toggle()"
-          (standard)="formats.backToStandard()"
-        />
-      }
       <div class="sbp-rpt-work" [class.sbp-rpt-work--open]="formats.open()">
         <app-sbp-report-table
           #table
@@ -124,7 +96,37 @@
           (asked)="onAsked($event)"
           (picked)="formats.pick($event)"
           (resized)="formats.resize($event, view()?.table?.valueKeys ?? [])"
-        />
+        >
+          @if (formats.canFormat()) {
+            <app-sbp-report-format-bar
+              [formats]="formats.formats()"
+              [lookId]="formats.lookId()"
+              [open]="formats.open()"
+              [canOrg]="formats.canOrg()"
+              [canRep]="formats.canRep()"
+              [changed]="formats.changed()"
+              [own]="formats.own()"
+              [busy]="formats.busy()"
+              (chosen)="formats.choose($event)"
+              (toggled)="formats.toggle()"
+              (standard)="formats.backToStandard()"
+            />
+          }
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            smtSize="sm"
+            smtIcon="download"
+            smtIconOnly
+            data-testid="sbp-rpt-excel"
+            [disabled]="!canExport()"
+            [smtLoading]="exporting()"
+            [attr.aria-label]="'sbp.reports.ui.excel' | t"
+            [attr.title]="'sbp.reports.ui.excel' | t"
+            (click)="onExported()"
+          ></button>
+        </app-sbp-report-table>
         @if (formats.open()) {
           @if (formats.inForce(); as inForce) {
             <app-sbp-report-format

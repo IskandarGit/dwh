@@ -1,11 +1,15 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, describe, expect, it } from 'vitest';
+import { I18nService } from '@core/services/i18n.service';
+import { SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { allByTestId, byTestId, settle, textOf } from '../sbp-testing';
 import { SbpDrop, SbpReorder, SbpReportShelvesComponent } from './report-shelves.component';
 import { SbpReportDrag } from './sbp-report-drag';
 import { SbpSelected } from './sbp-report-state';
 import { aField, aScreen, aSpec } from './sbp-reports-testing';
+
+const word = (key: string, args?: Record<string, string | number>) => TestBed.inject(I18nService).translate(key, args);
 
 async function render(selected: SbpSelected | null = null) {
   TestBed.configureTestingModule({ imports: [SbpReportShelvesComponent], providers: [SbpReportDrag] });
@@ -19,6 +23,7 @@ async function render(selected: SbpSelected | null = null) {
     reorder: [] as SbpReorder[],
     dropped: [] as SbpDrop[],
     subRows: [] as boolean[],
+    subCols: [] as boolean[],
   };
   const shelves = fixture.componentInstance;
   shelves.setup.subscribe((chip) => seen.setup.push(chip));
@@ -26,14 +31,24 @@ async function render(selected: SbpSelected | null = null) {
   shelves.reorder.subscribe((change) => seen.reorder.push(change));
   shelves.dropped.subscribe((drop) => seen.dropped.push(drop));
   shelves.subRows.subscribe((on) => seen.subRows.push(on));
+  shelves.subCols.subscribe((on) => seen.subCols.push(on));
   await settle(fixture);
   return { fixture, seen, drag: fixture.debugElement.injector.get(SbpReportDrag) };
+}
+
+/** The "more" buttons of the chips, in the order of the shelves: rows 1, cols 1, values 3. */
+function mores(fixture: ComponentFixture<SbpReportShelvesComponent>) {
+  return fixture.debugElement.queryAll(By.css('[data-testid="sbp-rpt-chip-more"]')).map((button) => ({
+    button: button.nativeElement as HTMLElement,
+    items: () => button.componentInstance.items() as SMTMenuItem[],
+    choose: (id: string) => button.triggerEventHandler('itemSelect', id),
+  }));
 }
 
 describe('SbpReportShelvesComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('shows the four shelves: the chips in sortable lists of the kit, an empty shelf with a hint', async () => {
+  it('shows the four shelves in one strip with no title: the chips in a row, an empty shelf with a short hint', async () => {
     const { fixture } = await render();
 
     const names = (shelf: string) =>
@@ -43,12 +58,39 @@ describe('SbpReportShelvesComponent', () => {
     expect(names('rows')).toEqual(['District']);
     expect(names('cols')).toEqual(['Period']);
     expect(names('values')).toEqual(['Plan', 'Fact', 'Fact / Plan, %']);
-    expect(fixture.nativeElement.querySelectorAll('smt-sortable-list').length).toBe(3);
-    expect(byTestId(fixture, 'sbp-rpt-shelf-filters')?.querySelector('.sbp-rpt-shelf__empty')).not.toBeNull();
+    const strip = byTestId(fixture, 'sbp-rpt-layout')!;
+    expect(strip.classList.contains('sbp-rpt-strip')).toBe(true);
+    expect(strip.getAttribute('aria-label')).toBe(word('sbp.reports.ui.layout'));
+    expect(strip.querySelector('h2')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('smt-sortable-list').length).toBe(0);
+    expect(textOf(byTestId(fixture, 'sbp-rpt-shelf-filters')?.querySelector('.sbp-rpt-shelf__empty'))).toBe(
+      word('sbp.reports.ui.shelf.drop_here'),
+    );
     expect(textOf(byTestId(fixture, 'sbp-rpt-chip-hint'))).toBe('· by months');
   });
 
-  it('opens the setting of a chip and takes a chip off by buttons of the kit', async () => {
+  it('makes a chip of its name and one quiet "more" button of the kit, and nothing else', async () => {
+    const { fixture } = await render();
+
+    for (const chip of allByTestId(fixture, 'sbp-rpt-chip')) {
+      expect([...chip.children].map((node) => node.getAttribute('data-testid'))).toEqual([
+        'sbp-rpt-chip-setup',
+        'sbp-rpt-chip-more',
+      ]);
+    }
+    for (const more of mores(fixture)) {
+      expect(more.button.tagName).toBe('SMT-DROPDOWN-BUTTON');
+      const trigger = more.button.querySelector('button')!;
+      expect(trigger.classList.contains('smt-dropdown-button__trigger--icon')).toBe(true);
+      expect(trigger.getAttribute('aria-label')).toBeTruthy();
+      expect(more.items().map((item) => item.id)).toEqual(['up', 'down', 'remove']);
+    }
+    expect(mores(fixture)[1].button.querySelector('button')!.getAttribute('aria-label')).toBe(
+      word('sbp.reports.ui.chip_more', { name: 'Period' }),
+    );
+  });
+
+  it('opens the setting of a chip by its name', async () => {
     const { fixture, seen } = await render({ shelf: 'values', i: 1 });
 
     const setups = allByTestId(fixture, 'sbp-rpt-chip-setup');
@@ -61,22 +103,33 @@ describe('SbpReportShelvesComponent', () => {
       'true',
       'false',
     ]);
+    expect(setups[0].getAttribute('title')).toBe(word('sbp.reports.ui.setup_named', { name: 'District' }));
+    expect(allByTestId(fixture, 'sbp-rpt-chip')[3].classList.contains('sbp-rpt-chip--open')).toBe(true);
     setups[0].click();
-    allByTestId(fixture, 'sbp-rpt-chip-remove')[2].click();
 
     expect(seen.setup).toEqual([{ shelf: 'rows', i: 0 }]);
-    expect(seen.remove).toEqual([{ shelf: 'values', i: 0 }]);
-    expect(allByTestId(fixture, 'sbp-rpt-chip-remove')[0].getAttribute('aria-label')).toBeTruthy();
   });
 
-  it('gives the new order of a shelf when a chip is moved by the "down" button of the list', async () => {
+  it('moves a chip up or down its shelf and takes it off from the "more" menu', async () => {
     const { fixture, seen } = await render();
+    const [rows, , first, , last] = mores(fixture);
 
-    const down = byTestId(fixture, 'sbp-rpt-shelf-values')!.querySelector<HTMLButtonElement>('[data-move="1"]')!;
-    down.click();
-    await settle(fixture);
+    expect(rows.items().map((item) => !!item.disabled)).toEqual([true, true, false]);
+    expect(first.items().map((item) => !!item.disabled)).toEqual([true, false, false]);
+    expect(last.items().map((item) => !!item.disabled)).toEqual([false, true, false]);
 
-    expect(seen.reorder).toEqual([{ shelf: 'values', order: [1, 0, 2] }]);
+    first.choose('down');
+    last.choose('up');
+    // A chip at the edge of its shelf has nowhere to go.
+    first.choose('up');
+    last.choose('down');
+    first.choose('remove');
+
+    expect(seen.reorder).toEqual([
+      { shelf: 'values', order: [1, 0, 2] },
+      { shelf: 'values', order: [0, 2, 1] },
+    ]);
+    expect(seen.remove).toEqual([{ shelf: 'values', i: 0 }]);
   });
 
   it('takes on a shelf what this screen drags, and nothing else', async () => {
@@ -95,6 +148,19 @@ describe('SbpReportShelvesComponent', () => {
 
     expect(seen.dropped).toEqual([{ shelf: 'filters', dragged: { field }, pos: undefined }]);
     expect(drag.current()).toBeNull();
+  });
+
+  it('puts a chip dropped on another chip of its shelf at the place of that chip', async () => {
+    const { fixture, seen, drag } = await render();
+    const chips = allByTestId(fixture, 'sbp-rpt-chip');
+
+    // rows 1, cols 1, values 3: the last value is dropped on the name of the first one.
+    drag.start(new Event('dragstart') as DragEvent, { shelf: 'values', i: 2 });
+    chips[2]
+      .querySelector('[data-testid="sbp-rpt-chip-name"]')!
+      .dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    expect(seen.dropped).toEqual([{ shelf: 'values', dragged: { shelf: 'values', i: 2 }, pos: 0 }]);
   });
 
   it('lights, while something is dragged, the shelves that would take it, and none when the drag is over', async () => {
@@ -147,14 +213,27 @@ describe('SbpReportShelvesComponent', () => {
     expect(drag.current()).toEqual({ shelf: 'cols', i: 0 });
   });
 
-  it('switches the subtotals by checkboxes of the kit', async () => {
+  it('switches the totals from one quiet menu at the end of the strip, each ticked while it is on', async () => {
     const { fixture, seen } = await render();
+    const spec = aSpec();
+    const tick = (on: boolean) => (on ? 'check_box' : 'check_box_outline_blank');
 
-    expect(byTestId(fixture, 'sbp-rpt-sub-rows')!.hasAttribute('smt-checkbox')).toBe(true);
-    fixture.debugElement
-      .query(By.css('[data-testid="sbp-rpt-sub-rows"]'))
-      .triggerEventHandler('smtCheckedChange', false);
+    const totals = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-totals"]'));
+    expect(totals.nativeElement.tagName).toBe('SMT-DROPDOWN-BUTTON');
+    expect(totals.nativeElement.closest('.sbp-rpt-strip__end')).not.toBeNull();
+    expect(textOf(totals.nativeElement.querySelector('.smt-dropdown-button__label'))).toBe(
+      word('sbp.reports.ui.totals'),
+    );
+    expect(totals.componentInstance.items()).toEqual([
+      { id: 'rows', label: word('sbp.reports.ui.sub_rows'), icon: tick(spec.subRows) },
+      { id: 'cols', label: word('sbp.reports.ui.sub_cols'), icon: tick(spec.subCols) },
+    ]);
+    expect(fixture.nativeElement.querySelector('[smt-checkbox]')).toBeNull();
 
-    expect(seen.subRows).toEqual([false]);
+    totals.triggerEventHandler('itemSelect', 'rows');
+    totals.triggerEventHandler('itemSelect', 'cols');
+
+    expect(seen.subRows).toEqual([!spec.subRows]);
+    expect(seen.subCols).toEqual([!spec.subCols]);
   });
 });
