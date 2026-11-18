@@ -61,7 +61,8 @@ describe('the measures of a sheet', () => {
     const frame = byTestId(fixture, 'sbp-measures');
     expect(frame?.classList.contains('sbp-block')).toBe(true);
     expect(frame?.firstElementChild).toBe(byTestId(fixture, 'sbp-measures-title'));
-    expect(byTestId(fixture, 'sbp-measures-title')?.tagName).toBe('H2');
+    expect(byTestId(fixture, 'sbp-measures-title')?.tagName).toBe('H3');
+    expect(frame?.getAttribute('aria-labelledby')).toBe(byTestId(fixture, 'sbp-measures-title')?.id);
     expect(textOf(byTestId(fixture, 'sbp-measures-title'))).not.toBe('');
     expect(frame?.lastElementChild).toBe(byTestId(fixture, 'sbp-measures-hint'));
     expect(allByTestId(fixture, 'sbp-measure-alone').length).toBe(1);
@@ -167,7 +168,7 @@ describe('the measures of a sheet', () => {
     // The measures are a block of the card with its own title, not a row among the facts of the load.
     expect(block!.closest('dl')).toBeNull();
     expect(block!.closest('[data-testid="sbp-card"]')).not.toBeNull();
-    expect(block!.querySelector('h2[data-testid="sbp-measures-title"]')).not.toBeNull();
+    expect(block!.querySelector('h3[data-testid="sbp-measures-title"]')).not.toBeNull();
     editor.fixture.debugElement
       .query(By.css('[data-testid="sbp-measure-choice"]'))
       .triggerEventHandler('valueChange', SBP_MEASURE_AS_HEADER);

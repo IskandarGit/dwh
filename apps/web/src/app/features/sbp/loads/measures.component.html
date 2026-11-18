@@ -1,5 +1,7 @@
-<section class="sbp-block" data-testid="sbp-measures" [attr.aria-label]="'sbp.measures.title' | t">
-  <h2 class="sbp-section__title" data-testid="sbp-measures-title">{{ 'sbp.measures.title' | t }}</h2>
+<section class="sbp-block" data-testid="sbp-measures" aria-labelledby="sbp-measures-title">
+  <h3 class="sbp-section__title" id="sbp-measures-title" data-testid="sbp-measures-title">
+    {{ 'sbp.measures.title' | t }}
+  </h3>
   @for (line of lines(); track line.letters) {
     <div class="sbp-inline sbp-cols__under" data-testid="sbp-measure" [attr.data-letters]="line.letters">
       <span data-testid="sbp-measure-header">
