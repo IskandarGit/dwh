@@ -3,14 +3,14 @@ import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDropdownButtonComponent, SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SbpReportDrag } from './sbp-report-drag';
-import { SbpDragged, SbpSelected } from './sbp-report-state';
+import { SbpDragged, SbpSelected, withAllRows } from './sbp-report-state';
 import { SbpItemView, SbpReportSpec, SbpShelf, SbpShelves } from './sbp-reports.api';
 
 /** What the "more" menu of a chip does. */
 type SbpChipAct = 'up' | 'down' | 'remove';
 
 /** The totals a report shows or not. */
-type SbpTotal = 'rows' | 'cols';
+type SbpTotal = 'rows' | 'cols' | 'all';
 
 /** A chip of a shelf: its place on the shelf, how it reads and the menu of its "more" button. */
 export interface SbpChip {
@@ -72,6 +72,8 @@ export class SbpReportShelvesComponent {
   readonly dropped = output<SbpDrop>();
   readonly subRows = output<boolean>();
   readonly subCols = output<boolean>();
+  /** The layout after "every row of the reference book" is switched: the rows no file holds are shown or not. */
+  readonly respec = output<SbpReportSpec>();
 
   protected readonly over = signal<SbpShelf | null>(null);
 
@@ -91,6 +93,7 @@ export class SbpReportShelvesComponent {
   protected readonly totals = computed<SMTMenuItem<SbpTotal>[]>(() => [
     { id: 'rows', label: this.i18n.translate('sbp.reports.ui.sub_rows'), icon: tick(this.spec().subRows) },
     { id: 'cols', label: this.i18n.translate('sbp.reports.ui.sub_cols'), icon: tick(this.spec().subCols) },
+    { id: 'all', label: this.i18n.translate('sbp.reports.ui.all_rows'), icon: tick(!!this.spec().allRows) },
   ]);
 
   protected readonly list = SHELVES;
@@ -112,7 +115,8 @@ export class SbpReportShelvesComponent {
 
   protected total(total: SbpTotal): void {
     if (total === 'rows') this.subRows.emit(!this.spec().subRows);
-    else this.subCols.emit(!this.spec().subCols);
+    else if (total === 'cols') this.subCols.emit(!this.spec().subCols);
+    else this.respec.emit(withAllRows(this.spec(), !this.spec().allRows));
   }
 
   protected dragChip(event: DragEvent, shelf: SbpShelf, i: number): void {

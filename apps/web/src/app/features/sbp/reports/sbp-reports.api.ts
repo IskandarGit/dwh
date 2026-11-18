@@ -61,6 +61,8 @@ export interface SbpReportSpec {
   periodKind: SbpPeriodKind;
   subRows: boolean;
   subCols: boolean;
+  /** The rows show every row of the reference book of the rows, also the rows no file holds. */
+  allRows?: boolean | null;
 }
 
 export interface SbpOption {
@@ -305,6 +307,7 @@ export function emptySpec(): SbpReportSpec {
     periodKind: 'month',
     subRows: true,
     subCols: true,
+    allRows: false,
   };
 }
 

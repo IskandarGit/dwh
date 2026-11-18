@@ -517,10 +517,16 @@ class SbpReportEngineTest {
         List<FieldView> districts = screen.fields().stream()
                 .filter(field -> field.dim() != null && field.dim().startsWith(DIM_DISTRICT))
                 .toList();
-        assertThat(districts).extracting("dim").containsExactly(DIM_DISTRICT, DIM_DISTRICT_TO);
-        assertThat(districts.get(0).roleText()).isEqualTo("где выдан");
+        assertThat(districts)
+                .as("two roles are in use: the book is offered in any role first, then in each role")
+                .extracting("dim")
+                .containsExactly(DIM_DISTRICT + ":all", DIM_DISTRICT, DIM_DISTRICT_TO);
+        assertThat(districts.get(0).name()).isEqualTo("Округ (TEST)");
+        assertThat(districts.get(0).roleText()).as("the book in any role is named as the book").isNull();
         assertThat(districts.get(1).sub()).isTrue();
-        assertThat(districts.get(1).name()).isEqualTo("куда выдан");
+        assertThat(districts.get(1).name()).isEqualTo("где выдан");
+        assertThat(districts.get(2).sub()).isTrue();
+        assertThat(districts.get(2).name()).isEqualTo("куда выдан");
     }
 
     @Test
@@ -733,6 +739,146 @@ class SbpReportEngineTest {
         // The name, the line of periods and the line of the way take three rows; the head starts in the fourth.
         var read = SbpReportFixtures.read(saved, "Свод", new Header(3, 4, 0), Map.of(), books);
         assertThat(read.columns().getFirst().name()).isEqualTo("Банк (TEST)");
+    }
+
+    /** A plan of two districts kept by one column of the book of districts in the role given. */
+    private static Loaded districtPlan(long id, String measure, String role, int north, int south) throws Exception {
+        String name = "TEST план округов " + id + ".xlsx";
+        Path file = folder.resolve(name);
+        write(file, "План", sheet -> {
+            sheet.value(0, 0, "Округ");
+            sheet.value(0, 1, measure);
+            sheet.value(1, 0, "R1");
+            sheet.value(1, 1, north);
+            sheet.value(2, 0, "R2");
+            sheet.value(2, 1, south);
+        });
+        Header header = new Header(0, 0, 0);
+        return SbpReportFixtures.load(
+                id,
+                name,
+                "План",
+                header,
+                SbpReportFixtures.read(
+                        file,
+                        "План",
+                        header,
+                        Map.of(
+                                "A", new Left(role, null, SbpColumns.BY_CODE, true, "", 1),
+                                "B", Left.of(SbpColumns.ROLE_NUM)),
+                        books),
+                Instant.parse("2026-03-03T10:00:00Z"),
+                id,
+                "load",
+                List.of(),
+                books);
+    }
+
+    @Test
+    @DisplayName("справочник в любой роли: два плана с колонкой округа в разных ролях стоят в одной строке округа; в поле-роли второй план — в «(не указано)»")
+    void bookInAnyRoleTakesEveryFileByItsOwnColumn() throws Exception {
+        String where = SbpColumns.ROLE_REF + DISTRICT;
+        String to = SbpColumns.ROLE_REF + DISTRICT + ":" + ROLE_TO;
+        Loaded planWhere = districtPlan(31, "TEST режа где", where, 100, 200);
+        Loaded planTo = districtPlan(32, "TEST режа куда", to, 10, 20);
+        List<Value> both = List.of(measure("TEST режа где"), measure("TEST режа куда"));
+        String any = DIM_DISTRICT + ":all";
+
+        Result together = build(List.of(planTo, planWhere), spec(List.of(level(any)), List.of(), both, List.of()));
+        assertThat(labels(together)).containsExactly("Итого", "TEST округ Север", "TEST округ Юг");
+        assertThat(cells(together, "R1")).containsExactly(100d, 10d);
+        assertThat(cells(together, "R2")).containsExactly(200d, 20d);
+        assertThat(together.warnings()).isEmpty();
+        assertThat(together.rowHeads()).as("the field is named as the book, with no role").containsExactly("Округ (TEST)");
+        assertThat(together.pathLines()).as("every file has one column of the book: nothing to tell apart").isEmpty();
+
+        Result byRole = build(
+                List.of(planTo, planWhere), spec(List.of(level(DIM_DISTRICT_TO)), List.of(), both, List.of()));
+        assertThat(labels(byRole))
+                .as("a field in one role does not see the column that stands in another")
+                .contains("(не указано)");
+        assertThat(cells(byRole, "R1")).containsExactly(null, 10d);
+
+        // The fact has a column in each role: it goes by the role more files have a way in, and the head says so.
+        Spec factAndPlan = spec(
+                List.of(level(any)), List.of(), List.of(measure(FACT_MEASURE), measure("TEST режа куда")), List.of());
+        Result compared = build(List.of(planTo, fact), factAndPlan);
+        assertThat(use(compared, FACT).paths.get(any).letter()).isEqualTo("F");
+        assertThat(cells(compared, "R1")).containsExactly(200d, 10d);
+        assertThat(cells(compared, "R2")).containsExactly(80d, 20d);
+        assertThat(compared.pathLines()).hasSize(1);
+        assertThat(compared.pathLines().getFirst()).startsWith("Округ (TEST) — ").contains("куда выдан");
+
+        ScreenView view = screen(List.of(planTo, planWhere, fact), factAndPlan);
+        assertThat(view.fields().stream()
+                        .filter(field -> "Округ (TEST)".equals(field.name()))
+                        .map(field -> field.dim())
+                        .toList())
+                .as("the field of the book is the book in any role; its roles are offered beside it")
+                .containsExactly(any);
+        assertThat(view.fields().stream().map(field -> field.dim()).toList()).contains(DIM_DISTRICT, DIM_DISTRICT_TO);
+        assertThat(SbpReportSpec.clean(factAndPlan).rows().getFirst().dim())
+                .as("the key of the book in any role is kept as a report is saved")
+                .isEqualTo(any);
+    }
+
+    @Test
+    @DisplayName("«все строки справочника»: видны и строки, которых нет в файлах, с пустыми ячейками; банк — его отделения по связи справочников; фильтр и период на строках")
+    void everyRowOfTheBook() {
+        List<Value> planned = List.of(measure(PLAN_MEASURE));
+        Spec branches = new Spec(
+                List.of(level(DIM_BRANCH)), List.of(), planned, List.of(), Map.of(), "month", true, true, true);
+        Result all = build(List.of(plan), branches);
+        assertThat(labels(all))
+                .containsExactly("Итого", "TEST отделение 1", "TEST отделение 2", "TEST отделение 3");
+        assertThat(cells(all, "F3")).as("no file holds the branch: its cell is empty").containsExactly((Double) null);
+        assertThat(cells(all, "F1")).containsExactly(300d);
+        assertThat(cells(all, SbpReportBuilder.TOTAL)).as("an empty row adds nothing to the total").containsExactly(1000d);
+        assertThat(labels(build(List.of(plan), spec(List.of(level(DIM_BRANCH)), List.of(), planned, List.of()))))
+                .as("without the mark the report shows the rows the files hold")
+                .containsExactly("Итого", "TEST отделение 1", "TEST отделение 2");
+
+        Result nested = build(
+                List.of(plan),
+                new Spec(
+                        List.of(level(DIM_BANK), level(DIM_BRANCH)), List.of(), planned, List.of(), Map.of(), "month",
+                        false, true, true));
+        assertThat(nested.lines().stream().map(Line::labels).toList())
+                .as("a branch stands under the bank its row of the book names")
+                .containsExactly(
+                        List.of("Итого", ""),
+                        List.of("TEST банк Альфа", "TEST отделение 1"),
+                        List.of("TEST банк Альфа", "TEST отделение 3"),
+                        List.of("TEST банк Бета", "TEST отделение 2"));
+
+        Filter beta = new Filter("level", DIM_BANK, List.of("B2"), null, null);
+        Result filtered = build(
+                List.of(plan),
+                new Spec(
+                        List.of(level(DIM_BRANCH)), List.of(), planned, List.of(beta), Map.of(), "month", true, true,
+                        true));
+        assertThat(labels(filtered))
+                .as("a row of the book the filter leaves out is not added")
+                .containsExactly("Итого", "TEST отделение 2");
+
+        Result counted = build(
+                List.of(plan),
+                new Spec(
+                        List.of(level(DIM_BRANCH)), List.of(), List.of(rowsOf(DIM_BRANCH)), List.of(), Map.of(),
+                        "month", true, true, true));
+        assertThat(labels(counted))
+                .as("the list of the book needs no measure: the rows of data are counted")
+                .containsExactly("Итого", "TEST отделение 1", "TEST отделение 2", "TEST отделение 3");
+        assertThat(cells(counted, "F3")).containsExactly((Double) null);
+
+        Result byMonths = build(
+                List.of(plan),
+                new Spec(
+                        List.of(level(DIM_BRANCH), period()), List.of(), planned, List.of(), Map.of(), "month", false,
+                        true, true));
+        assertThat(byMonths.lines().stream().map(line -> line.labels().getFirst()).toList())
+                .as("with the period on the rows no row is added: a row no file holds has no period")
+                .doesNotContain("TEST отделение 3");
     }
 
     private static Loaded factLoad(long id, Path file, String name, Instant when) {

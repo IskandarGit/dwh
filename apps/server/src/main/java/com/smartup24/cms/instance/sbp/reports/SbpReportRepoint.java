@@ -89,7 +89,15 @@ public final class SbpReportRepoint {
             return spec;
         }
         return SbpReportSpec.clean(new Spec(
-                rows, cols, SbpReportSpec.ratiosFixed(values), filters, levels, clean.periodKind(), clean.subRows(), clean.subCols()));
+                rows,
+                cols,
+                SbpReportSpec.ratiosFixed(values),
+                filters,
+                levels,
+                clean.periodKind(),
+                clean.subRows(),
+                clean.subCols(),
+                clean.allRows()));
     }
 
     /** A field keeps its place; a cut that after the change is on the shelf twice stays there once. */

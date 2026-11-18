@@ -7,6 +7,7 @@ import { allByTestId, byTestId, settle, textOf } from '../sbp-testing';
 import { SbpDrop, SbpReorder, SbpReportShelvesComponent } from './report-shelves.component';
 import { SbpReportDrag } from './sbp-report-drag';
 import { SbpSelected } from './sbp-report-state';
+import { SbpReportSpec } from './sbp-reports.api';
 import { aField, aScreen, aSpec } from './sbp-reports-testing';
 
 const word = (key: string, args?: Record<string, string | number>) => TestBed.inject(I18nService).translate(key, args);
@@ -227,6 +228,7 @@ describe('SbpReportShelvesComponent', () => {
     expect(totals.componentInstance.items()).toEqual([
       { id: 'rows', label: word('sbp.reports.ui.sub_rows'), icon: tick(spec.subRows) },
       { id: 'cols', label: word('sbp.reports.ui.sub_cols'), icon: tick(spec.subCols) },
+      { id: 'all', label: word('sbp.reports.ui.all_rows'), icon: tick(false) },
     ]);
     expect(fixture.nativeElement.querySelector('[smt-checkbox]')).toBeNull();
 
@@ -235,5 +237,29 @@ describe('SbpReportShelvesComponent', () => {
 
     expect(seen.subRows).toEqual([!spec.subRows]);
     expect(seen.subCols).toEqual([!spec.subCols]);
+  });
+
+  it('asks for every row of the reference book from the same menu, and ticks it while the report shows them', async () => {
+    const { fixture } = await render();
+    const asked: SbpReportSpec[] = [];
+    fixture.componentInstance.respec.subscribe((spec) => asked.push(spec));
+    const totals = fixture.debugElement.query(By.css('[data-testid="sbp-rpt-totals"]'));
+
+    totals.triggerEventHandler('itemSelect', 'all');
+    expect(asked[0].allRows).toBe(true);
+    expect(asked[0].values).toEqual(aSpec().values);
+
+    fixture.componentRef.setInput('spec', aSpec({ allRows: true }));
+    await settle(fixture);
+    expect((totals.componentInstance.items() as { id: string; icon: string }[])[2].icon).toBe('check_box');
+    totals.triggerEventHandler('itemSelect', 'all');
+    expect(asked[1].allRows).toBe(false);
+
+    // A report with no value yet counts the rows of data, so the list of the book is drawn at once.
+    fixture.componentRef.setInput('spec', aSpec({ values: [] }));
+    await settle(fixture);
+    totals.triggerEventHandler('itemSelect', 'all');
+    expect(asked[2].allRows).toBe(true);
+    expect(asked[2].values).toEqual([{ t: 'level', dim: '5', agg: 'count' }]);
   });
 });

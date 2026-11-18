@@ -269,3 +269,14 @@ export function canBuild(spec: SbpReportSpec): boolean {
 export function plainValues(spec: SbpReportSpec): number {
   return spec.values.filter((value) => value.t !== 'ratio').length;
 }
+
+/**
+ * Every row of the reference book of the rows, or only the rows the files hold. A report with no value yet gets the
+ * count of the rows of data, so the list of the book is drawn at once: a row no file holds has an empty cell.
+ */
+export function withAllRows(spec: SbpReportSpec, allRows: boolean): SbpReportSpec {
+  const last = [...spec.rows].reverse().find((field) => field.t === 'level' && field.dim);
+  const values: SbpSpecValue[] =
+    allRows && spec.values.length === 0 && last ? [{ t: 'level', dim: last.dim, agg: 'count' }] : spec.values;
+  return { ...spec, allRows, values };
+}

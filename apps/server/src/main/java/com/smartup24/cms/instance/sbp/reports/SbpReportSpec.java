@@ -131,7 +131,11 @@ public final class SbpReportSpec {
         }
     }
 
-    /** A report as a person laid it out. */
+    /**
+     * A report as a person laid it out.
+     *
+     * @param allRows the rows show every row of the reference book of the rows, also the rows no file holds
+     */
     public record Spec(
             @Nullable List<Field> rows,
             @Nullable List<Field> cols,
@@ -140,10 +144,28 @@ public final class SbpReportSpec {
             @Nullable Map<String, Level> levels,
             @Nullable String periodKind,
             @Nullable Boolean subRows,
-            @Nullable Boolean subCols) {
+            @Nullable Boolean subCols,
+            @Nullable Boolean allRows) {
+
+        /** A report that shows only the rows the files hold. */
+        public Spec(
+                @Nullable List<Field> rows,
+                @Nullable List<Field> cols,
+                @Nullable List<Value> values,
+                @Nullable List<Filter> filters,
+                @Nullable Map<String, Level> levels,
+                @Nullable String periodKind,
+                @Nullable Boolean subRows,
+                @Nullable Boolean subCols) {
+            this(rows, cols, values, filters, levels, periodKind, subRows, subCols, false);
+        }
 
         public static Spec empty() {
-            return new Spec(List.of(), List.of(), List.of(), List.of(), Map.of(), KIND_MONTH, true, true);
+            return new Spec(List.of(), List.of(), List.of(), List.of(), Map.of(), KIND_MONTH, true, true, false);
+        }
+
+        public boolean everyRow() {
+            return Boolean.TRUE.equals(allRows);
         }
     }
 
@@ -174,7 +196,8 @@ public final class SbpReportSpec {
                 levels,
                 kind,
                 !Boolean.FALSE.equals(spec.subRows()),
-                !Boolean.FALSE.equals(spec.subCols()));
+                !Boolean.FALSE.equals(spec.subCols()),
+                spec.everyRow());
     }
 
     /**

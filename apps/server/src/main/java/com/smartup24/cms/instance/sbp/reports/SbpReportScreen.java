@@ -121,7 +121,7 @@ final class SbpReportScreen {
                     SbpReportSpec.T_LEVEL,
                     dk,
                     book.name(),
-                    others.isEmpty() ? null : optionText(dk),
+                    others.isEmpty() || SbpDims.anyRole(dk) ? null : optionText(dk),
                     false,
                     false,
                     shelvesOfBook(book.id())));
@@ -157,6 +157,9 @@ final class SbpReportScreen {
         Book book = dims.book(dk);
         if (book == null) {
             return "?";
+        }
+        if (dim.roleId() == SbpDims.ANY_ROLE) {
+            return texts.of("role.any");
         }
         if (dim.roleId() != 0) {
             return dims.roleName(dk);
@@ -517,18 +520,19 @@ final class SbpReportScreen {
         String name = builder.dimName(dk);
         String constCode = current != null && current.whole() ? current.constCode() : null;
         String constLabel = constCode == null || book == null ? constCode : dims.labelOf(book, constCode, BOTH_LABELS);
-        List<String> auto = constCode == null ? null : source.auto().get(dk);
-        boolean declined = source.declined().contains(dk);
+        String wholeKey = SbpDims.wholeKey(dk);
+        List<String> auto = constCode == null ? null : source.auto().get(wholeKey);
+        boolean declined = source.declined().contains(wholeKey);
         if (!anyColumn) {
             List<Fit> fits = new ArrayList<>();
             List<Candidate> fit = source.candidates().get(dim.bookId());
-            if (constCode == null && !declined && dim.roleId() == 0 && fit != null && fit.size() > 1) {
+            if (constCode == null && !declined && dim.roleId() <= 0 && fit != null && fit.size() > 1) {
                 fit.forEach(candidate -> fits.add(new Fit(candidate.code(), candidate.name())));
             }
             return new DimLine(
                     dk,
                     name,
-                    dim.roleId() != 0,
+                    dim.roleId() > 0,
                     constCode == null ? STATE_NONE : STATE_CONST,
                     List.of(),
                     current == null ? null : current.key(),
@@ -564,7 +568,7 @@ final class SbpReportScreen {
         return new DimLine(
                 dk,
                 name,
-                dim.roleId() != 0,
+                dim.roleId() > 0,
                 current != null && current.whole() ? STATE_CONST : STATE_COLUMN,
                 options,
                 current == null ? null : current.key(),

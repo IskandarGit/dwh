@@ -1,7 +1,9 @@
 package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
+import com.smartup24.cms.instance.sbp.reports.SbpDims.Hop;
 import com.smartup24.cms.instance.sbp.reports.SbpDims.Path;
 import com.smartup24.cms.instance.sbp.reports.SbpDims.Resolved;
 import com.smartup24.cms.instance.sbp.reports.SbpLenta.Entry;
@@ -24,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
@@ -270,6 +273,9 @@ final class SbpReportBuilder {
         Counting counting = new Counting(lenta, byLoad);
         Set<String> monthKeys = ytd ? counting.monthKeys() : Set.of();
         counting.count(monthKeys);
+        if (spec.everyRow()) {
+            addBookRows(counting.rowKeys);
+        }
 
         List<RowKey> rowList = sorted(counting.rowKeys);
         List<RowKey> colList = sorted(counting.colKeys);
@@ -358,6 +364,86 @@ final class SbpReportBuilder {
                 usedFileRows,
                 loadedFileRows,
                 warnings(uses));
+    }
+
+    /**
+     * The rows of the book of the rows that no file holds: a report asked for every row of the book shows them too,
+     * with empty cells — a branch that issued nothing is seen as well as the others. With several cuts on the rows
+     * the rows of one book are listed: of the one whose rows tell the row of every other cut by the links of the
+     * books (a branch tells its bank), each with the rows it belongs to; the cut nearest to the end of the rows is
+     * tried first. A report with the period on its rows, or with cuts no book ties together, gets no rows added.
+     */
+    private void addBookRows(Map<String, RowKey> known) {
+        List<String> dks = new ArrayList<>();
+        for (Field field : rows) {
+            String dim = field.dim();
+            if (!SbpReportSpec.T_LEVEL.equals(field.t()) || dim == null || dims.book(dim) == null) {
+                return;
+            }
+            dks.add(dim);
+        }
+        for (int base = dks.size() - 1; base >= 0; base--) {
+            if (addRowsOf(dks, base, known)) {
+                return;
+            }
+        }
+    }
+
+    /** Adds the rows of the book of one cut of the rows; false — its rows do not tell the other cuts or a filter. */
+    private boolean addRowsOf(List<String> dks, int base, Map<String, RowKey> known) {
+        Book book = Objects.requireNonNull(dims.book(dks.get(base)));
+        List<Book> targets = new ArrayList<>();
+        List<List<Hop>> ways = new ArrayList<>();
+        for (String dk : dks) {
+            Book target = Objects.requireNonNull(dims.book(dk));
+            List<Hop> way = dims.way(book, target.id());
+            if (way == null) {
+                return false;
+            }
+            targets.add(target);
+            ways.add(way);
+        }
+        List<Book> filterBooks = new ArrayList<>();
+        List<List<Hop>> filterWays = new ArrayList<>();
+        List<Set<String>> filterCodes = new ArrayList<>();
+        for (Filter filter : filters) {
+            String dim = filter.dim();
+            Book target = SbpReportSpec.T_LEVEL.equals(filter.t()) && dim != null ? dims.book(dim) : null;
+            if (target == null || filter.codesOrNone().isEmpty()) {
+                continue;
+            }
+            List<Hop> way = dims.way(book, target.id());
+            if (way == null) {
+                return false;
+            }
+            filterBooks.add(target);
+            filterWays.add(way);
+            filterCodes.add(new HashSet<>(filter.codesOrNone()));
+        }
+        for (BookRow row : book.rows()) {
+            boolean stays = true;
+            for (int at = 0; at < filterBooks.size() && stays; at++) {
+                String code = dims.follow(row.code(), filterWays.get(at), filterBooks.get(at));
+                stays = code != null && filterCodes.get(at).contains(code);
+            }
+            List<Part> parts = new ArrayList<>();
+            for (int at = 0; at < dks.size() && stays; at++) {
+                String dk = dks.get(at);
+                Book target = targets.get(at);
+                String code = dims.follow(row.code(), ways.get(at), target);
+                stays = code != null;
+                if (code != null) {
+                    parts.add(labelCache
+                            .computeIfAbsent(dk, key -> new HashMap<>())
+                            .computeIfAbsent(code, key -> signed(dk, target, code)));
+                }
+            }
+            if (stays) {
+                String key = keyOf(parts, parts.size());
+                known.putIfAbsent(key, new RowKey(key, List.copyOf(parts)));
+            }
+        }
+        return true;
     }
 
     /** What a value of a cell is made of; null — the report has no such cell. */
