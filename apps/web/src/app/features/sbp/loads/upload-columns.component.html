@@ -61,6 +61,17 @@
     }
   </div>
 
+  @if (measuresShown()) {
+    <div data-testid="sbp-cols-measures">
+      <app-sbp-measures
+        [lines]="sheet.measures"
+        [options]="sheet.measureOptions"
+        [disabled]="busy()"
+        (pick)="onMeasure($event)"
+      />
+    </div>
+  }
+
   @if (marked().size === 0) {
     <p class="sbp-muted" data-testid="sbp-cols-bulk-hint">{{ 'sbp.cols.bulk.hint' | t }}</p>
   } @else {
@@ -329,19 +340,6 @@
       </table>
     </div>
   </div>
-
-  @if (measuresShown()) {
-    <div data-testid="sbp-cols-measures">
-      <strong>{{ 'sbp.measures.title' | t }}</strong>
-      <p class="sbp-muted">{{ 'sbp.measures.hint' | t }}</p>
-      <app-sbp-measures
-        [lines]="sheet.measures"
-        [options]="sheet.measureOptions"
-        [disabled]="busy()"
-        (pick)="onMeasure($event)"
-      />
-    </div>
-  }
 
   @for (conflict of sheet.conflicts; track conflict.letters.join()) {
     <smt-alert smtTone="warning" data-testid="sbp-cols-conflict">

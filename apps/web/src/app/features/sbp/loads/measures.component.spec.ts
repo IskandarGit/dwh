@@ -58,6 +58,12 @@ describe('the measures of a sheet', () => {
 
     expect(allByTestId(fixture, 'sbp-measure').length).toBe(2);
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('select, label').length).toBe(0);
+    const frame = byTestId(fixture, 'sbp-measures');
+    expect(frame?.classList.contains('sbp-block')).toBe(true);
+    expect(frame?.firstElementChild).toBe(byTestId(fixture, 'sbp-measures-title'));
+    expect(byTestId(fixture, 'sbp-measures-title')?.tagName).toBe('H2');
+    expect(textOf(byTestId(fixture, 'sbp-measures-title'))).not.toBe('');
+    expect(frame?.lastElementChild).toBe(byTestId(fixture, 'sbp-measures-hint'));
     expect(allByTestId(fixture, 'sbp-measure-alone').length).toBe(1);
     const choice = fixture.debugElement.query(By.css('[data-letters="C"] [data-testid="sbp-measure-choice"]'));
     expect(choice.name).toBe('smt-select');
@@ -103,7 +109,15 @@ describe('the measures of a sheet', () => {
     fixture.componentRef.setInput('loadId', 7);
     await settle(fixture);
 
-    expect(byTestId(fixture, 'sbp-cols-measures')).not.toBeNull();
+    const block = byTestId(fixture, 'sbp-cols-measures');
+    const table = byTestId(fixture, 'sbp-cols-table');
+    expect(block).not.toBeNull();
+    // The block stands above the table of columns: a person sees it without scrolling past the columns.
+    expect(block!.compareDocumentPosition(table!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      block!.compareDocumentPosition(byTestId(fixture, 'sbp-cols-counts')!) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    expect(block!.querySelector('[data-testid="sbp-measures-title"]')).not.toBeNull();
     fixture.debugElement
       .query(By.css('[data-testid="sbp-measure-choice"]'))
       .triggerEventHandler('valueChange', 'TEST plan');
@@ -148,7 +162,12 @@ describe('the measures of a sheet', () => {
     };
 
     const editor = await render(true);
-    expect(byTestId(editor.fixture, 'sbp-card-measures')).not.toBeNull();
+    const block = byTestId(editor.fixture, 'sbp-card-measures');
+    expect(block).not.toBeNull();
+    // The measures are a block of the card with its own title, not a row among the facts of the load.
+    expect(block!.closest('dl')).toBeNull();
+    expect(block!.closest('[data-testid="sbp-card"]')).not.toBeNull();
+    expect(block!.querySelector('h2[data-testid="sbp-measures-title"]')).not.toBeNull();
     editor.fixture.debugElement
       .query(By.css('[data-testid="sbp-measure-choice"]'))
       .triggerEventHandler('valueChange', SBP_MEASURE_AS_HEADER);

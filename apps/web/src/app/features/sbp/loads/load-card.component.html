@@ -123,20 +123,6 @@
         }
       </dd>
 
-      @if (measuresShown()) {
-        <dt>{{ 'sbp.measures.title' | t }}</dt>
-        <dd data-testid="sbp-card-measures">
-          <app-sbp-measures
-            [lines]="load.measures"
-            [options]="load.measureOptions"
-            [editable]="canEdit()"
-            [disabled]="busy()"
-            (pick)="setMeasure($event)"
-          />
-          <div class="sbp-muted">{{ 'sbp.measures.hint' | t }}</div>
-        </dd>
-      }
-
       <dt>{{ 'sbp.card.columns' | t }}</dt>
       <dd>
         <details data-testid="sbp-card-columns">
@@ -147,5 +133,17 @@
         </details>
       </dd>
     </dl>
+
+    @if (measuresShown()) {
+      <div data-testid="sbp-card-measures">
+        <app-sbp-measures
+          [lines]="load.measures"
+          [options]="load.measureOptions"
+          [editable]="canEdit()"
+          [disabled]="busy()"
+          (pick)="setMeasure($event)"
+        />
+      </div>
+    }
   </div>
 }
