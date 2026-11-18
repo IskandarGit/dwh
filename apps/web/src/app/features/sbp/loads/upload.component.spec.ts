@@ -3,8 +3,11 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
+import { SMTModalService } from '@shared/ui-kit/components/modal';
 import { SbpLoad, SbpLoadsApiService, SbpSheetView } from '../sbp-loads.api';
 import { aCard, aCheckView, aColumnsView, aLoad, byTestId, permissions, settle, textOf } from '../sbp-testing';
+import { SbpLoadCardComponent } from './load-card.component';
 import { SbpUploadComponent } from './upload.component';
 
 const sheetView = {
@@ -21,7 +24,7 @@ const sheetView = {
   columns: [{ index: 0, letters: 'A', name: 'Банк', examples: ['01'], filled: 10 }],
 } as unknown as SbpSheetView;
 
-async function render(options: { id?: string; load?: SbpLoad } = {}) {
+async function render(options: { id?: string; load?: SbpLoad; allowed?: boolean } = {}) {
   const load = options.load ?? aLoad({ sheetView });
   const api = {
     get: vi.fn(() => of(load)),
@@ -33,12 +36,16 @@ async function render(options: { id?: string; load?: SbpLoad } = {}) {
     card: vi.fn(() => of(aCard())),
     delete: vi.fn(() => of(undefined)),
   };
+  const drawer = { open: vi.fn(() => ({ close: vi.fn(), afterClosed: () => of(undefined), componentInstance: null })) };
+  const modal = { confirm: vi.fn(() => of(true)) };
   TestBed.configureTestingModule({
     imports: [SbpUploadComponent],
     providers: [
       provideRouter([]),
-      permissions(true),
+      permissions(options.allowed ?? true),
       { provide: SbpLoadsApiService, useValue: api },
+      { provide: SMTDrawerService, useValue: drawer },
+      { provide: SMTModalService, useValue: modal },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -51,11 +58,15 @@ async function render(options: { id?: string; load?: SbpLoad } = {}) {
   const fixture = TestBed.createComponent(SbpUploadComponent);
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   await settle(fixture);
-  return { fixture, api, navigate };
+  return { fixture, api, drawer, modal, navigate };
 }
 
-const current = (fixture: Awaited<ReturnType<typeof render>>['fixture']) =>
+type Fixture = Awaited<ReturnType<typeof render>>['fixture'];
+
+const current = (fixture: Fixture) =>
   byTestId(fixture, 'sbp-upload-steps')?.querySelector('[aria-current="step"]')?.getAttribute('data-step');
+const button = (fixture: Fixture, id: string) => byTestId(fixture, id) as HTMLButtonElement;
+const icon = (fixture: Fixture, id: string) => textOf(byTestId(fixture, id)?.querySelector('.smt-button__icon'));
 
 describe('SbpUploadComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
@@ -69,7 +80,50 @@ describe('SbpUploadComponent', () => {
     expect(byTestId(fixture, 'sbp-upload-pick')?.classList.contains('smt-button')).toBe(true);
     expect((byTestId(fixture, 'sbp-upload-file') as HTMLInputElement).hidden).toBe(true);
     expect(byTestId(fixture, 'sbp-upload-sheet')?.tagName).toBe('SMT-SELECT');
-    expect((byTestId(fixture, 'sbp-upload-next') as HTMLButtonElement).disabled).toBe(true);
+    expect(button(fixture, 'sbp-upload-next').disabled).toBe(true);
+    expect(button(fixture, 'sbp-upload-back').disabled).toBe(true);
+  });
+
+  it('keeps the buttons of a step in the line of the title: back, on and close, the arrows with no words', async () => {
+    const { fixture } = await render({ id: '7' });
+
+    const actions = byTestId(fixture, 'sbp-upload-actions');
+    expect(actions?.closest('ui-page-header')).not.toBeNull();
+    expect([...(actions?.children ?? [])].map((child) => child.getAttribute('data-testid'))).toEqual([
+      'sbp-upload-back',
+      'sbp-upload-next',
+      'sbp-upload-close',
+    ]);
+    expect(icon(fixture, 'sbp-upload-back')).toBe('arrow_back');
+    expect(icon(fixture, 'sbp-upload-next')).toBe('arrow_forward');
+    expect(textOf(button(fixture, 'sbp-upload-back')).replace('arrow_back', '')).toBe('');
+    expect(button(fixture, 'sbp-upload-back').getAttribute('aria-label')).toBe('Назад: Файл и лист');
+    expect(button(fixture, 'sbp-upload-next').getAttribute('aria-label')).toBe('Дальше: Что в каждой колонке');
+    expect(textOf(byTestId(fixture, 'sbp-upload-close'))).toContain('Закрыть');
+    expect(textOf(byTestId(fixture, 'sbp-upload-file-name'))).toBe('TEST-load.xlsx');
+    // No bar of buttons at the bottom of the page.
+    expect((fixture.nativeElement as HTMLElement).querySelector('.sbp-wizard__actions')).toBeNull();
+  });
+
+  it('walks the steps with the arrows and turns "on" into a sign of loading at the last step', async () => {
+    const { fixture } = await render({ id: '7' });
+
+    button(fixture, 'sbp-upload-next').click();
+    await settle(fixture);
+    expect(current(fixture)).toBe('3');
+    expect(byTestId(fixture, 'sbp-upload')?.classList.contains('sbp-wizard--fill')).toBe(true);
+
+    button(fixture, 'sbp-upload-next').click();
+    await settle(fixture);
+    expect(current(fixture)).toBe('4');
+    expect(icon(fixture, 'sbp-upload-next')).toBe('upload');
+    expect(button(fixture, 'sbp-upload-next').classList.contains('smt-button--primary')).toBe(true);
+    expect(button(fixture, 'sbp-upload-next').getAttribute('aria-label')).toBe('Загрузить');
+    expect(textOf(button(fixture, 'sbp-upload-next')).replace('upload', '')).toBe('');
+
+    button(fixture, 'sbp-upload-back').click();
+    await settle(fixture);
+    expect(current(fixture)).toBe('3');
   });
 
   it('brings the picked file to the server and goes to the address of its load', async () => {
@@ -85,16 +139,20 @@ describe('SbpUploadComponent', () => {
     expect(byTestId(fixture, 'sbp-upload-name')?.tagName).toBe('SMT-TAG');
   });
 
-  it('opens an unfinished load on the step of the header, with the place in fields of the kit', async () => {
+  it('opens an unfinished load on the step of the header and sends the place a person typed', async () => {
     const { fixture, api } = await render({ id: '7' });
 
     expect(api.get).toHaveBeenCalledWith(7);
     expect(current(fixture)).toBe('2');
     const cell = byTestId(fixture, 'sbp-upload-first-cell') as HTMLInputElement;
     expect(cell.value).toBe('A1');
-    expect(cell.closest('smt-control')).not.toBeNull();
-    expect(byTestId(fixture, 'sbp-upload-columns')?.tagName).toBe('UI-LOCAL-TABLE');
-    expect(byTestId(fixture, 'sbp-upload-grid')).not.toBeNull();
+    cell.value = 'B2';
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    byTestId(fixture, 'sbp-upload-apply')?.click();
+    await settle(fixture);
+
+    expect(api.setHeader).toHaveBeenCalledWith(7, 'B2', 1);
   });
 
   it('chooses another sheet in the select of the kit', async () => {
@@ -117,9 +175,10 @@ describe('SbpUploadComponent', () => {
     const { fixture } = await render({ id: '7', load: aLoad({ status: 'loaded' }) });
 
     expect(current(fixture)).toBe('4');
-    expect(byTestId(fixture, 'sbp-card')).not.toBeNull();
-    expect(textOf(byTestId(fixture, 'sbp-upload-to-list'))).not.toBe('');
     expect(byTestId(fixture, 'sbp-upload-next')).toBeNull();
+    expect(byTestId(fixture, 'sbp-upload-back')).toBeNull();
+    expect(byTestId(fixture, 'sbp-upload-more')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-upload-close')).not.toBeNull();
 
     byTestId(fixture, 'sbp-upload-steps')?.querySelector<HTMLElement>('[data-step="1"]')?.click();
     await settle(fixture);
@@ -127,5 +186,44 @@ describe('SbpUploadComponent', () => {
 
     expect(current(fixture)).toBe('4');
     expect(byTestId(fixture, 'sbp-upload-pick')).toBeNull();
+  });
+
+  it('gathers what is done with a loaded load in the menu "actions"', async () => {
+    const { fixture, api, drawer, modal, navigate } = await render({ id: '7', load: aLoad({ status: 'loaded' }) });
+    const menu = fixture.debugElement.query(By.css('[data-testid="sbp-upload-more"]'));
+
+    expect(menu.name).toBe('smt-dropdown-button');
+    expect(
+      (menu.componentInstance.items() as { id: string; danger?: boolean }[]).map((item) => [item.id, !!item.danger]),
+    ).toEqual([
+      ['period', false],
+      ['replace', false],
+      ['about', false],
+      ['remove', true],
+    ]);
+
+    menu.triggerEventHandler('itemSelect', 'period');
+    expect(navigate).toHaveBeenLastCalledWith(['/sbp/data/upload'], { queryParams: { period: 7 } });
+    menu.triggerEventHandler('itemSelect', 'replace');
+    expect(navigate).toHaveBeenLastCalledWith(['/sbp/data/upload'], { queryParams: { replace: 7 } });
+
+    menu.triggerEventHandler('itemSelect', 'about');
+    await settle(fixture);
+    expect(drawer.open).toHaveBeenCalledWith(SbpLoadCardComponent, expect.objectContaining({ data: { loadId: 7 } }));
+    // The panel is closed: the check reads the card anew, for what the file belongs to may have changed.
+    expect(api.card).toHaveBeenCalledTimes(2);
+
+    menu.triggerEventHandler('itemSelect', 'remove');
+    await settle(fixture);
+    expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
+    expect(api.delete).toHaveBeenCalledWith(7);
+    expect(navigate).toHaveBeenLastCalledWith(['/sbp/data']);
+  });
+
+  it('leaves a person who may only look the card of the load alone', async () => {
+    const { fixture } = await render({ id: '7', load: aLoad({ status: 'loaded' }), allowed: false });
+
+    const menu = fixture.debugElement.query(By.css('[data-testid="sbp-upload-more"]'));
+    expect((menu.componentInstance.items() as { id: string }[]).map((item) => item.id)).toEqual(['about']);
   });
 });

@@ -29,3 +29,14 @@ export function measureChoice(line: SbpMeasureLine, options: SbpMeasureOption[])
 export function measuresMatter(lines: SbpMeasureLine[], options: SbpMeasureOption[]): boolean {
   return lines.some((line) => line.alone || line.name !== line.header || measureChoices(line, options).length > 0);
 }
+
+/** The measures of a sheet and what each of them may count in. */
+export interface SbpMeasures {
+  lines: SbpMeasureLine[];
+  options: SbpMeasureOption[];
+}
+
+/** The measures an answer of the server carries: the columns of a load being set up, or the card of a loaded one. */
+export function measuresOf(answer: { measures: SbpMeasureLine[]; measureOptions: SbpMeasureOption[] }): SbpMeasures {
+  return { lines: answer.measures, options: answer.measureOptions };
+}

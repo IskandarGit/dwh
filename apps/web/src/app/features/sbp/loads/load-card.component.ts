@@ -1,60 +1,36 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMT_DRAWER_DATA, SMT_DRAWER_REF } from '@shared/ui-kit/components/drawer';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
-import { SMTModalService } from '@shared/ui-kit/components/modal';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
-import {
-  SbpCardColumn,
-  SbpKeyOption,
-  SbpLoadCard,
-  SbpLoadKey,
-  SbpLoadsApiService,
-  SbpOriginKind,
-} from '../sbp-loads.api';
-import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
-import { candidateRows, columnRole, originQuery, rowLabel, whereText } from './sbp-data';
-import { measuresMatter } from './sbp-measures';
+import { SbpCardColumn, SbpKeyOption, SbpLoadCard, SbpLoadKey, SbpLoadsApiService } from '../sbp-loads.api';
+import { candidateRows, columnRole, rowLabel, whereText } from './sbp-data';
+
+/** What the side panel of a load is opened with. */
+export interface SbpLoadCardData {
+  loadId: number;
+}
 
 /**
- * The card of a loaded load, above its check: when it was loaded, where its header is, what its columns hold and
- * what the whole file belongs to. A file that has no column for a reference book, yet is all about one row of it,
- * is tied to that row here: the program does it by itself when exactly one row fits the name of the file, of the
- * sheet, the header or the cells above it; a person may choose another row or take the tie away. From the card the
- * load is replaced by a corrected file, continued by a file for a new period, or removed.
+ * "About the load", a side panel of a loaded load: when it was loaded, where its header is, what its columns hold
+ * and what the whole file belongs to. A file that has no column for a reference book, yet is all about one row of
+ * it, is tied to that row here: the program does it by itself when exactly one row fits the name of the file, of
+ * the sheet, the header or the cells above it; a person may choose another row or take the tie away. Replacing the
+ * load, a file for a new period and removing stand in the menu "actions" of the wizard; the measures — in the row
+ * of fields of the check.
  */
 @Component({
   selector: 'app-sbp-load-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    DatePipe,
-    RouterLink,
-    TranslatePipe,
-    SMTAlertComponent,
-    SMTButtonComponent,
-    SMTSelectComponent,
-    SMTTagComponent,
-    SbpMeasuresComponent,
-  ],
+  imports: [DatePipe, TranslatePipe, SMTAlertComponent, SMTButtonComponent, SMTSelectComponent, SMTTagComponent],
   templateUrl: './load-card.component.html',
   styleUrl: '../sbp.css',
 })
@@ -63,11 +39,7 @@ export class SbpLoadCardComponent {
   private readonly i18n = inject(I18nService);
   private readonly permissions = inject(PermissionService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly modal = inject(SMTModalService);
-
-  readonly loadId = input.required<number>();
-  /** The load is removed. */
-  readonly removed = output<void>();
+  private readonly drawerRef = inject(SMT_DRAWER_REF);
 
   protected readonly card = signal<SbpLoadCard | null>(null);
   protected readonly busy = signal(false);
@@ -84,11 +56,6 @@ export class SbpLoadCardComponent {
     const taken = new Set(card.keys.map((key) => key.bookId));
     return card.books.filter((book) => !taken.has(book.id));
   });
-  /** The measures are shown when a person has something to choose or to know of them. */
-  protected readonly measuresShown = computed(() => {
-    const card = this.card();
-    return !!card && measuresMatter(card.measures, card.measureOptions);
-  });
   protected readonly hints = computed(() => (this.card()?.hints ?? []).map((hint) => this.hintText(hint)));
   protected readonly bookOptions = computed<SMTSelectOption<number>[]>(() =>
     this.freeBooks().map((book) => ({ id: book.id, label: book.name })),
@@ -97,15 +64,13 @@ export class SbpLoadCardComponent {
     this.options().map((option) => ({ id: option.code, label: rowLabel(option.code, option.name) })),
   );
 
+  private readonly loadId = inject<SbpLoadCardData>(SMT_DRAWER_DATA).loadId;
   constructor() {
-    effect(() => {
-      const id = this.loadId();
-      untracked(() => {
-        this.pickedBook.set(null);
-        this.options.set([]);
-        this.read(id);
-      });
-    });
+    this.read(this.loadId);
+  }
+
+  protected done(): void {
+    this.drawerRef.close();
   }
 
   protected keyLabel(key: SbpLoadKey): string {
@@ -127,11 +92,6 @@ export class SbpLoadCardComponent {
     });
   }
 
-  /** The address of the wizard that brings a file for this load. */
-  protected bring(kind: SbpOriginKind): Record<string, number> {
-    return originQuery(kind, this.loadId());
-  }
-
   protected onBook(bookId: number | null): void {
     if (bookId === this.pickedBook()) return;
     this.options.set([]);
@@ -142,7 +102,7 @@ export class SbpLoadCardComponent {
     this.pickedBook.set(bookId);
     this.busy.set(true);
     this.api
-      .keyOptions(this.loadId(), bookId)
+      .keyOptions(this.loadId, bookId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (options) => {
@@ -157,53 +117,14 @@ export class SbpLoadCardComponent {
   protected onRow(code: string | null): void {
     const bookId = this.pickedBook();
     if (!code || bookId === null || this.busy()) return;
-    this.run(this.api.setKey(this.loadId(), bookId, code), () => {
+    this.run(this.api.setKey(this.loadId, bookId, code), () => {
       this.pickedBook.set(null);
       this.options.set([]);
     });
   }
 
   protected clearKey(key: SbpLoadKey): void {
-    if (!this.busy()) this.run(this.api.clearKey(this.loadId(), key.bookId));
-  }
-
-  protected setMeasure(pick: SbpMeasurePick): void {
-    if (!this.busy()) this.run(this.api.setMeasure(this.loadId(), pick.letters, pick.measure));
-  }
-
-  /** Asks before removing the load; the confirmation of the kit. */
-  protected askRemove(): void {
-    const card = this.card();
-    if (!card) return;
-    this.modal
-      .confirm({
-        message: this.i18n.translate('sbp.data.delete_loaded_confirm', {
-          name: card.fileName,
-          sheet: card.sheet ?? '',
-        }),
-        yesLabel: this.i18n.translate('common.delete'),
-        noLabel: this.i18n.translate('common.cancel'),
-        destructive: true,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((yes) => {
-        if (yes) this.remove();
-      });
-  }
-
-  private remove(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.api
-      .delete(this.loadId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.removed.emit();
-        },
-        error: (problem: ProblemDetail) => this.fail(problem),
-      });
+    if (!this.busy()) this.run(this.api.clearKey(this.loadId, key.bookId));
   }
 
   /** Reads the card; a load that is not there is said by the check below, not twice. */
@@ -272,7 +193,7 @@ export class SbpLoadCardComponent {
   /** The load was changed elsewhere: the card is read anew and the refusal stays in view. */
   private readAnew(): void {
     this.api
-      .card(this.loadId())
+      .card(this.loadId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (card) => {

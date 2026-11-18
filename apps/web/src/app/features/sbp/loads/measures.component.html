@@ -1,30 +1,38 @@
-<section class="sbp-block" data-testid="sbp-measures" aria-labelledby="sbp-measures-title">
-  <h3 class="sbp-section__title" id="sbp-measures-title" data-testid="sbp-measures-title">
-    {{ 'sbp.measures.title' | t }}
-  </h3>
-  @for (line of lines(); track line.letters) {
-    <div class="sbp-inline sbp-cols__under" data-testid="sbp-measure" [attr.data-letters]="line.letters">
-      <span data-testid="sbp-measure-header">
-        {{ (line.id ? 'sbp.measures.line_id' : 'sbp.measures.line') | t: { name: line.header, n: line.columns } }}
-      </span>
+@for (line of lines(); track line.letters) {
+  <smt-control
+    class="sbp-measure"
+    data-testid="sbp-measure"
+    [attr.data-letters]="line.letters"
+    [smtLabel]="'sbp.measures.label' | t: { name: line.header }"
+  >
+    <div class="sbp-measure__field">
       @if (editable()) {
         <smt-select
-          class="sbp-select"
+          class="sbp-measure__select"
           data-testid="sbp-measure-choice"
-          [ariaLabel]="'sbp.measures.choice_of' | t: { name: line.header }"
+          [smtTriggerId]="'sbp-measure-' + line.letters"
           [disabled]="disabled()"
           [options]="choices()[line.letters] ?? []"
           [allowClear]="false"
           [value]="chosen(line)"
           (valueChange)="onPick(line, $event)"
         ></smt-select>
-      } @else if (line.name !== line.header) {
-        <span data-testid="sbp-measure-name">{{ 'sbp.measures.counts_in' | t: { name: line.name } }}</span>
+      } @else {
+        <span class="sbp-static" data-testid="sbp-measure-name">{{ line.name }}</span>
       }
+      <span
+        class="material-symbols-outlined sbp-hint-icon"
+        role="img"
+        data-testid="sbp-measure-hint"
+        [attr.aria-label]="hint(line)"
+        [attr.title]="hint(line)"
+        >info</span
+      >
       @if (line.alone) {
-        <span class="sbp-warn-text" data-testid="sbp-measure-alone">{{ 'sbp.measures.alone' | t }}</span>
+        <span [attr.title]="'sbp.measures.alone' | t">
+          <smt-tag smtTone="warning" data-testid="sbp-measure-alone" [label]="'sbp.measures.alone_short' | t" />
+        </span>
       }
     </div>
-  }
-  <div class="sbp-muted" data-testid="sbp-measures-hint">{{ 'sbp.measures.hint' | t }}</div>
-</section>
+  </smt-control>
+}

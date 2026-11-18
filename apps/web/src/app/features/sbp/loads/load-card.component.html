@@ -1,71 +1,36 @@
-@if (errors().length) {
-  <smt-alert smtTone="danger" data-testid="sbp-card-errors">
-    <ul class="sbp-alert-list">
-      @for (line of errors(); track line) {
-        <li>{{ line }}</li>
-      }
-    </ul>
-  </smt-alert>
-}
+<div class="sbp-setup" data-testid="sbp-card">
+  <div class="sbp-setup__body">
+    @if (errors().length) {
+      <smt-alert smtTone="danger" data-testid="sbp-card-errors">
+        <ul class="sbp-alert-list">
+          @for (line of errors(); track line) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </smt-alert>
+    }
 
-@if (card(); as load) {
-  <div class="sbp-loadcard" data-testid="sbp-card">
-    <div class="sbp-section__head">
-      <h2 class="sbp-section__title">{{ 'sbp.card.title' | t }}</h2>
-      <span class="sbp-spacer"></span>
-      @if (canEdit()) {
-        <a
-          tabindex="0"
-          smt-button
-          smtVariant="secondary"
-          smtSize="sm"
-          routerLink="/sbp/data/upload"
-          data-testid="sbp-card-new-period"
-          [queryParams]="bring('period')"
-          [attr.title]="'sbp.data.new_period_hint' | t"
-        >
-          {{ 'sbp.data.new_period' | t }}
-        </a>
-        <a
-          tabindex="0"
-          smt-button
-          smtVariant="secondary"
-          smtSize="sm"
-          routerLink="/sbp/data/upload"
-          data-testid="sbp-card-replace"
-          [queryParams]="bring('replace')"
-          [attr.title]="'sbp.data.replace_hint' | t"
-        >
-          {{ 'sbp.data.replace' | t }}
-        </a>
-        <button
-          smt-button
-          type="button"
-          smtVariant="danger"
-          smtSize="sm"
-          smtIcon="delete"
-          data-testid="sbp-card-remove"
-          [disabled]="busy()"
-          (click)="askRemove()"
-        >
-          {{ 'common.delete' | t }}
-        </button>
-      }
-    </div>
+    @if (card(); as load) {
+      <p class="sbp-setup__head">
+        <span class="sbp-muted sbp-ellipsis" data-testid="sbp-card-file" [attr.title]="load.fileName">
+          {{ load.fileName }} · {{ 'sbp.upload.grid_title' | t: { sheet: load.sheet ?? '' } }}
+        </span>
+      </p>
 
-    <dl class="sbp-kv">
-      <dt>{{ 'sbp.card.loaded_at' | t }}</dt>
-      <dd data-testid="sbp-card-loaded-at">
-        {{ load.loadedAt | date: 'dd.MM.yyyy HH:mm' }}
-        @if (load.formLoads > 1) {
-          <span class="sbp-muted" data-testid="sbp-card-form">
-            · {{ 'sbp.data.form_loads' | t: { n: load.formLoads } }}
-          </span>
-        }
-      </dd>
+      <div class="sbp-setup__fact">
+        <span class="sbp-setup__label">{{ 'sbp.card.loaded_at' | t }}</span>
+        <span data-testid="sbp-card-loaded-at">
+          {{ load.loadedAt | date: 'dd.MM.yyyy HH:mm' }}
+          @if (load.formLoads > 1) {
+            <span class="sbp-muted" data-testid="sbp-card-form">
+              · {{ 'sbp.data.form_loads' | t: { n: load.formLoads } }}
+            </span>
+          }
+        </span>
+      </div>
 
-      <dt>{{ 'sbp.card.belongs' | t }}</dt>
-      <dd>
+      <div class="sbp-setup__fact">
+        <span class="sbp-setup__label">{{ 'sbp.card.belongs' | t }}</span>
         <div class="sbp-inline" data-testid="sbp-card-keys">
           @for (key of load.keys; track key.bookId) {
             <smt-tag
@@ -80,70 +45,64 @@
               <span class="sbp-muted" data-testid="sbp-card-key-auto">{{ keyAuto(key) }}</span>
             }
           }
-          @if (canEdit() && freeBooks().length) {
-            <smt-select
-              class="sbp-select"
-              data-testid="sbp-card-book"
-              [ariaLabel]="'sbp.card.book_label' | t"
-              [placeholder]="'sbp.card.add_book' | t"
-              [emptyLabel]="'sbp.card.add_book' | t"
-              [disabled]="busy()"
-              [options]="bookOptions()"
-              [value]="pickedBook()"
-              (valueChange)="onBook($event)"
-            ></smt-select>
-            @if (pickedBook() !== null) {
-              <smt-select
-                class="sbp-select"
-                data-testid="sbp-card-row"
-                [ariaLabel]="'sbp.card.row_label' | t"
-                [placeholder]="'sbp.card.choose_row' | t"
-                [emptyLabel]="'sbp.card.choose_row' | t"
-                [disabled]="busy()"
-                [options]="rowOptions()"
-                [value]="null"
-                (valueChange)="onRow($event)"
-              ></smt-select>
-            }
-          }
           @if (!load.keys.length && !(canEdit() && freeBooks().length)) {
             <span class="sbp-muted">{{ 'sbp.data.no_keys' | t }}</span>
           }
         </div>
-        <div class="sbp-muted">{{ 'sbp.card.belongs_hint' | t }}</div>
-        @for (hint of hints(); track hint) {
-          <div class="sbp-muted" data-testid="sbp-card-hint">{{ hint }}</div>
-        }
-      </dd>
-
-      <dt>{{ 'sbp.card.header' | t }}</dt>
-      <dd data-testid="sbp-card-header">
-        @if (load.headerFirstCell) {
-          {{ 'sbp.card.header_place' | t: { cell: load.headerFirstCell, row: load.headerLastRow ?? '' } }}
-        }
-      </dd>
-
-      <dt>{{ 'sbp.card.columns' | t }}</dt>
-      <dd>
-        <details data-testid="sbp-card-columns">
-          <summary>{{ 'sbp.card.columns_count' | t: { n: load.columns.length } }}</summary>
-          @for (column of load.columns; track column.letters) {
-            <div data-testid="sbp-card-column">{{ columnLine(column) }}</div>
+        @if (canEdit() && freeBooks().length) {
+          <smt-select
+            data-testid="sbp-card-book"
+            [ariaLabel]="'sbp.card.book_label' | t"
+            [placeholder]="'sbp.card.add_book' | t"
+            [emptyLabel]="'sbp.card.add_book' | t"
+            [disabled]="busy()"
+            [options]="bookOptions()"
+            [value]="pickedBook()"
+            (valueChange)="onBook($event)"
+          ></smt-select>
+          @if (pickedBook() !== null) {
+            <smt-select
+              data-testid="sbp-card-row"
+              [ariaLabel]="'sbp.card.row_label' | t"
+              [placeholder]="'sbp.card.choose_row' | t"
+              [emptyLabel]="'sbp.card.choose_row' | t"
+              [disabled]="busy()"
+              [options]="rowOptions()"
+              [value]="null"
+              (valueChange)="onRow($event)"
+            ></smt-select>
           }
-        </details>
-      </dd>
-    </dl>
+        }
+        <span class="sbp-muted sbp-setup__hint">{{ 'sbp.card.belongs_hint' | t }}</span>
+        @for (hint of hints(); track hint) {
+          <span class="sbp-muted sbp-setup__hint" data-testid="sbp-card-hint">{{ hint }}</span>
+        }
+      </div>
 
-    @if (measuresShown()) {
-      <div data-testid="sbp-card-measures">
-        <app-sbp-measures
-          [lines]="load.measures"
-          [options]="load.measureOptions"
-          [editable]="canEdit()"
-          [disabled]="busy()"
-          (pick)="setMeasure($event)"
-        />
+      <div class="sbp-setup__fact">
+        <span class="sbp-setup__label">{{ 'sbp.card.header' | t }}</span>
+        <span data-testid="sbp-card-header">
+          @if (load.headerFirstCell) {
+            {{ 'sbp.card.header_place' | t: { cell: load.headerFirstCell, row: load.headerLastRow ?? '' } }}
+          }
+        </span>
+      </div>
+
+      <div class="sbp-setup__fact">
+        <span class="sbp-setup__label"> {{ 'sbp.card.columns' | t }} — {{ load.columns.length }} </span>
+        <ul class="sbp-setup__list" data-testid="sbp-card-columns">
+          @for (column of load.columns; track column.letters) {
+            <li data-testid="sbp-card-column">{{ columnLine(column) }}</li>
+          }
+        </ul>
       </div>
     }
   </div>
-}
+
+  <div class="sbp-setup__foot">
+    <span class="sbp-spacer"></span>
+    <button smt-button type="button" smtVariant="primary" data-testid="sbp-card-done" (click)="done()">
+      {{ 'sbp.cols.setup.done' | t }}
+    </button>
+  </div>
+</div>

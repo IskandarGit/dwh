@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { SbpLoadsApiService } from '../sbp-loads.api';
 import { aColumnsView, aLoadColumn, allByTestId, byTestId, settle, textOf } from '../sbp-testing';
+import { SbpColumnSetupComponent, SbpColumnSetupData } from './column-setup.component';
 import { SbpUploadColumnsComponent } from './upload-columns.component';
 
 async function render(view = aColumnsView()) {
@@ -12,147 +14,213 @@ async function render(view = aColumnsView()) {
     changeColumns: vi.fn(() => of({ ...view, changed: true })),
     resetColumns: vi.fn(() => of(view)),
   };
+  const panel = { close: vi.fn(), afterClosed: vi.fn(() => of(undefined)), componentInstance: null };
+  const drawer = { open: vi.fn((_component: unknown, _config: { data: SbpColumnSetupData }) => panel) };
   TestBed.configureTestingModule({
     imports: [SbpUploadColumnsComponent],
-    providers: [{ provide: SbpLoadsApiService, useValue: api }],
+    providers: [
+      { provide: SbpLoadsApiService, useValue: api },
+      { provide: SMTDrawerService, useValue: drawer },
+    ],
   });
   const fixture = TestBed.createComponent(SbpUploadColumnsComponent);
   fixture.componentRef.setInput('loadId', 7);
   const ready: boolean[] = [];
   fixture.componentInstance.ready.subscribe((value) => ready.push(value));
   await settle(fixture);
-  return { fixture, api, ready };
+  return { fixture, api, drawer, panel, ready };
 }
 
-const row = (fixture: Awaited<ReturnType<typeof render>>['fixture'], letters: string) =>
-  fixture.debugElement.query(By.css(`[data-testid="sbp-cols-row"][data-letters="${letters}"]`));
+type Fixture = Awaited<ReturnType<typeof render>>['fixture'];
+
+/** The line of a column: the row of the table of the kit that holds the mark of the column. */
+const row = (fixture: Fixture, letters: string) =>
+  (fixture.nativeElement as HTMLElement)
+    .querySelector(`[data-testid="sbp-cols-row"][data-letters="${letters}"]`)
+    ?.closest<HTMLElement>('[role="row"]') ?? null;
+
+const mark = (fixture: Fixture, letters: string) =>
+  fixture.debugElement.query(By.css(`[data-letters="${letters}"] [data-testid="sbp-cols-mark"]`));
 
 describe('SbpUploadColumnsComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('draws every column in the table standard with the controls of the kit, no native control', async () => {
+  it('draws every column as one line of the table of the kit, with no field in it', async () => {
     const { fixture, ready } = await render();
-    const root = fixture.nativeElement as HTMLElement;
+    const table = byTestId(fixture, 'sbp-cols-table');
 
-    expect(byTestId(fixture, 'sbp-cols-table')?.closest('.table-card')).not.toBeNull();
+    expect(table?.tagName).toBe('UI-LOCAL-TABLE');
     expect(allByTestId(fixture, 'sbp-cols-row').length).toBe(3);
-    expect(root.querySelectorAll('select, label, textarea').length).toBe(0);
-    expect(allByTestId(fixture, 'sbp-cols-what').every((select) => select.tagName === 'SMT-SELECT')).toBe(true);
+    expect(table?.querySelectorAll('smt-select, smt-input, select, textarea, input[type="text"]').length).toBe(0);
+    expect(allByTestId(fixture, 'sbp-cols-setup').every((button) => button.classList.contains('smt-button'))).toBe(
+      true,
+    );
     expect(byTestId(fixture, 'sbp-cols-counts')?.querySelectorAll('smt-tag').length).toBe(3);
     expect(ready).toEqual([true]);
   });
 
-  it('says what a column is: a link to a book, a plain kind or "not loaded"', async () => {
-    const { fixture, api } = await render();
-
-    const what = row(fixture, 'B').query(By.css('[data-testid="sbp-cols-what"]'));
-    const options = what.componentInstance.options() as { id: string }[];
-    expect(options.map((option) => option.id)).toEqual(['ref:1', 'num', 'date', 'id', 'text', 'skip']);
-    expect(what.componentInstance.value()).toBe('num');
-
-    what.triggerEventHandler('valueChange', 'skip');
-    await settle(fixture);
-    expect(api.changeColumns).toHaveBeenCalledWith(7, [{ letters: 'B', hidden: true }], undefined);
-    expect(byTestId(fixture, 'sbp-cols-reset')?.classList.contains('smt-button')).toBe(true);
-  });
-
-  it('puts the formula of the file before "not loaded" for a column the file works out', async () => {
-    const formula = { kind: 'sum' as const, cols: ['A', 'B'], a: null, b: null, pct: false, ok: 9, rows: 10 };
-    const { fixture } = await render(aColumnsView({ columns: [aLoadColumn('D', 'calc', { formula })] }));
-
-    const options = row(fixture, 'D').query(By.css('[data-testid="sbp-cols-what"]')).componentInstance.options();
-    expect((options as { id: string }[]).map((option) => option.id).slice(-2)).toEqual(['calc', 'skip']);
-  });
-
-  it('gathers the marked columns in a bar and applies one choice to all of them', async () => {
-    const { fixture, api } = await render();
-
-    expect(byTestId(fixture, 'sbp-cols-bulk')).toBeNull();
-    for (const letters of ['A', 'B']) {
-      row(fixture, letters)
-        .query(By.css('[data-testid="sbp-cols-mark"]'))
-        .triggerEventHandler('smtCheckedChange', true);
-    }
-    fixture.detectChanges();
-    expect(textOf(byTestId(fixture, 'sbp-cols-bulk'))).toContain('(A, B)');
-
-    fixture.debugElement
-      .query(By.css('[data-testid="sbp-cols-bulk-choice"]'))
-      .triggerEventHandler('valueChange', 'text');
-    fixture.detectChanges();
-    byTestId(fixture, 'sbp-cols-bulk-apply')?.click();
-    await settle(fixture);
-
-    expect(api.changeColumns).toHaveBeenCalledWith(
-      7,
-      [
-        { letters: 'A', hidden: false, role: 'text' },
-        { letters: 'B', hidden: false, role: 'text' },
-      ],
-      undefined,
-    );
-  });
-
-  it('folds the columns that are not loaded away and back', async () => {
-    const { fixture } = await render();
-
-    byTestId(fixture, 'sbp-cols-fold')?.click();
-    fixture.detectChanges();
-    expect(allByTestId(fixture, 'sbp-cols-row').map((item) => item.dataset['letters'])).toEqual(['A', 'B']);
-    expect(byTestId(fixture, 'sbp-cols-folded')).not.toBeNull();
-  });
-
-  it('offers the kinds of code of the book in "how to look for" and sends the kind chosen', async () => {
+  it('says in the line what the column is and names its settings in words', async () => {
     const view = aColumnsView({
-      columns: [aLoadColumn('A', 'ref:1', { kind: '33' }), aLoadColumn('B', 'ref:2')],
+      columns: [
+        aLoadColumn('A', 'ref:1', { kind: '33', req: false }),
+        aLoadColumn('B', 'num', { unit: 1000, examples: ['2883248.7223734153', '26'] }),
+        aLoadColumn('C', 'text', { hidden: true }),
+      ],
       books: [
         {
           id: 1,
-          name: 'District',
+          name: 'Bank',
           mainRole: '',
           rolesOn: false,
           roles: [],
           family: [1],
           kinds: [{ key: '33', name: 'Код (4 знака)' }],
         },
-        { id: 2, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [2], kinds: [] },
       ],
+      empty: { A: 2 },
     });
-    const { fixture, api } = await render(view);
+    const { fixture } = await render(view);
 
-    const by = row(fixture, 'A').query(By.css('[data-testid="sbp-cols-by"]'));
-    expect(
-      by.componentInstance.options().map((option: { id: string; label: string }) => [option.id, option.label]),
-    ).toEqual([
-      ['code', 'по основному коду'],
-      ['kind:33', 'по коду «Код (4 знака)»'],
-      ['name', 'по названию'],
-    ]);
-    expect(by.componentInstance.value()).toBe('kind:33');
-    const plain = row(fixture, 'B').query(By.css('[data-testid="sbp-cols-by"]'));
-    expect(plain.componentInstance.options().map((option: { id: string }) => option.id)).toEqual(['code', 'name']);
-
-    by.triggerEventHandler('valueChange', 'code');
-    await settle(fixture);
-    expect(api.changeColumns).toHaveBeenLastCalledWith(7, [{ letters: 'A', by: 'code', kind: '' }], undefined);
-
-    plain.triggerEventHandler('valueChange', 'name');
-    await settle(fixture);
-    expect(api.changeColumns).toHaveBeenLastCalledWith(7, [{ letters: 'B', by: 'name' }], undefined);
+    expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-what-text"]'))).toContain(
+      'Справочник «Bank»',
+    );
+    expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-settings"]'))).toContain(
+      'по коду «Код (4 знака)» · необязательна',
+    );
+    expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-empty"]'))).toBe('пустых: 2');
+    expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-what-text"]'))).toContain('Число');
+    expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-settings"]'))).toBe('в тысячах');
+    // A long fraction of the file is shown as a number is read; a short value stays as it is.
+    expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-examples"]'))).toMatch(
+      /^2\s883\s248,72 · 26$/,
+    );
+    expect(textOf(row(fixture, 'C')?.querySelector('[data-testid="sbp-cols-what-text"]'))).toContain('Не загружать');
   });
 
-  it('shows the refusal of the server in an alert of the kit and changes nothing', async () => {
-    const { fixture, api } = await render();
-    api.changeColumns.mockReturnValueOnce(throwError(() => ({ status: 422, detail: 'Так нельзя' })));
-    const before: unknown = row(fixture, 'A').nativeElement;
+  it('opens the side panel of a column with the columns as they stand and sends its changes to the server', async () => {
+    const { fixture, api, drawer } = await render();
 
-    row(fixture, 'A').query(By.css('[data-testid="sbp-cols-req"]')).triggerEventHandler('smtCheckedChange', false);
+    row(fixture, 'B')?.querySelector<HTMLElement>('[data-testid="sbp-cols-setup"]')?.click();
+    await settle(fixture);
+
+    expect(drawer.open).toHaveBeenCalledTimes(1);
+    const [component, config] = drawer.open.mock.calls[0];
+    expect(component).toBe(SbpColumnSetupComponent);
+    expect(config.data.letters()).toBe('B');
+    expect(config.data.shown().map((column) => column.letters)).toEqual(['A', 'B', 'C']);
+
+    config.data.change([{ letters: 'B', hidden: true }]);
+    await settle(fixture);
+    expect(api.changeColumns).toHaveBeenCalledWith(7, [{ letters: 'B', hidden: true }]);
+    expect(config.data.view()?.changed).toBe(true);
+    expect(byTestId(fixture, 'sbp-cols-reset')?.classList.contains('smt-button')).toBe(true);
+  });
+
+  it('gathers the marked columns in a bar under the table and applies one choice to all of them', async () => {
+    const { fixture, api } = await render();
+
+    expect(byTestId(fixture, 'sbp-cols-bulk')).toBeNull();
+    for (const letters of ['A', 'B']) mark(fixture, letters).triggerEventHandler('smtCheckedChange', true);
+    fixture.detectChanges();
+    expect(textOf(byTestId(fixture, 'sbp-cols-bulk'))).toContain('(A, B)');
+    // The bar takes the place of the line of counts: the table does not move.
+    expect(byTestId(fixture, 'sbp-cols-counts')).toBeNull();
+    expect(byTestId(fixture, 'sbp-cols-bulk')?.closest('[data-testid="sbp-cols-foot"]')).not.toBeNull();
+
+    const choice = fixture.debugElement.query(By.css('[data-testid="sbp-cols-bulk-choice"]'));
+    expect((choice.componentInstance.options() as { id: string }[]).map((option) => option.id)).toEqual([
+      'ref:1',
+      'num',
+      'date',
+      'id',
+      'text',
+      'skip',
+    ]);
+    choice.triggerEventHandler('valueChange', 'text');
+    fixture.detectChanges();
+    byTestId(fixture, 'sbp-cols-bulk-apply')?.click();
+    await settle(fixture);
+
+    expect(api.changeColumns).toHaveBeenCalledWith(7, [
+      { letters: 'A', hidden: false, role: 'text' },
+      { letters: 'B', hidden: false, role: 'text' },
+    ]);
+  });
+
+  it('leaves only the marked columns loaded and takes the marks away', async () => {
+    const { fixture, api } = await render();
+
+    mark(fixture, 'A').triggerEventHandler('smtCheckedChange', true);
+    fixture.detectChanges();
+    byTestId(fixture, 'sbp-cols-bulk-others')?.click();
+    await settle(fixture);
+    expect(api.changeColumns).toHaveBeenCalledWith(7, [{ letters: 'B', hidden: true }]);
+
+    byTestId(fixture, 'sbp-cols-bulk-clear')?.click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'sbp-cols-bulk')).toBeNull();
+  });
+
+  it('folds the columns that are not loaded away and back', async () => {
+    const { fixture } = await render();
+
+    byTestId(fixture, 'sbp-cols-fold')?.click();
+    await settle(fixture);
+    expect(allByTestId(fixture, 'sbp-cols-row').map((item) => item.dataset['letters'])).toEqual(['A', 'B']);
+    expect(textOf(byTestId(fixture, 'sbp-cols-fold'))).toContain('показать');
+
+    byTestId(fixture, 'sbp-cols-fold')?.click();
+    await settle(fixture);
+    expect(allByTestId(fixture, 'sbp-cols-row').length).toBe(3);
+  });
+
+  it('says in one line under the table how many rows the sheet has, and forgets the changes of a person', async () => {
+    const { fixture, api } = await render(aColumnsView({ changed: true, dataRows: 32 }));
+
+    expect(textOf(byTestId(fixture, 'sbp-cols-rows'))).toBe('строк с данными: 32, из них итогов: 0');
+    byTestId(fixture, 'sbp-cols-reset')?.click();
+    await settle(fixture);
+    expect(api.resetColumns).toHaveBeenCalledWith(7);
+  });
+
+  it('names two columns in one role above the table, marks their lines and opens the last of them', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('C', 'ref:1')],
+      conflicts: [{ books: [1], letters: ['A', 'C'] }],
+    });
+    const { fixture, drawer, ready } = await render(view);
+
+    expect(textOf(byTestId(fixture, 'sbp-cols-conflict'))).toContain('Колонки A, C');
+    expect(allByTestId(fixture, 'sbp-cols-same-role').length).toBe(2);
+    expect(ready).toEqual([false]);
+
+    byTestId(fixture, 'sbp-cols-conflict-open')?.click();
+    expect(drawer.open.mock.calls[0][1].data.letters()).toBe('C');
+  });
+
+  it('shows the refusal of the server in an alert of the kit and has the fields of the panel drawn anew', async () => {
+    const { fixture, api, drawer } = await render();
+    api.changeColumns.mockReturnValueOnce(throwError(() => ({ status: 422, detail: 'Так нельзя' })));
+    row(fixture, 'A')?.querySelector<HTMLElement>('[data-testid="sbp-cols-setup"]')?.click();
+    const data = drawer.open.mock.calls[0][1].data;
+    const before = data.redraw();
+
+    data.change([{ letters: 'A', req: false }]);
     await settle(fixture);
 
     expect(byTestId(fixture, 'sbp-cols-errors')?.tagName).toBe('SMT-ALERT');
     expect(textOf(byTestId(fixture, 'sbp-cols-errors'))).toContain('Так нельзя');
+    expect(data.errors()).toEqual(['Так нельзя']);
+    expect(data.redraw()).toBe(before + 1);
     expect(allByTestId(fixture, 'sbp-cols-row').length).toBe(3);
-    // The rows are drawn anew: a field shows what the load holds, not the refused input.
-    expect(row(fixture, 'A').nativeElement).not.toBe(before);
+  });
+
+  it('closes the side panel when the step is left', async () => {
+    const { fixture, panel } = await render();
+
+    row(fixture, 'A')?.querySelector<HTMLElement>('[data-testid="sbp-cols-setup"]')?.click();
+    fixture.destroy();
+
+    expect(panel.close).toHaveBeenCalled();
   });
 });

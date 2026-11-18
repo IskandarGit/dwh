@@ -3,8 +3,6 @@ import {
   Component,
   DestroyRef,
   Injector,
-  Signal,
-  TemplateRef,
   computed,
   effect,
   inject,
@@ -20,21 +18,23 @@ import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
+import { SMTDropdownButtonComponent, SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
-import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
+import { SMTModalService } from '@shared/ui-kit/components/modal';
 import { SMTProgressStep, SMTProgressStepperComponent } from '@shared/ui-kit/components/progress-stepper';
-import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
-import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
+import { SMTTooltipDirective } from '@shared/ui-kit/directives/tooltip/tooltip.directive';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
-import { SbpLoad, SbpLoadOrigin, SbpLoadsApiService, SbpSheetColumn, SbpSheetView } from '../sbp-loads.api';
+import { SbpLoad, SbpLoadOrigin, SbpLoadsApiService } from '../sbp-loads.api';
 import { showStep } from '../sbp-steps';
-import { SbpLoadCardComponent } from './load-card.component';
-import { originOfQuery } from './sbp-data';
+import { SbpLoadCardComponent, SbpLoadCardData } from './load-card.component';
+import { originOfQuery, originQuery } from './sbp-data';
 import { SbpUploadCheckComponent } from './upload-check.component';
 import { SbpUploadColumnsComponent } from './upload-columns.component';
+import { SbpHeaderTyped, SbpUploadHeaderComponent } from './upload-header.component';
 import {
   SBP_UPLOAD_CHECK,
   SBP_UPLOAD_STEPS,
@@ -42,23 +42,23 @@ import {
   canOpenHeaderStep,
   canOpenStep,
   headerIsSet,
-  headerMoved,
-  lastRowOf,
-  leftOfHeader,
   mayOpenLoad,
-  placeChanged,
 } from './sbp-upload';
 
 /** What the screen waits for: the file being read, the sheet being read, the header being applied. */
-type Busy = 'file' | 'sheet' | 'header' | 'open';
+type Busy = 'file' | 'sheet' | 'header' | 'open' | 'remove';
+
+/** What the menu "actions" of a loaded load does. */
+type MenuAction = 'period' | 'replace' | 'about' | 'remove';
 
 /**
  * The wizard that loads a data file: the file with its sheet, where the header and the data are, what every column
  * holds, and the check with the loading itself. The server keeps the file as it came, the chosen sheet, the place
- * of the header and the columns, so the wizard can be left and opened again. Once the rows are loaded, only the
- * check stays open, with the card of the load above it: the load cannot be set up anew. The wizard may be opened
- * for a loaded load — to bring a corrected file in its place or a file for a new period: the new file is then set up
- * as the old one was.
+ * of the header and the columns, so the wizard can be left and opened again. The buttons of a step stand in the top
+ * right corner, in the line of the title: back, on (at the last step — load the rows) and close. Once the rows are
+ * loaded, only the check stays open and the load cannot be set up anew: the corner then holds the menu "actions" —
+ * a file for a new period, a corrected file in place of this one, the card of the load, removing it. The wizard may
+ * be opened for a loaded load to bring such a file: the new file is then set up as the old one was.
  */
 @Component({
   selector: 'app-sbp-upload',
@@ -67,17 +67,17 @@ type Busy = 'file' | 'sheet' | 'header' | 'open';
     RouterLink,
     TranslatePipe,
     UiPageHeaderComponent,
-    UiLocalTableComponent,
     SMTAlertComponent,
     SMTButtonComponent,
     SMTControlComponent,
-    SMTInputComponent,
+    SMTDropdownButtonComponent,
     SMTSelectComponent,
     SMTProgressStepperComponent,
     SMTTagComponent,
+    SMTTooltipDirective,
+    SbpUploadHeaderComponent,
     SbpUploadColumnsComponent,
     SbpUploadCheckComponent,
-    SbpLoadCardComponent,
   ],
   templateUrl: './upload.component.html',
   styleUrl: '../sbp.css',
@@ -89,10 +89,8 @@ export class SbpUploadComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly permissions = inject(PermissionService);
   private readonly injector = inject(Injector);
-
-  private readonly columnLettersCell = viewChild.required<TemplateRef<unknown>>('columnLettersCell');
-  private readonly columnNameCell = viewChild.required<TemplateRef<unknown>>('columnNameCell');
-  private readonly columnExamplesCell = viewChild.required<TemplateRef<unknown>>('columnExamplesCell');
+  private readonly drawer = inject(SMTDrawerService);
+  private readonly modal = inject(SMTModalService);
 
   private readonly check = viewChild(SbpUploadCheckComponent);
 
@@ -100,9 +98,6 @@ export class SbpUploadComponent {
   protected readonly step = signal<SbpUploadStep>(1);
   protected readonly busy = signal<Busy | null>(null);
   protected readonly errors = signal<string[]>([]);
-  /** The first cell and the last row of the header as typed; applied with the button. */
-  protected readonly firstCell = signal('');
-  protected readonly lastRow = signal('');
   /** The step of the columns says whether a person may go on from it. */
   protected readonly columnsReady = signal(false);
   /** The step of the check says whether the rows can be loaded. */
@@ -115,16 +110,32 @@ export class SbpUploadComponent {
 
   protected readonly isLoaded = computed(() => this.load()?.status === 'loaded');
 
-  protected readonly view = computed<SbpSheetView | null>(() => this.load()?.sheetView ?? null);
   protected readonly canOpenHeader = computed(() => canOpenHeaderStep(this.load()));
   protected readonly headerSet = computed(() => headerIsSet(this.load()));
-  protected readonly moved = computed(() => {
-    const view = this.view();
-    return !!view && headerMoved(view);
-  });
-  protected readonly canApply = computed(
-    () => !this.busy() && placeChanged(this.view()?.header ?? null, this.firstCell(), this.lastRow()),
+  protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
+
+  /** What the button "back" leads to, for its hint and its name. */
+  protected readonly backLabel = computed(() =>
+    this.i18n.translate('sbp.upload.back_to', { step: this.stepName(this.step() - 1) }),
   );
+  /** What the button "on" does: leads to the next step, or loads the rows at the last one. */
+  protected readonly nextLabel = computed(() =>
+    this.step() === SBP_UPLOAD_CHECK
+      ? this.i18n.translate('sbp.check.load')
+      : this.i18n.translate('sbp.upload.next_to', { step: this.stepName(this.step() + 1) }),
+  );
+  /** The menu "actions" of a loaded load; a person who may only look sees its card alone. */
+  protected readonly menu = computed<SMTMenuItem<MenuAction>[]>(() => {
+    this.i18n.currentLang();
+    const about: SMTMenuItem<MenuAction> = { id: 'about', label: this.i18n.translate('sbp.card.title') };
+    if (!this.canEdit()) return [about];
+    return [
+      { id: 'period', label: this.i18n.translate('sbp.upload.menu.new_period') },
+      { id: 'replace', label: this.i18n.translate('sbp.upload.menu.replace') },
+      about,
+      { id: 'remove', label: this.i18n.translate('sbp.upload.menu.remove'), danger: true, separated: true },
+    ];
+  });
 
   /** What the file is brought for, in words; empty — a file of its own, or its rows are already loaded. */
   protected readonly originText = computed(() => {
@@ -144,25 +155,6 @@ export class SbpUploadComponent {
       status: index + 1 < current ? ('complete' as const) : undefined,
     }));
   });
-
-  /** The columns the header of the sheet names, as the table of the kit shows them. */
-  protected readonly columnsConfig = computed<TableConfig<SbpSheetColumn>>(() => ({
-    trackBy: (_index, column) => column.index,
-    ariaLabel: this.i18n.translate('sbp.upload.step.columns'),
-    layout: 'fit',
-    columns: {
-      letters: { ...this.tableColumn('sbp.upload.col.letters', this.columnLettersCell), width: '110px' },
-      name: this.tableColumn('sbp.upload.col.name', this.columnNameCell),
-      examples: this.tableColumn('sbp.upload.col.examples', this.columnExamplesCell),
-      filled: {
-        header: { type: 'primitive', value: this.i18n.translate('sbp.upload.col.filled') },
-        content: { type: 'primitive', value: (column) => column.filled },
-        width: '180px',
-        align: 'right',
-      },
-    },
-    columnsOrder: ['letters', 'name', 'examples', 'filled'],
-  }));
 
   protected readonly sheetOptions = computed<SMTSelectOption<string>[]>(() =>
     (this.load()?.sheets ?? []).map((name) => ({ id: name, label: name })),
@@ -230,18 +222,16 @@ export class SbpUploadComponent {
     this.run('sheet', this.api.chooseSheet(load.id, sheet));
   }
 
-  protected setFirstCell(event: Event): void {
-    this.firstCell.set((event.target as HTMLInputElement).value);
-  }
-
-  protected setLastRow(event: Event): void {
-    this.lastRow.set((event.target as HTMLInputElement).value);
-  }
-
-  protected apply(): void {
+  /** The place of the header a person typed on the second step goes to the server. */
+  protected apply(place: SbpHeaderTyped): void {
     const load = this.load();
-    if (!load || !this.canApply()) return;
-    this.run('header', this.api.setHeader(load.id, this.firstCell().trim(), lastRowOf(this.lastRow())));
+    if (load && !this.busy()) this.run('header', this.api.setHeader(load.id, place.firstCell, place.lastRow));
+  }
+
+  /** A refusal of a part of a step is shown with the refusals of the wizard. */
+  protected onFailed(problem: ProblemDetail): void {
+    this.errors.set(problemLines(problem));
+    if (isStale(problem)) this.readAnew();
   }
 
   protected canOpen(step: number): boolean {
@@ -258,7 +248,6 @@ export class SbpUploadComponent {
     if (!this.canOpen(step) || this.busy()) return;
     this.step.set(step as SbpUploadStep);
     this.errors.set([]);
-    this.showSavedPlace();
   }
 
   protected next(): void {
@@ -287,21 +276,62 @@ export class SbpUploadComponent {
     this.checkReady.set(false);
   }
 
-  /** The load is removed from its card: back to the list. */
-  protected onRemoved(): void {
-    void this.router.navigate(['/sbp/data']);
+  /** The menu "actions" of a loaded load. */
+  protected runMenu(action: MenuAction): void {
+    const load = this.load();
+    if (!load || this.busy()) return;
+    if (action === 'period' || action === 'replace') {
+      void this.router.navigate(['/sbp/data/upload'], { queryParams: originQuery(action, load.id) });
+    } else if (action === 'about') {
+      const data: SbpLoadCardData = { loadId: load.id };
+      this.drawer
+        .open(SbpLoadCardComponent, {
+          title: this.i18n.translate('sbp.card.title'),
+          width: '440px',
+          closeOnBackdropClick: true,
+          data,
+        })
+        .afterClosed()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        // What the file belongs to may have been changed in the panel: the check shows it anew.
+        .subscribe(() => this.check()?.refresh());
+    } else {
+      this.askRemove(load);
+    }
   }
 
-  protected isLeft(column: number): boolean {
-    const view = this.view();
-    return !!view && leftOfHeader(view, column);
+  /** Asks before removing the load; the confirmation of the kit. Once removed — back to the list. */
+  private askRemove(load: SbpLoad): void {
+    this.modal
+      .confirm({
+        message: this.i18n.translate('sbp.data.delete_loaded_confirm', {
+          name: load.fileName,
+          sheet: load.sheet ?? '',
+        }),
+        yesLabel: this.i18n.translate('common.delete'),
+        noLabel: this.i18n.translate('common.cancel'),
+        destructive: true,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((yes) => {
+        if (!yes || this.busy()) return;
+        this.busy.set('remove');
+        this.api
+          .delete(load.id)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => void this.router.navigate(['/sbp/data']),
+            error: (problem: ProblemDetail) => {
+              this.busy.set(null);
+              this.errors.set(problemLines(problem));
+            },
+          });
+      });
   }
 
-  private tableColumn(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<SbpSheetColumn> {
-    return {
-      header: { type: 'primitive', value: this.i18n.translate(key) },
-      content: { type: 'templateRef', value: template },
-    };
+  private stepName(step: number): string {
+    const name = SBP_UPLOAD_STEPS[step - 1];
+    return name ? this.i18n.translate(`sbp.upload.step.${name}`) : '';
   }
 
   private open(id: number): void {
@@ -323,7 +353,6 @@ export class SbpUploadComponent {
       next: (load) => {
         this.busy.set(null);
         this.load.set(load);
-        this.showSavedPlace();
         then?.(load);
       },
       error: (problem: ProblemDetail) => {
@@ -344,7 +373,6 @@ export class SbpUploadComponent {
       .subscribe({
         next: (load) => {
           this.load.set(load);
-          this.showSavedPlace();
           this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]);
         },
         error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
@@ -356,11 +384,5 @@ export class SbpUploadComponent {
       .delete(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)) });
-  }
-
-  private showSavedPlace(): void {
-    const header = this.view()?.header ?? null;
-    this.firstCell.set(header?.firstCell ?? '');
-    this.lastRow.set(header ? String(header.lastRow) : '');
   }
 }

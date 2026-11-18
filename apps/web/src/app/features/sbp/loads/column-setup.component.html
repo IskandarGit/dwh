@@ -1,0 +1,172 @@
+@if (column(); as column) {
+  <div class="sbp-setup" data-testid="sbp-col-setup" [attr.data-letters]="column.letters">
+    <div class="sbp-setup__body">
+      <p class="sbp-setup__head">
+        <strong data-testid="sbp-col-setup-letters">{{ 'sbp.cols.setup.column' | t: { col: column.letters } }}</strong>
+        <span class="sbp-muted sbp-ellipsis" [attr.title]="column.fileName">
+          {{ column.fileName || ('sbp.upload.col_unnamed' | t) }}
+        </span>
+      </p>
+
+      @if (data.errors().length) {
+        <smt-alert smtTone="danger" data-testid="sbp-col-setup-errors">
+          <ul class="sbp-alert-list">
+            @for (line of data.errors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+
+      @for (key of [turn()]; track key) {
+        <smt-control [smtLabel]="'sbp.cols.th.name' | t" [smtHint]="nameHint()">
+          <smt-input
+            smtFieldId="sbp-col-setup-name"
+            smtTestId="sbp-cols-name"
+            [maxLength]="1000"
+            [placeholder]="column.junk ? ('sbp.upload.col_unnamed' | t) : ''"
+            [value]="column.junk && column.name === column.fileName ? '' : column.name"
+            [disabled]="data.busy()"
+            (change)="onName(column, $event)"
+          />
+        </smt-control>
+
+        <smt-control [smtLabel]="'sbp.cols.th.what' | t" [smtHint]="whatHint()">
+          <smt-select
+            smtTriggerId="sbp-col-setup-what"
+            data-testid="sbp-cols-what"
+            [disabled]="data.busy()"
+            [options]="whatOptions()"
+            [allowClear]="false"
+            [value]="choice()"
+            (valueChange)="onChoice(column, $event)"
+          ></smt-select>
+        </smt-control>
+
+        @if (link()) {
+          @if (book()?.rolesOn) {
+            <smt-control
+              [smtLabel]="'sbp.cols.setup.role' | t"
+              [smtHint]="conflict() ? '' : ('sbp.cols.setup.role_hint' | t)"
+              [smtError]="conflict() ? ('sbp.cols.setup.role_conflict' | t) : ''"
+            >
+              <smt-select
+                smtTriggerId="sbp-col-setup-role"
+                data-testid="sbp-cols-book-role"
+                [disabled]="data.busy()"
+                [options]="roleOptions()"
+                [allowClear]="false"
+                [value]="roleId()"
+                (valueChange)="onBookRole(column, $event)"
+              ></smt-select>
+            </smt-control>
+          }
+
+          <smt-control [smtLabel]="'sbp.cols.th.by' | t" [smtHint]="byHint()">
+            <smt-select
+              smtTriggerId="sbp-col-setup-by"
+              data-testid="sbp-cols-by"
+              [disabled]="data.busy()"
+              [options]="byOptions()"
+              [allowClear]="false"
+              [value]="byChoice()"
+              (valueChange)="onBy(column, $event)"
+            ></smt-select>
+          </smt-control>
+
+          @if (emptyCells() > 0) {
+            <smt-control data-testid="sbp-cols-empty" [smtLabel]="'sbp.cols.setup.empty' | t" [smtHint]="emptyHint()">
+              <smt-select
+                smtTriggerId="sbp-col-setup-backup"
+                data-testid="sbp-cols-backup"
+                [placeholder]="'sbp.cols.empty.keep' | t"
+                [emptyLabel]="'sbp.cols.empty.keep' | t"
+                [disabled]="data.busy()"
+                [options]="backupOptions()"
+                [value]="column.fb || null"
+                (valueChange)="onBackup(column, $event)"
+              ></smt-select>
+            </smt-control>
+          } @else {
+            <div class="sbp-setup__fact">
+              <span class="sbp-setup__label">{{ 'sbp.cols.setup.empty' | t }}</span>
+              <span class="sbp-muted" data-testid="sbp-cols-no-empty">{{ 'sbp.cols.setup.no_empty' | t }}</span>
+            </div>
+          }
+
+          <div class="sbp-setup__fact">
+            <span
+              smt-checkbox
+              data-testid="sbp-cols-req"
+              [checked]="column.req !== false"
+              [disabled]="data.busy()"
+              (smtCheckedChange)="onReq(column, $event)"
+              >{{ 'sbp.cols.th.req' | t }}</span
+            >
+            <span class="sbp-muted sbp-setup__hint">{{ 'sbp.cols.setup.req_hint' | t }}</span>
+          </div>
+        }
+
+        @if (!column.hidden && column.role === 'num') {
+          <smt-control [smtLabel]="'sbp.cols.setup.unit' | t">
+            <smt-select
+              smtTriggerId="sbp-col-setup-unit"
+              data-testid="sbp-cols-unit"
+              [disabled]="data.busy()"
+              [options]="unitOptions()"
+              [allowClear]="false"
+              [value]="column.unit"
+              (valueChange)="onUnit(column, $event)"
+            ></smt-select>
+          </smt-control>
+        }
+
+        @if (!column.hidden && (column.role === 'num' || column.role === 'id')) {
+          <div class="sbp-setup__fact" data-testid="sbp-col-setup-measure">
+            <span class="sbp-setup__label">{{ 'sbp.cols.setup.measure' | t }}</span>
+            <span>{{ column.measure || ('sbp.cols.setup.measure_header' | t) }}</span>
+            <span class="sbp-muted sbp-setup__hint">{{ 'sbp.cols.setup.measure_hint' | t }}</span>
+          </div>
+        }
+      }
+
+      <div class="sbp-setup__fact">
+        <span class="sbp-setup__label">{{ 'sbp.cols.th.examples' | t }}</span>
+        <div class="sbp-inline" data-testid="sbp-col-setup-examples">
+          @for (example of column.examples; track $index) {
+            <smt-tag [label]="shown(example)" />
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="sbp-setup__foot">
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="arrow_upward"
+        data-testid="sbp-col-setup-prev"
+        [disabled]="!hasPrev()"
+        (click)="step(-1)"
+      >
+        {{ 'sbp.cols.setup.prev' | t }}
+      </button>
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="arrow_downward"
+        data-testid="sbp-col-setup-next"
+        [disabled]="!hasNext()"
+        (click)="step(1)"
+      >
+        {{ 'sbp.cols.setup.next' | t }}
+      </button>
+      <span class="sbp-spacer"></span>
+      <button smt-button type="button" smtVariant="primary" data-testid="sbp-col-setup-done" (click)="done()">
+        {{ 'sbp.cols.setup.done' | t }}
+      </button>
+    </div>
+  </div>
+}

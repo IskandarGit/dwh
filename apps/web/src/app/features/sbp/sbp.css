@@ -337,21 +337,51 @@ ui-page-header {
 }
 
 /* --- the wizard that loads a data file */
+
+/* The steps follow the title closely: the less stands above the table of a step, the more of it is seen. */
 .sbp-wizard {
-  padding-bottom: 5rem;
+  gap: 0.5rem;
 }
 
-.sbp-wizard__actions {
-  position: sticky;
-  bottom: 0;
+/* The way back, the title, the name of the file and the buttons of the step stand in one line. */
+.sbp-wizard__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--border-color);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--bg-surface);
+}
+
+.sbp-wizard__head .sbp-crumbs {
+  margin-bottom: 0;
+}
+
+.sbp-wizard__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sbp-wizard__file {
+  max-width: 32rem;
+  font-size: 0.875rem;
+}
+
+.sbp-wizard__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/*
+ * The step of the columns takes the screen down to its bottom: the page does not scroll, the table of the columns
+ * does. A low screen keeps a height the table is still worth looking at, and the page scrolls then.
+ */
+.sbp-wizard--fill {
+  height: calc(100dvh - 98px);
+  min-height: 35rem;
+}
+
+.sbp-wizard__step {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* The top of the sheet as Excel shows it: letters above, row numbers at the left. The kit has no such grid. */
@@ -402,47 +432,225 @@ ui-page-header {
   color: var(--text-light);
 }
 
-/* The bar of the marked columns. */
-.sbp-bulk {
-  padding: 0.5rem 0.75rem;
+/* --- the step of the columns: a table that takes the height left, and one line under it */
+.sbp-cols-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-height: 0;
+}
+
+.sbp-cols-card__table {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sbp-cols-card__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+
+/* The bar of the marked columns stands in the place of the line under the table. */
+.sbp-cols-card__bulk {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem;
   border: 1px solid var(--primary-border);
   border-radius: var(--radius-lg);
   background: var(--primary-subtle);
 }
 
-.sbp-cols td {
-  vertical-align: top;
+/* A column that is not loaded, and what only helps to read a line, are written quieter. */
+.sbp-cols__off {
+  color: var(--text-muted);
 }
 
-.sbp-cols__name {
-  min-width: 18rem;
+/* The button of a line does not make the line taller than a line of text. */
+.sbp-cols__setup {
+  margin-block: -0.375rem;
 }
 
-.sbp-cols__under {
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
+.sbp-cols__edited {
+  font-size: 0.875rem;
+  vertical-align: middle;
 }
 
-.sbp-cols__skipped td {
-  opacity: 0.6;
+/* "What it is" of a column: a symbol and a word in one line. */
+.sbp-what {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.sbp-cols__examples {
-  max-width: 14rem;
+.sbp-what--link {
+  color: var(--primary);
+}
+
+.sbp-what__icon {
+  flex: none;
+  font-size: 1rem;
+}
+
+.sbp-ellipsis {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* --- the card of a load, above its check */
-.sbp-loadcard {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border-color);
+.sbp-nowrap {
+  white-space: nowrap;
 }
 
+/* A component whose fields stand in the row of fields of the screen that shows it. */
+.sbp-contents {
+  display: contents;
+}
+
+/* --- a row of fields of a step: the labels above, the fields on one line */
+.sbp-fields-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.sbp-field-md {
+  width: 13rem;
+}
+
+.sbp-cut {
+  width: 24rem;
+  max-width: 100%;
+}
+
+.sbp-measure {
+  width: 22rem;
+  max-width: 100%;
+}
+
+.sbp-measure__field {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sbp-measure__select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The sign that holds a long explanation of a field. */
+.sbp-hint-icon {
+  flex: none;
+  font-size: 1.125rem;
+  color: var(--text-muted);
+  cursor: help;
+}
+
+/* A fact beside fields, named as a field is: its label above, what it says under it. */
+.sbp-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sbp-fact__label,
+.sbp-setup__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* --- the outcome of a step in one line of text */
+.sbp-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+}
+
+.sbp-sum__icon {
+  font-size: 1.25rem;
+  color: var(--success);
+}
+
+.sbp-sum__icon--bad {
+  color: var(--warning);
+}
+
+.sbp-sum__dot {
+  color: var(--text-light);
+}
+
+.sbp-danger-text {
+  color: var(--danger-text);
+}
+
+/* --- a side panel of the wizard: fields one under another, its buttons at the bottom */
+.sbp-setup {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.sbp-setup__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.sbp-setup__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.sbp-setup__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sbp-setup__hint {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sbp-setup__list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.sbp-setup__foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+/* --- pairs "name — value" of a side panel */
 .sbp-kv {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -450,11 +658,6 @@ ui-page-header {
   margin: 0;
   font-size: 0.875rem;
   color: var(--text-main);
-}
-
-.sbp-kv summary {
-  color: var(--primary);
-  cursor: pointer;
 }
 
 .sbp-kv dt {

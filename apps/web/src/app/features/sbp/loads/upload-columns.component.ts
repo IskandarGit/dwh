@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Signal,
+  TemplateRef,
   computed,
   effect,
   inject,
@@ -9,6 +11,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
@@ -16,54 +19,53 @@ import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTDrawerRef, SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
-import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
+import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
+import { SMTTooltipDirective } from '@shared/ui-kit/directives/tooltip/tooltip.directive';
+import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
-import { SbpBookOption, SbpColumnChange, SbpColumnsView, SbpLoadColumn, SbpLoadsApiService } from '../sbp-loads.api';
+import { SbpColumnChange, SbpColumnsView, SbpLoadColumn, SbpLoadsApiService } from '../sbp-loads.api';
+import { SbpColumnSetupComponent, SbpColumnSetupData } from './column-setup.component';
 import {
   SBP_PLAIN_ROLES,
   SBP_SKIP,
-  SBP_UNITS,
+  SbpColumnPart,
   applyToMarked,
-  backupChoices,
   bookOf,
-  choiceChange,
-  choiceOf,
   columnsReady,
   countColumns,
+  exampleText,
   hideOthers,
+  inConflict,
   isLink,
   lettersText,
   ratioText,
-  targetOf,
-  withBookRole,
+  settingParts,
+  whatIcon,
 } from './sbp-columns';
-import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
-import { measuresMatter } from './sbp-measures';
-
-/** The start of the choice "by a kind of code" in the select "how to look for": the key of the kind follows. */
-const KIND = 'kind:';
 
 /**
  * The step "what every column holds" of the wizard that loads a data file. The program says of every column what
  * it is — a link to a reference book, a number, a date, a number of a document, a text, a value the file works out
- * itself — and a person corrects it. Every change goes to the server at once, and the server answers with the
- * columns as they stand: a link that turned to another book comes back with its settings found anew.
+ * itself — and a person corrects it. A column is one line of text in the table; its fields stand in the side panel
+ * "set up the column". Every change goes to the server at once, and the server answers with the columns as they
+ * stand: a link that turned to another book comes back with its settings found anew.
  */
 @Component({
   selector: 'app-sbp-upload-columns',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    UiLocalTableComponent,
     SMTAlertComponent,
     SMTButtonComponent,
     SMTCheckboxComponent,
-    SMTInputComponent,
     SMTSelectComponent,
     SMTTagComponent,
-    SbpMeasuresComponent,
+    SMTTooltipDirective,
   ],
   templateUrl: './upload-columns.component.html',
   styleUrl: '../sbp.css',
@@ -72,15 +74,24 @@ export class SbpUploadColumnsComponent {
   private readonly api = inject(SbpLoadsApiService);
   private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly drawer = inject(SMTDrawerService);
 
   readonly loadId = input.required<number>();
   /** Whether a person may go on from the step. */
   readonly ready = output<boolean>();
 
+  private readonly markHead = viewChild.required<TemplateRef<never>>('markHead');
+  private readonly markCell = viewChild.required<TemplateRef<unknown>>('markCell');
+  private readonly nameCell = viewChild.required<TemplateRef<unknown>>('nameCell');
+  private readonly whatCell = viewChild.required<TemplateRef<unknown>>('whatCell');
+  private readonly settingsCell = viewChild.required<TemplateRef<unknown>>('settingsCell');
+  private readonly examplesCell = viewChild.required<TemplateRef<unknown>>('examplesCell');
+  private readonly setupCell = viewChild.required<TemplateRef<unknown>>('setupCell');
+
   protected readonly view = signal<SbpColumnsView | null>(null);
   protected readonly busy = signal(false);
   protected readonly errors = signal<string[]>([]);
-  /** Moves on with every refused change: the rows are drawn anew, so a field shows what the load holds. */
+  /** Moves on with every refused change: the fields of the side panel are drawn anew and show what the load holds. */
   protected readonly redraw = signal(0);
   /** The letters of the columns marked with their checkboxes. */
   protected readonly marked = signal<ReadonlySet<string>>(new Set());
@@ -88,6 +99,8 @@ export class SbpUploadColumnsComponent {
   protected readonly foldSkipped = signal(false);
   /** The choice of "what it is" for all the marked columns. */
   protected readonly bulkChoice = signal('');
+  /** The letters of the column the side panel shows. */
+  private readonly setupLetters = signal('');
 
   protected readonly counts = computed(() => countColumns(this.view()?.columns ?? []));
   protected readonly shown = computed(() => {
@@ -98,11 +111,6 @@ export class SbpUploadColumnsComponent {
     const shown = this.shown();
     return shown.length > 0 && shown.every((column) => this.marked().has(column.letters));
   });
-  /** The measures are shown when a person has something to choose or to know of them. */
-  protected readonly measuresShown = computed(() => {
-    const view = this.view();
-    return !!view && measuresMatter(view.measures, view.measureOptions);
-  });
   protected readonly markedLetters = computed(() =>
     (this.view()?.columns ?? [])
       .filter((column) => this.marked().has(column.letters))
@@ -110,7 +118,7 @@ export class SbpUploadColumnsComponent {
       .join(', '),
   );
 
-  /** "What it is" for a column the file does not work out: a link to a book, a plain kind, or "not loaded". */
+  /** "What it is" for the marked columns: a link to a book, a plain kind, or "not loaded". */
   protected readonly plainOptions = computed<SMTSelectOption<string>[]>(() => {
     this.i18n.currentLang();
     return [
@@ -123,93 +131,31 @@ export class SbpUploadColumnsComponent {
     ];
   });
 
-  /** "What it is" of the columns the file works out, by their letters: the formula stands before "not loaded". */
-  protected readonly whatOptions = computed<Record<string, SMTSelectOption<string>[]>>(() => {
-    const plain = this.plainOptions();
-    const options: Record<string, SMTSelectOption<string>[]> = {};
-    for (const column of this.view()?.columns ?? []) {
-      if (column.formula)
-        options[column.letters] = [...plain.slice(0, -1), this.calcOption(column), ...plain.slice(-1)];
-    }
-    return options;
-  });
+  /** The columns, a line of text each, as the table of the kit shows them. */
+  protected readonly tableConfig = computed<TableConfig<SbpLoadColumn>>(() => ({
+    trackBy: (_index, column) => column.letters,
+    ariaLabel: this.i18n.translate('sbp.upload.step.columns'),
+    layout: 'fit',
+    columns: {
+      mark: {
+        header: { type: 'templateRef', value: this.markHead },
+        content: { type: 'templateRef', value: this.markCell },
+        width: '88px',
+      },
+      name: { ...this.tableColumn('sbp.cols.th.file_name', this.nameCell), width: '29%' },
+      what: { ...this.tableColumn('sbp.cols.th.what', this.whatCell), width: '17%' },
+      settings: this.tableColumn('sbp.cols.th.settings', this.settingsCell),
+      examples: { ...this.tableColumn('sbp.cols.th.examples', this.examplesCell), width: '19%' },
+      setup: {
+        header: { type: 'primitive', value: '' },
+        content: { type: 'templateRef', value: this.setupCell },
+        width: '56px',
+      },
+    },
+    columnsOrder: ['mark', 'name', 'what', 'settings', 'examples', 'setup'],
+  }));
 
-  protected readonly unitOptions = computed<SMTSelectOption<number>[]>(() => {
-    this.i18n.currentLang();
-    return SBP_UNITS.map((unit) => ({ id: unit as number, label: this.i18n.translate(unitKey(unit)) }));
-  });
-
-  protected readonly byOptions = computed<SMTSelectOption<string>[]>(() => {
-    this.i18n.currentLang();
-    return [
-      { id: 'code', label: this.i18n.translate('sbp.cols.by.code') },
-      { id: 'name', label: this.i18n.translate('sbp.cols.by.name') },
-    ];
-  });
-
-  /**
-   * How the values of a link are looked for when its book has other kinds of code, by the id of the book: by its
-   * own code, by each other kind of code, by name.
-   */
-  protected readonly kindByOptions = computed<Record<number, SMTSelectOption<string>[]>>(() => {
-    this.i18n.currentLang();
-    return Object.fromEntries(
-      (this.view()?.books ?? [])
-        .filter((book) => book.kinds.length > 0)
-        .map((book) => [
-          book.id,
-          [
-            { id: 'code', label: this.i18n.translate('sbp.cols.by.code_own') },
-            ...book.kinds.map((kind) => ({
-              id: KIND + kind.key,
-              label: this.i18n.translate('sbp.cols.by.kind', { name: kind.name }),
-            })),
-            { id: 'name', label: this.i18n.translate('sbp.cols.by.name') },
-          ],
-        ]),
-    );
-  });
-
-  /** The roles of every book that has them switched on, by the id of the book; 0 — the main role. */
-  protected readonly roleOptions = computed<Record<number, SMTSelectOption<number>[]>>(() => {
-    const none = this.i18n.translate('sbp.cols.book_role_none');
-    return Object.fromEntries(
-      (this.view()?.books ?? []).map((book) => [
-        book.id,
-        [{ id: 0, label: book.mainRole || none }, ...book.roles.map((role) => ({ id: role.id, label: role.name }))],
-      ]),
-    );
-  });
-
-  /** The columns an empty cell of a link may be taken from, by the letters of the link. */
-  protected readonly backupOptions = computed<Record<string, SMTSelectOption<string>[]>>(() => {
-    const view = this.view();
-    if (!view) return {};
-    return Object.fromEntries(
-      view.columns.filter(isLink).map((column) => [
-        column.letters,
-        backupChoices(view, column).map((other) => ({
-          id: other.letters,
-          label: this.i18n.translate('sbp.cols.empty.from', { col: other.letters, name: other.name }),
-        })),
-      ]),
-    );
-  });
-
-  protected readonly cutOptions = computed<SMTSelectOption<number>[]>(() =>
-    (this.view()?.cuts ?? []).map((part, index) => ({
-      id: index + 1,
-      label:
-        part.firstRow > 0
-          ? this.i18n.translate('sbp.cols.cut', {
-              n: index + 1,
-              from: part.firstRow,
-              to: part.lastRow,
-              title: part.title.join(', '),
-            })
-          : this.i18n.translate('sbp.cols.cut_empty', { n: index + 1 }),
-    })),
-  );
+  private panel: SMTDrawerRef | null = null;
 
   constructor() {
     effect(() => {
@@ -219,27 +165,55 @@ export class SbpUploadColumnsComponent {
         this.run(this.api.columns(id));
       });
     });
-  }
-
-  protected choice(column: SbpLoadColumn): string {
-    return choiceOf(column);
+    this.destroyRef.onDestroy(() => this.panel?.close());
   }
 
   protected link(column: SbpLoadColumn): boolean {
     return isLink(column);
   }
 
-  protected book(column: SbpLoadColumn): SbpBookOption | null {
+  protected icon(column: SbpLoadColumn): string {
+    return whatIcon(column);
+  }
+
+  /** "What it is" of a column, in words. */
+  protected whatText(column: SbpLoadColumn): string {
+    if (column.hidden) return this.i18n.translate('sbp.cols.role.skip');
     const view = this.view();
-    return view ? bookOf(view, column) : null;
+    const book = view ? bookOf(view, column) : null;
+    if (book) return this.i18n.translate('sbp.cols.role.book', { name: book.name });
+    if (column.role !== 'calc') return this.i18n.translate(`sbp.cols.role.${column.role}`);
+    const formula = column.formula;
+    return formula?.kind === 'sum'
+      ? this.i18n.translate('sbp.cols.role.calc_sum', { cols: lettersText(formula.cols ?? []).text })
+      : this.i18n.translate('sbp.cols.role.calc_ratio', { formula: formula ? ratioText(formula) : '' });
   }
 
-  protected roleId(column: SbpLoadColumn): number {
-    return targetOf(column.role)?.roleId ?? 0;
+  /** The settings of a column its line names, joined with a dot. */
+  protected settingsText(column: SbpLoadColumn): string {
+    const view = this.view();
+    if (!view) return '';
+    return settingParts(view, column)
+      .map((part) => this.partText(part))
+      .join(' · ');
   }
 
+  protected conflicting(column: SbpLoadColumn): boolean {
+    const view = this.view();
+    return !!view && inConflict(view, column);
+  }
+
+  /** The empty cells of a link that nothing fills: their rows are lost or come with an empty value. */
   protected emptyCells(column: SbpLoadColumn): number {
-    return this.view()?.empty[column.letters] ?? 0;
+    return isLink(column) && !column.fb ? (this.view()?.empty[column.letters] ?? 0) : 0;
+  }
+
+  /** Why the program made the column a text; empty — it says nothing. */
+  protected noteText(column: SbpLoadColumn): string {
+    const note = column.note;
+    if (column.hidden || column.role !== 'text' || !note) return '';
+    const key = note.code === 'key_exists' && note.args['keyBook'] ? 'key_exists_via' : note.code;
+    return this.i18n.translate(`sbp.cols.note.${key}`, note.args);
   }
 
   protected bookNames(ids: number[]): string {
@@ -251,55 +225,31 @@ export class SbpUploadColumnsComponent {
       .join(' / ');
   }
 
-  protected onChoice(column: SbpLoadColumn, choice: string | null): void {
-    if (choice && choice !== choiceOf(column)) this.change([choiceChange(column.letters, choice)]);
+  /** The first values of a column, joined with a dot; a long fraction is shown as a number is read. */
+  protected examples(column: SbpLoadColumn): string {
+    const lang = this.i18n.currentLang();
+    return column.examples.map((value) => exampleText(value, lang)).join(' · ');
   }
 
-  protected onName(column: SbpLoadColumn, event: Event): void {
-    const name = (event.target as HTMLInputElement).value;
-    if (name.trim() !== column.name) this.change([{ letters: column.letters, name }]);
-  }
-
-  protected onBookRole(column: SbpLoadColumn, roleId: number | null): void {
-    if (roleId === null || roleId === this.roleId(column)) return;
-    this.change([{ letters: column.letters, role: withBookRole(column, roleId ? String(roleId) : '') }]);
-  }
-
-  /** The choice of "how to look for" a link stands at: by name, by a kind of code, or by the own code. */
-  protected byChoice(column: SbpLoadColumn): string {
-    if (column.by === 'name') return 'name';
-    return column.kind ? KIND + column.kind : 'code';
-  }
-
-  protected onBy(column: SbpLoadColumn, choice: string | null): void {
-    if (!choice || choice === this.byChoice(column)) return;
-    if (choice.startsWith(KIND)) {
-      this.change([{ letters: column.letters, kind: choice.slice(KIND.length) }]);
-    } else if (choice === 'name') {
-      this.change([{ letters: column.letters, by: 'name' }]);
-    } else {
-      this.change([{ letters: column.letters, by: 'code', kind: '' }]);
-    }
-  }
-
-  protected onReq(column: SbpLoadColumn, req: boolean): void {
-    this.change([{ letters: column.letters, req }]);
-  }
-
-  protected onBackup(column: SbpLoadColumn, letters: string | null): void {
-    if ((letters ?? '') !== column.fb) this.change([{ letters: column.letters, fb: letters ?? '' }]);
-  }
-
-  protected onUnit(column: SbpLoadColumn, unit: number | null): void {
-    if (unit !== null && unit !== column.unit) this.change([{ letters: column.letters, unit }]);
-  }
-
-  protected onMeasure(pick: SbpMeasurePick): void {
-    this.change([{ letters: pick.letters, measure: pick.measure }]);
-  }
-
-  protected onCut(part: number | null): void {
-    if (part !== null && part !== this.view()?.cut) this.change([], part);
+  /** Opens the side panel with every field of the column. */
+  protected openSetup(letters: string): void {
+    this.setupLetters.set(letters);
+    this.panel?.close();
+    const data: SbpColumnSetupData = {
+      view: this.view,
+      shown: this.shown,
+      letters: this.setupLetters,
+      busy: this.busy,
+      errors: this.errors,
+      redraw: this.redraw,
+      change: (changes) => this.change(changes),
+    };
+    this.panel = this.drawer.open(SbpColumnSetupComponent, {
+      title: this.i18n.translate('sbp.cols.setup.title'),
+      width: '440px',
+      closeOnBackdropClick: true,
+      data,
+    });
   }
 
   protected toggleMark(column: SbpLoadColumn, on: boolean): void {
@@ -336,19 +286,20 @@ export class SbpUploadColumnsComponent {
     if (!this.busy()) this.run(this.api.resetColumns(this.loadId()));
   }
 
-  /** The choice "the file works it out": a sum of columns or a ratio of two. */
-  private calcOption(column: SbpLoadColumn): SMTSelectOption<string> {
-    const formula = column.formula;
-    const label =
-      formula?.kind === 'sum'
-        ? this.i18n.translate('sbp.cols.role.calc_sum', { cols: lettersText(formula.cols ?? []).text })
-        : this.i18n.translate('sbp.cols.role.calc_ratio', { formula: formula ? ratioText(formula) : '' });
-    return { id: 'calc', label };
+  private partText(part: SbpColumnPart): string {
+    return 'text' in part ? part.text : this.i18n.translate(part.key, part.args);
   }
 
-  private change(columns: SbpColumnChange[], cut?: number): void {
-    if (this.busy() || (columns.length === 0 && cut === undefined)) return;
-    this.run(this.api.changeColumns(this.loadId(), columns, cut));
+  private tableColumn(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<SbpLoadColumn> {
+    return {
+      header: { type: 'primitive', value: this.i18n.translate(key) },
+      content: { type: 'templateRef', value: template },
+    };
+  }
+
+  private change(columns: SbpColumnChange[]): void {
+    if (this.busy() || columns.length === 0) return;
+    this.run(this.api.changeColumns(this.loadId(), columns));
   }
 
   /** A refusal is shown in the words of the server and changes nothing on the screen. */
@@ -386,9 +337,4 @@ export class SbpUploadColumnsComponent {
         error: (again: ProblemDetail) => this.errors.set(problemLines(again)),
       });
   }
-}
-
-function unitKey(unit: number): string {
-  if (unit === 1000) return 'sbp.cols.unit.thousands';
-  return unit === 1000000 ? 'sbp.cols.unit.millions' : 'sbp.cols.unit.as_is';
 }

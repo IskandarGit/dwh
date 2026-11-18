@@ -1,9 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SMTModalService } from '@shared/ui-kit/components/modal';
+import { SMT_DRAWER_DATA, SMT_DRAWER_REF } from '@shared/ui-kit/components/drawer';
 import { SbpLoadsApiService } from '../sbp-loads.api';
 import { aCard, allByTestId, byTestId, permissions, settle, textOf } from '../sbp-testing';
 import { SbpLoadCardComponent } from './load-card.component';
@@ -14,40 +13,40 @@ async function render(allowed = true) {
     clearKey: vi.fn(() => of(aCard({ keys: [] }))),
     keyOptions: vi.fn(() => of([{ code: '2601', name: 'TEST район' }])),
     setKey: vi.fn(() => of(aCard())),
-    delete: vi.fn(() => of(undefined)),
   };
-  const modal = { confirm: vi.fn(() => of(true)) };
+  const drawerRef = { close: vi.fn(), afterClosed: vi.fn(), componentInstance: null };
   TestBed.configureTestingModule({
     imports: [SbpLoadCardComponent],
     providers: [
-      provideRouter([]),
       permissions(allowed),
       { provide: SbpLoadsApiService, useValue: api },
-      { provide: SMTModalService, useValue: modal },
+      { provide: SMT_DRAWER_DATA, useValue: { loadId: 7 } },
+      { provide: SMT_DRAWER_REF, useValue: drawerRef },
     ],
   });
   const fixture = TestBed.createComponent(SbpLoadCardComponent);
-  fixture.componentRef.setInput('loadId', 7);
-  let removed = 0;
-  fixture.componentInstance.removed.subscribe(() => removed++);
   await settle(fixture);
-  return { fixture, api, modal, removed: () => removed };
+  return { fixture, api, drawerRef };
 }
 
 describe('SbpLoadCardComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('shows what the file belongs to as a tag of the kit and its three actions as buttons of the kit', async () => {
-    const { fixture } = await render();
+  it('reads the card of the load the panel is opened for and shows its facts one under another', async () => {
+    const { fixture, api } = await render();
 
+    expect(api.card).toHaveBeenCalledWith(7);
+    expect(textOf(byTestId(fixture, 'sbp-card-file'))).toContain('TEST-load.xlsx');
+    expect(textOf(byTestId(fixture, 'sbp-card-loaded-at'))).toMatch(/^13\.11\.2026 \d\d:05$/);
     const key = byTestId(fixture, 'sbp-card-key');
     expect(key?.tagName).toBe('SMT-TAG');
     expect(textOf(key?.querySelector('.smt-tag__label'))).toContain('Programme');
-    for (const id of ['sbp-card-new-period', 'sbp-card-replace', 'sbp-card-remove']) {
-      expect(byTestId(fixture, id)?.classList.contains('smt-button')).toBe(true);
-    }
     expect(textOf(byTestId(fixture, 'sbp-card-header'))).toContain('A1');
     expect(allByTestId(fixture, 'sbp-card-column').length).toBe(1);
+    // Replacing, a new period and removing stand in the menu of the wizard, the measures — in the check.
+    for (const id of ['sbp-card-new-period', 'sbp-card-replace', 'sbp-card-remove', 'sbp-card-measures']) {
+      expect(byTestId(fixture, id)).toBeNull();
+    }
   });
 
   it('takes the tie to a row away with the cross of the tag', async () => {
@@ -78,23 +77,18 @@ describe('SbpLoadCardComponent', () => {
     expect(byTestId(fixture, 'sbp-card-row')).toBeNull();
   });
 
-  it('removes the load after the confirmation of the kit', async () => {
-    const { fixture, api, modal, removed } = await render();
+  it('closes the panel with "done"', async () => {
+    const { fixture, drawerRef } = await render();
 
-    byTestId(fixture, 'sbp-card-remove')?.click();
-    await settle(fixture);
+    byTestId(fixture, 'sbp-card-done')?.click();
 
-    expect(modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
-    expect(api.delete).toHaveBeenCalledWith(7);
-    expect(removed()).toBe(1);
+    expect(drawerRef.close).toHaveBeenCalledTimes(1);
   });
 
   it('only shows the card to a person who may not bring files', async () => {
     const { fixture } = await render(false);
 
     expect(byTestId(fixture, 'sbp-card-key')?.querySelector('.smt-tag__remove')).toBeNull();
-    for (const id of ['sbp-card-book', 'sbp-card-new-period', 'sbp-card-replace', 'sbp-card-remove']) {
-      expect(byTestId(fixture, id)).toBeNull();
-    }
+    expect(byTestId(fixture, 'sbp-card-book')).toBeNull();
   });
 });

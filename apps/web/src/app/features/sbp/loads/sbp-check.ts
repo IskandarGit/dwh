@@ -47,7 +47,7 @@ function linkLines(view: SbpCheckView, pre: boolean): SbpCheckLine[] {
     const book = link.bookName ?? '';
     // Before loading, a link reports do not need can be made a text or left out.
     const action: SbpCheckAction | null = pre ? { kind: 'column', letters: link.col } : null;
-    const note = pre ? null : rowsNote(false);
+    const note = rowsNote(pre);
     if (link.noneFound) {
       const codes =
         link.missing
@@ -200,4 +200,17 @@ export function totalState(view: SbpCheckView): SbpTotalState {
 /** The rows can be loaded: there is something to load and the roles of the links are told apart. */
 export function canLoad(view: SbpCheckView | null): boolean {
   return !!view && view.status === 'draft' && !view.blocked && view.conflicts.length === 0;
+}
+
+/** Hands a file to the browser to save under the name given. */
+export function saveFile(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

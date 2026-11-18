@@ -1,0 +1,198 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SMT_DRAWER_DATA, SMT_DRAWER_REF } from '@shared/ui-kit/components/drawer';
+import { SbpColumnChange, SbpColumnsView } from '../sbp-loads.api';
+import { aColumnsView, aLoadColumn, byTestId, settle, textOf } from '../sbp-testing';
+import { SbpColumnSetupComponent, SbpColumnSetupData } from './column-setup.component';
+
+const BOOKS: SbpColumnsView['books'] = [
+  {
+    id: 1,
+    name: 'District',
+    mainRole: 'TEST office',
+    rolesOn: true,
+    roles: [{ id: 5, name: 'TEST borrower' }],
+    family: [1],
+    kinds: [{ key: '33', name: 'Код (4 знака)' }],
+  },
+  { id: 2, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [2], kinds: [] },
+];
+
+async function render(view: SbpColumnsView, letters: string) {
+  const state = {
+    view: signal<SbpColumnsView | null>(view),
+    letters: signal(letters),
+    busy: signal(false),
+    errors: signal<string[]>([]),
+    redraw: signal(0),
+  };
+  const changes: SbpColumnChange[][] = [];
+  const data: SbpColumnSetupData = {
+    ...state,
+    shown: signal(view.columns),
+    change: (columns) => changes.push(columns),
+  };
+  const drawerRef = { close: vi.fn(), afterClosed: vi.fn(), componentInstance: null };
+  TestBed.configureTestingModule({
+    imports: [SbpColumnSetupComponent],
+    providers: [
+      { provide: SMT_DRAWER_DATA, useValue: data },
+      { provide: SMT_DRAWER_REF, useValue: drawerRef },
+    ],
+  });
+  const fixture = TestBed.createComponent(SbpColumnSetupComponent);
+  await settle(fixture);
+  const field = (id: string) => fixture.debugElement.query(By.css(`[data-testid="${id}"]`));
+  return { fixture, state, changes, drawerRef, field };
+}
+
+describe('SbpColumnSetupComponent', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('shows every setting of a link in a field of its own, each under its label', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'ref:1:5', { kind: '33' }), aLoadColumn('B', 'num')],
+      books: BOOKS,
+      empty: { A: 3 },
+    });
+    const { fixture, field } = await render(view, 'A');
+
+    expect(textOf(byTestId(fixture, 'sbp-col-setup-letters'))).toBe('Колонка A');
+    for (const id of ['sbp-cols-what', 'sbp-cols-book-role', 'sbp-cols-by', 'sbp-cols-backup']) {
+      expect(field(id).name).toBe('smt-select');
+      expect((field(id).nativeElement as HTMLElement).closest('smt-control')).not.toBeNull();
+    }
+    expect(field('sbp-cols-what').componentInstance.value()).toBe('ref:1');
+    expect(field('sbp-cols-book-role').componentInstance.value()).toBe(5);
+    expect(
+      field('sbp-cols-by')
+        .componentInstance.options()
+        .map((option: { id: string; label: string }) => [option.id, option.label]),
+    ).toEqual([
+      ['code', 'по основному коду'],
+      ['kind:33', 'по коду «Код (4 знака)»'],
+      ['name', 'по названию'],
+    ]);
+    expect(field('sbp-cols-by').componentInstance.value()).toBe('kind:33');
+    expect(textOf(byTestId(fixture, 'sbp-cols-empty'))).toContain('пустых: 3 — строки не загрузятся');
+    expect(byTestId(fixture, 'sbp-cols-req')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-cols-unit')).toBeNull();
+  });
+
+  it('sends every change of a link to the step that owns the columns', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'ref:1', { kind: '33' }), aLoadColumn('B', 'text')],
+      books: BOOKS,
+      empty: { A: 1 },
+    });
+    const { fixture, changes, field } = await render(view, 'A');
+
+    field('sbp-cols-what').triggerEventHandler('valueChange', 'skip');
+    field('sbp-cols-book-role').triggerEventHandler('valueChange', 5);
+    field('sbp-cols-by').triggerEventHandler('valueChange', 'code');
+    field('sbp-cols-by').triggerEventHandler('valueChange', 'name');
+    field('sbp-cols-backup').triggerEventHandler('valueChange', 'B');
+    field('sbp-cols-req').triggerEventHandler('smtCheckedChange', false);
+    const name = byTestId(fixture, 'sbp-cols-name') as HTMLInputElement;
+    name.value = 'TEST district';
+    name.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(changes).toEqual([
+      [{ letters: 'A', hidden: true }],
+      [{ letters: 'A', role: 'ref:1:5' }],
+      [{ letters: 'A', by: 'code', kind: '' }],
+      [{ letters: 'A', by: 'name' }],
+      [{ letters: 'A', fb: 'B' }],
+      [{ letters: 'A', req: false }],
+      [{ letters: 'A', name: 'TEST district' }],
+    ]);
+  });
+
+  it('offers a plain link the code and the name only, and says there are no empty cells', async () => {
+    const view = aColumnsView({ columns: [aLoadColumn('A', 'ref:2')], books: BOOKS });
+    const { fixture, field } = await render(view, 'A');
+
+    expect(
+      field('sbp-cols-by')
+        .componentInstance.options()
+        .map((option: { id: string }) => option.id),
+    ).toEqual(['code', 'name']);
+    expect(byTestId(fixture, 'sbp-cols-book-role')).toBeNull();
+    expect(byTestId(fixture, 'sbp-cols-backup')).toBeNull();
+    expect(textOf(byTestId(fixture, 'sbp-cols-no-empty'))).toBe('пустых ячеек нет');
+  });
+
+  it('gives a number its unit and names its measure, with no field of a link', async () => {
+    const view = aColumnsView({ columns: [aLoadColumn('B', 'num', { unit: 1000, measure: 'TEST plan' })] });
+    const { fixture, changes, field } = await render(view, 'B');
+
+    expect(field('sbp-cols-unit').componentInstance.value()).toBe(1000);
+    field('sbp-cols-unit').triggerEventHandler('valueChange', 1);
+    expect(changes).toEqual([[{ letters: 'B', unit: 1 }]]);
+    expect(textOf(byTestId(fixture, 'sbp-col-setup-measure'))).toContain('TEST plan');
+    for (const id of ['sbp-cols-by', 'sbp-cols-req', 'sbp-cols-book-role']) expect(byTestId(fixture, id)).toBeNull();
+  });
+
+  it('puts the formula of the file before "not loaded" and says how well it fits', async () => {
+    const formula = { kind: 'sum' as const, cols: ['A', 'B'], a: null, b: null, pct: false, ok: 9, rows: 10 };
+    const view = aColumnsView({ columns: [aLoadColumn('D', 'calc', { formula })] });
+    const { fixture, field } = await render(view, 'D');
+
+    const options = field('sbp-cols-what').componentInstance.options() as { id: string }[];
+    expect(options.map((option) => option.id).slice(-2)).toEqual(['calc', 'skip']);
+    expect(textOf(fixture.nativeElement as HTMLElement)).toContain('сходится в строках: 9 из 10');
+  });
+
+  it('says under the role that another column stands in the same role', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('C', 'ref:1')],
+      books: BOOKS,
+      conflicts: [{ books: [1], letters: ['A', 'C'] }],
+    });
+    const { fixture } = await render(view, 'C');
+
+    const role = (byTestId(fixture, 'sbp-cols-book-role') as HTMLElement).closest('smt-control');
+    expect(role?.classList.contains('smt-control--invalid')).toBe(true);
+    expect(textOf(role)).toContain('выберите другую роль');
+  });
+
+  it('walks the columns of the table with "previous" and "next" and closes with "done"', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'num'), aLoadColumn('B', 'text'), aLoadColumn('C', 'num')],
+    });
+    const { fixture, state, drawerRef } = await render(view, 'A');
+    const prev = () => byTestId(fixture, 'sbp-col-setup-prev') as HTMLButtonElement;
+    const next = () => byTestId(fixture, 'sbp-col-setup-next') as HTMLButtonElement;
+
+    expect(prev().disabled).toBe(true);
+    next().click();
+    await settle(fixture);
+    expect(state.letters()).toBe('B');
+    expect(byTestId(fixture, 'sbp-col-setup')?.dataset['letters']).toBe('B');
+    next().click();
+    await settle(fixture);
+    expect(next().disabled).toBe(true);
+    prev().click();
+    await settle(fixture);
+    expect(state.letters()).toBe('B');
+
+    byTestId(fixture, 'sbp-col-setup-done')?.click();
+    expect(drawerRef.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the refusal of the server and draws the fields anew, so they show what the load holds', async () => {
+    const view = aColumnsView({ columns: [aLoadColumn('A', 'ref:2')], books: BOOKS });
+    const { fixture, state } = await render(view, 'A');
+    const before = byTestId(fixture, 'sbp-cols-what');
+
+    state.errors.set(['Так нельзя']);
+    state.redraw.set(1);
+    await settle(fixture);
+
+    expect(byTestId(fixture, 'sbp-col-setup-errors')?.tagName).toBe('SMT-ALERT');
+    expect(textOf(byTestId(fixture, 'sbp-col-setup-errors'))).toContain('Так нельзя');
+    expect(byTestId(fixture, 'sbp-cols-what')).not.toBe(before);
+  });
+});

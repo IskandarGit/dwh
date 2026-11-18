@@ -1,0 +1,49 @@
+@if (check(); as view) {
+  <div class="sbp-section__head">
+    <h3 class="sbp-section__title" data-testid="sbp-check-rejected-title">
+      {{ (pre() ? 'sbp.check.rejected.title_pre' : 'sbp.check.rejected.title_post') | t: { n: view.rejectedCount } }}
+    </h3>
+    <span class="sbp-spacer"></span>
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="download"
+      data-testid="sbp-check-download"
+      [smtLoading]="saving()"
+      [disabled]="disabled()"
+      (click)="download()"
+    >
+      {{ 'sbp.check.rejected.download' | t }}
+    </button>
+  </div>
+  <ui-local-table data-testid="sbp-check-rejected" [rows]="view.rejected" [config]="config()" />
+  @if (view.rejected.length < view.rejectedCount) {
+    <div class="sbp-row sbp-muted">
+      {{ 'sbp.check.rejected.first' | t: { n: view.rejected.length } }}
+      <button
+        smt-button
+        type="button"
+        smtVariant="ghost"
+        smtSize="sm"
+        smtIcon="expand_more"
+        data-testid="sbp-check-show-all"
+        [disabled]="disabled()"
+        (click)="showAll.emit()"
+      >
+        {{ 'sbp.check.rejected.show_all' | t: { n: view.rejectedCount } }}
+      </button>
+    </div>
+  }
+}
+
+<ng-template #rowCell let-row>
+  <span data-testid="sbp-check-rejected-row">{{ row.rowNo }}</span>
+</ng-template>
+<ng-template #keysCell let-row>
+  <span class="sbp-muted">{{ keysText(row.keys) }}</span>
+</ng-template>
+<ng-template #whyCell let-row>
+  <span class="sbp-wrap">{{ row.text }}</span>
+</ng-template>
