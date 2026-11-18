@@ -36,6 +36,7 @@ const column = (letters: string, role: string, more: Partial<SbpLoadColumn> = {}
   sibling: null,
   junk: null,
   kind: null,
+  measure: null,
   ...more,
 });
 
@@ -53,6 +54,8 @@ const view = (columns: SbpLoadColumn[], more: Partial<SbpColumnsView> = {}): Sbp
   books: [
     { id: 7, name: 'TEST', mainRole: '', rolesOn: true, roles: [{ id: 3, name: 'TEST 2' }], family: [7], kinds: [] },
   ],
+  measures: [],
+  measureOptions: [],
   ...more,
 });
 

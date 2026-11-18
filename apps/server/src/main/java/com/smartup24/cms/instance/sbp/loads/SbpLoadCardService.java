@@ -14,6 +14,9 @@ import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.StoredCounts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.MeasuresView;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures.Known;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures.MeasureLine;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -123,6 +126,9 @@ public class SbpLoadCardService {
      * @param hints the books a row of which fits the load: one row — the program will set it itself once a report
      *     asks for the book; two and more — a person chooses
      * @param books the books a key may be set in
+     * @param measures the measures of the load, in the order of its columns
+     * @param measureOptions the measures a column may count in: the ones the other loaded files have and the
+     *     ones the header of this load names
      */
     public record CardView(
             long loadId,
@@ -137,7 +143,9 @@ public class SbpLoadCardService {
             List<Hint> hints,
             List<BookRef> books,
             @Nullable Origin origin,
-            int formLoads)
+            int formLoads,
+            List<MeasureLine> measures,
+            List<Known> measureOptions)
             implements Revisioned {}
 
     public KeysetPage<Item> page(@Nullable Integer limit, @Nullable String cursor) {
@@ -233,6 +241,18 @@ public class SbpLoadCardService {
         return card(requireLoaded(id), books);
     }
 
+    /**
+     * Sets the measure the column with these letters counts in, and with it the columns of the load that count in
+     * the same measure: one of the measures the files have, or (an empty text) the one the header names. The change
+     * is made from the revision the load was read at.
+     */
+    public CardView setMeasure(
+            long id, @Nullable String letters, @Nullable String measure, long revision, long userId) {
+        requireLoaded(id);
+        columns.changeMeasure(id, letters, measure, revision, userId);
+        return card(requireLoaded(id), columns.books());
+    }
+
     /** The first rows of a book to choose a key from. */
     public KeyOptions keyOptions(long id, long bookId) {
         requireLoaded(id);
@@ -276,6 +296,7 @@ public class SbpLoadCardService {
         for (Column column : SbpCheck.loaded(stored)) {
             lines.add(line(column, books));
         }
+        MeasuresView measures = columns.measuresView(stored, load.id());
         Header header = load.header();
         Long formNo = load.formNo();
         int formLoads = formNo == null ? 1 : loads.formSizes(List.of(formNo)).getOrDefault(formNo, 1);
@@ -292,7 +313,9 @@ public class SbpLoadCardService {
                 hints,
                 refs,
                 origin(load),
-                formLoads);
+                formLoads,
+                measures.lines(),
+                measures.options());
     }
 
     private static ColumnLine line(Column column, SbpBooks books) {

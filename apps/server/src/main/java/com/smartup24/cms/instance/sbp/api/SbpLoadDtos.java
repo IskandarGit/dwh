@@ -97,6 +97,8 @@ public final class SbpLoadDtos {
      * @param unit a number: 1, 1000 or 1000000 — what one of the file stands for
      * @param kind a link by code: the key of the column of the book that holds the kind of code the values are
      *     written in; an empty text — the own code of the book
+     * @param measure a number or a number of a document: the measure the column counts in, one of the measures the
+     *     files have; an empty text — the one its header names
      */
     public record ColumnChange(
             @Nullable String letters,
@@ -107,12 +109,21 @@ public final class SbpLoadDtos {
             @Nullable Boolean req,
             @Nullable String fb,
             @Nullable Integer unit,
-            @Nullable String kind) {
+            @Nullable String kind,
+            @Nullable String measure) {
 
         ColumnEdit edit() {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind);
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure);
         }
     }
+
+    /**
+     * The measure a column of a loaded load counts in.
+     *
+     * @param letters the letters of the column
+     * @param measure one of the measures the files have; an empty text or left out — the one the header names
+     */
+    public record MeasureRequest(@Nullable String letters, @Nullable String measure) {}
 
     /**
      * What a person changed on the step "what every column holds".

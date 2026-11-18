@@ -67,6 +67,17 @@ describe('SbpReportTableComponent', () => {
     expect(byTestId(none.fixture, 'sbp-rpt-period')).toBeNull();
   });
 
+  it('writes under the name of the report by which way a field is reached when a file has several ways', async () => {
+    const { fixture } = await render();
+    expect(allByTestId(fixture, 'sbp-rpt-path').length).toBe(0);
+    TestBed.resetTestingModule();
+
+    const lines = ['Region — from column «Branch» → «Office» → Region', 'District — from column «District (052)»'];
+    const several = await render(aTable({ pathLines: lines }));
+    expect(allByTestId(several.fixture, 'sbp-rpt-path').map((line) => textOf(line))).toEqual(lines);
+    expect(allByTestId(several.fixture, 'sbp-rpt-path').every((line) => line.dataset['part'] === 'sub')).toBe(true);
+  });
+
   it('draws the head in one row when no cut lies on the columns', async () => {
     const table = aTable({ cols: [{ key: '__total', label: '', labels: [], sub: false }] });
     const { fixture } = await render(table, true, aSpec({ cols: [] }));

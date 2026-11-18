@@ -111,6 +111,8 @@ public final class SbpColumns {
      * @param fbSet a person chose {@code fb}
      * @param kind a link by code: the key of the column of the book that holds the kind of code the values are
      *     written in; null — the own code of the book
+     * @param measure a number or a number of a document: the measure a person chose for the column in place of the
+     *     one its header names, see {@link SbpMeasures}; null — as the header names it
      */
     public record Column(
             int index,
@@ -132,20 +134,55 @@ public final class SbpColumns {
             boolean fbSet,
             @Nullable Note sibling,
             @Nullable Note junk,
-            @Nullable String kind) {
+            @Nullable String kind,
+            @Nullable String measure) {
+
+        /** A column whose measure is the one its header names. */
+        public Column(
+                int index,
+                String letters,
+                String fileName,
+                String name,
+                List<String> examples,
+                String role,
+                boolean hidden,
+                @Nullable Formula formula,
+                @Nullable Note note,
+                List<String> formulaSheets,
+                @Nullable String by,
+                @Nullable Boolean req,
+                boolean reqSet,
+                int unit,
+                String fb,
+                boolean fbAuto,
+                boolean fbSet,
+                @Nullable Note sibling,
+                @Nullable Note junk,
+                @Nullable String kind) {
+            this(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null);
+        }
 
         /** The column as a person set it, without the values of the file shown as its examples. */
         public Column withoutExamples() {
             return new Column(
                     index, letters, fileName, name, List.of(), role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure);
         }
 
         /** The same column pointing elsewhere: at another book or role, by another kind of code. */
         public Column pointing(String role, @Nullable String kind) {
             return new Column(
                     index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure);
+        }
+
+        /** The same column with its measure as the header names it. */
+        public Column headerMeasured() {
+            return new Column(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null);
         }
 
         public boolean link() {
@@ -298,6 +335,7 @@ public final class SbpColumns {
         @Nullable Note sibling;
         @Nullable Note junk;
         @Nullable String kind;
+        @Nullable String measure;
 
         Col(int j, String fileName) {
             this.j = j;
@@ -326,6 +364,7 @@ public final class SbpColumns {
             sibling = stored.sibling();
             junk = stored.junk();
             kind = stored.kind();
+            measure = stored.measure();
         }
 
         boolean link() {
@@ -335,7 +374,7 @@ public final class SbpColumns {
         Column column() {
             return new Column(
                     j, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req, reqSet,
-                    unit, fb, fbAuto, fbSet, sibling, junk, kind);
+                    unit, fb, fbAuto, fbSet, sibling, junk, kind, measure);
         }
     }
 
@@ -453,6 +492,7 @@ public final class SbpColumns {
             col.reqSet = kept.reqSet();
             col.sibling = kept.sibling();
             col.kind = kept.kind();
+            col.measure = kept.measure();
         }
         return true;
     }

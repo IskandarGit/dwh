@@ -85,6 +85,29 @@ export interface SbpCardColumn {
   roleName?: string | null;
 }
 
+/**
+ * A measure of a sheet: its loaded columns of numbers, or of numbers of documents, whose header names one measure.
+ */
+export interface SbpMeasureLine {
+  /** The letters of the first of these columns: a change of the measure names the line by them. */
+  letters: string;
+  /** The measure the header names. */
+  header: string;
+  /** The measure the columns count in: the one of the header until a person chooses another. */
+  name: string;
+  /** It counts the different numbers of documents, not a sum of numbers. */
+  id: boolean;
+  columns: number;
+  /** No other loaded file has this measure, though they have measures of this kind. */
+  alone: boolean;
+}
+
+/** A measure a column may count in; `id` — it counts the different numbers of documents. */
+export interface SbpMeasureOption {
+  name: string;
+  id: boolean;
+}
+
 /** The card of a loaded load: what it holds and what the whole file belongs to. */
 export interface SbpLoadCard {
   loadId: number;
@@ -102,6 +125,10 @@ export interface SbpLoadCard {
   /** The books a key may be set in. */
   books: { id: number; name: string }[];
   formLoads: number;
+  /** The measures of the load, in the order of its columns. */
+  measures: SbpMeasureLine[];
+  /** The measures a column may count in: of the other loaded files and of the header of this load. */
+  measureOptions: SbpMeasureOption[];
 }
 
 /** A row of a reference book to choose as a key. */
@@ -222,6 +249,8 @@ export interface SbpLoadColumn {
   junk: SbpColumnNote | null;
   /** A link by code: the key of the kind of code of the book the values are written in; null — its own code. */
   kind: string | null;
+  /** A number or a number of a document: the measure a person chose; null — the one the header names. */
+  measure: string | null;
 }
 
 /** A row of totals: its number in Excel and why it is one. */
@@ -266,6 +295,10 @@ export interface SbpColumnsView {
   /** Columns that point at one book, or at books of one family, with no role. */
   conflicts: { books: number[]; letters: string[] }[];
   books: SbpBookOption[];
+  /** The measures of the sheet, in the order of its columns. */
+  measures: SbpMeasureLine[];
+  /** The measures a column may count in: of the loaded files and of the header of this sheet. */
+  measureOptions: SbpMeasureOption[];
 }
 
 /** What a person changed in a column; a field left out stays as it is. */
@@ -280,6 +313,8 @@ export interface SbpColumnChange {
   unit?: number;
   /** The key of a kind of code of the book; an empty text — the own code of the book. */
   kind?: string;
+  /** A measure of the files the column counts in; an empty text — the one its header names. */
+  measure?: string;
 }
 
 /** Why a row is not loaded. */
@@ -434,6 +469,14 @@ export class SbpLoadsApiService {
   /** Says that the whole file belongs to the row of the book with this code. */
   setKey(id: number, bookId: number, code: string): Observable<SbpLoadCard> {
     return this.api.put<SbpLoadCard>(`${LOADS}/${id}/keys/${bookId}`, { code }, this.from(id)).pipe(this.seen(id));
+  }
+
+  /**
+   * Says in which measure the column with these letters, and the columns of the load that count with it, count in
+   * reports: a measure of the files, or (an empty text) the one the header names.
+   */
+  setMeasure(id: number, letters: string, measure: string): Observable<SbpLoadCard> {
+    return this.api.put<SbpLoadCard>(`${LOADS}/${id}/measure`, { letters, measure }, this.from(id)).pipe(this.seen(id));
   }
 
   /** Takes the key of a book away; the program does not set it by itself again. */

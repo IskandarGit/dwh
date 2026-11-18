@@ -75,6 +75,8 @@ public final class SbpReportViews {
      *     null — no entry has a period
      * @param lastPeriod the latest one, written the same way
      * @param periodLine the line under the name of the report: its periods in words, and that it is a running total
+     * @param pathLines the lines under it: for every cut a file of the report has more than one way to, the cut and
+     *     the way taken
      * @param usedFileRows how many rows of the files are in the report
      * @param loadedFileRows how many rows of the files are loaded
      */
@@ -91,6 +93,7 @@ public final class SbpReportViews {
             @Nullable String firstPeriod,
             @Nullable String lastPeriod,
             String periodLine,
+            List<String> pathLines,
             List<String> warnings,
             int usedFileRows,
             int loadedFileRows) {}

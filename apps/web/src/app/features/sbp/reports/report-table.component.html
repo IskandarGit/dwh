@@ -34,6 +34,17 @@
             {{ period }}
           </p>
         }
+        @for (line of counted()?.pathLines ?? []; track line) {
+          <p
+            class="sbp-rpt-report__period"
+            data-testid="sbp-rpt-path"
+            data-part="sub"
+            [class.sbp-rpt-report__picked]="marks().sub"
+            [style]="paint().sub"
+          >
+            {{ line }}
+          </p>
+        }
       }
     </div>
     <button

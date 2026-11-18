@@ -16,6 +16,8 @@ import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Full;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures.Known;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures.MeasureLine;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Prepared;
@@ -64,6 +66,7 @@ public class SbpLoadColumnsService {
 
     private static final int SHEETS_KEPT = 3;
     private static final int SHEETS_KEPT_MINUTES = 10;
+    private static final int PAGE = 500;
 
     private final SbpLoadRepository loads;
     private final SbpLoadService files;
@@ -130,6 +133,9 @@ public class SbpLoadColumnsService {
      * @param cut the cut that is loaded, from 1; 0 — the sheet has no cuts
      * @param revision the revision of the load: a change of the columns names it
      * @param empty for a link column, by its letters: how many of the rows that are loaded have an empty cell in it
+     * @param measures the measures of the sheet: what its columns of numbers and of numbers of documents count in
+     * @param measureOptions the measures a column may count in: the ones the loaded files have, the newest file
+     *     first, and the ones the header of this sheet names
      */
     public record ColumnsView(
             long loadId,
@@ -142,10 +148,26 @@ public class SbpLoadColumnsService {
             int cut,
             Map<String, Integer> empty,
             List<Conflict> conflicts,
-            List<BookOption> books)
+            List<BookOption> books,
+            List<MeasureLine> measures,
+            List<Known> measureOptions)
             implements Revisioned {}
 
-    /** What a person changed in a column; a null field is left as it is. */
+    /**
+     * The measures of a sheet and the ones its columns may count in.
+     *
+     * @param lines the measures of the sheet, in the order of its columns
+     * @param options the measures the other loaded files have, the newest file first, and after them the ones the
+     *     header of the sheet names
+     */
+    public record MeasuresView(List<MeasureLine> lines, List<Known> options) {}
+
+    /**
+     * What a person changed in a column; a null field is left as it is.
+     *
+     * @param measure the measure the column counts in: one of the measures the files have; an empty text — the
+     *     one its header names. The columns of the sheet that count in the same measure go with it
+     */
     public record ColumnEdit(
             @Nullable String letters,
             @Nullable String name,
@@ -155,7 +177,8 @@ public class SbpLoadColumnsService {
             @Nullable Boolean req,
             @Nullable String fb,
             @Nullable Integer unit,
-            @Nullable String kind) {}
+            @Nullable String kind,
+            @Nullable String measure) {}
 
     public record Edit(@Nullable Integer cut, @Nullable List<ColumnEdit> columns) {}
 
@@ -166,7 +189,9 @@ public class SbpLoadColumnsService {
             SbpBooks books = books();
             List<Column> stored = load.columns();
             List<Column> columns = known(load, sheet, books);
-            return view(load.id(), load.revision(), stored != null, columns, load.cut(), sheet, books);
+            return view(
+                    load.id(), load.revision(), stored != null, columns, load.cut(), sheet, books,
+                    measuresView(columns, id));
         });
     }
 
@@ -176,9 +201,11 @@ public class SbpLoadColumnsService {
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
             SbpBooks books = books();
-            List<Col> cols = SbpColumns.working(known(load, sheet, books));
+            List<Column> before = known(load, sheet, books);
+            List<Col> cols = SbpColumns.working(before);
+            List<Known> offered = measuresView(before, id).options();
             for (ColumnEdit change : edit.columns() == null ? List.<ColumnEdit>of() : edit.columns()) {
-                apply(change, cols, books);
+                apply(change, cols, books, offered);
             }
             List<Column> columns =
                     SbpColumns.settle(cols.stream().map(Col::column).toList(), sheet, books);
@@ -189,8 +216,60 @@ public class SbpLoadColumnsService {
             }
             inTransaction(
                     userId, actor -> SbpLoadErrors.saved(loads.markup(id, columns, cut, revision, actor.name())));
-            return view(id, revision + 1, true, columns, cut, sheet, books);
+            return view(id, revision + 1, true, columns, cut, sheet, books, measuresView(columns, id));
         });
+    }
+
+    /**
+     * Sets the measure a column of a loaded load counts in: one of the measures the files have, or (an empty text)
+     * the one its header names. The rows of the load stay as they are: reports read the measure of a column anew.
+     * A file with the same header gets the same measure. The change is made from the revision the load was read at.
+     */
+    public void changeMeasure(long id, @Nullable String letters, @Nullable String measure, long revision, long userId) {
+        Load load = files.require(id);
+        if (load.draft()) {
+            throw SbpLoadErrors.notLoaded();
+        }
+        List<Column> stored = load.columns() == null ? List.<Column>of() : load.columns();
+        List<Col> cols = SbpColumns.working(stored);
+        String wanted = letters == null ? "" : letters.strip();
+        Col col = cols.stream()
+                .filter(one -> one.letters.equals(wanted))
+                .findFirst()
+                .orElseThrow(() -> SbpLoadErrors.columnUnknown(wanted));
+        setMeasure(col, measure == null ? "" : measure, cols, measuresView(stored, id).options());
+        List<Column> columns = cols.stream().map(Col::column).toList();
+        inTransaction(userId, actor -> {
+            SbpLoadErrors.saved(loads.remark(id, columns, revision, actor.name()));
+            forms.remember(columns, actor.name());
+        });
+    }
+
+    /**
+     * The measures of the columns of a load and the ones they may count in.
+     *
+     * @param loadId the load the columns are of: its own measures are not "of the other files"
+     */
+    public MeasuresView measuresView(List<Column> columns, long loadId) {
+        List<List<Column>> others = new ArrayList<>();
+        Long before = null;
+        while (true) {
+            List<Load> page = loads.page(before, PAGE);
+            for (Load load : page) {
+                List<Column> stored = load.columns();
+                if (!load.draft() && stored != null && load.id() != loadId) {
+                    others.add(stored);
+                }
+            }
+            if (page.size() < PAGE) {
+                break;
+            }
+            before = page.getLast().id();
+        }
+        List<Known> elsewhere = SbpMeasures.known(others);
+        List<List<Column>> all = new ArrayList<>(others);
+        all.add(columns.stream().map(Column::headerMeasured).toList());
+        return new MeasuresView(SbpMeasures.lines(columns, elsewhere), SbpMeasures.known(all));
     }
 
     /** Forgets what a person changed: back to the guess of the program. */
@@ -271,7 +350,7 @@ public class SbpLoadColumnsService {
         return texts;
     }
 
-    private static void apply(ColumnEdit change, List<Col> cols, SbpBooks books) {
+    private static void apply(ColumnEdit change, List<Col> cols, SbpBooks books, List<Known> offered) {
         String letters = change.letters() == null ? "" : change.letters().strip();
         Col col = cols.stream()
                 .filter(one -> one.letters.equals(letters))
@@ -300,6 +379,42 @@ public class SbpLoadColumnsService {
             }
             col.unit = unit;
         }
+        String measure = change.measure();
+        if (measure != null) {
+            setMeasure(col, measure, cols, offered);
+        }
+    }
+
+    /**
+     * Sets the measure of a column: one of the offered ones of its kind, or (an empty text) the one its header
+     * names. The loaded columns of the sheet that count in the same measure as this one go with it: the months of
+     * one plan are one measure, and a person says so once.
+     */
+    static void setMeasure(Col col, String measure, List<Col> cols, List<Known> offered) {
+        if (col.hidden || !SbpMeasures.measuredRole(col.role)) {
+            throw SbpLoadErrors.columnSettingInvalid(col.letters);
+        }
+        boolean id = col.role.equals(SbpColumns.ROLE_ID);
+        String wanted = SbpMeasures.key(SbpSheet.clean(measure));
+        String chosen = wanted.isEmpty()
+                ? null
+                : offered.stream()
+                        .filter(one -> one.id() == id && SbpMeasures.key(one.name()).equals(wanted))
+                        .map(Known::name)
+                        .findFirst()
+                        .orElseThrow(() -> SbpLoadErrors.columnSettingInvalid(col.letters));
+        String now = SbpMeasures.key(SbpMeasures.name(col.measure, col.name, col.role));
+        for (Col one : cols) {
+            boolean together = !one.hidden
+                    && one.role.equals(col.role)
+                    && SbpMeasures.key(SbpMeasures.name(one.measure, one.name, one.role)).equals(now);
+            if (!together) {
+                continue;
+            }
+            boolean asHeader =
+                    chosen == null || SbpMeasures.key(SbpMeasures.headerName(one.name, one.role)).equals(wanted);
+            one.measure = asHeader ? null : chosen;
+        }
     }
 
     /** A column that turns to another book loses the settings found for the old one. */
@@ -324,6 +439,8 @@ public class SbpLoadColumnsService {
             }
         }
         col.role = role;
+        // A measure was chosen for a number or a number of a document: another kind of column does not keep it.
+        col.measure = null;
     }
 
     private static boolean roleOfFamily(Target target, SbpBooks books) {
@@ -394,7 +511,8 @@ public class SbpLoadColumnsService {
             List<Column> columns,
             @Nullable Integer chosen,
             Sheet sheet,
-            SbpBooks books) {
+            SbpBooks books,
+            MeasuresView measures) {
         Prepared prepared = SbpTotals.prepare(columns, sheet);
         int cuts = prepared.cuts().size();
         int cut = cuts == 0 ? 0 : Math.min(Math.max(1, chosen == null ? 1 : chosen), cuts);
@@ -422,7 +540,9 @@ public class SbpLoadColumnsService {
                 cut,
                 empty,
                 conflicts(columns, books),
-                options(books));
+                options(books),
+                measures.lines(),
+                measures.options());
     }
 
     static List<Conflict> conflicts(List<Column> columns, SbpBooks books) {

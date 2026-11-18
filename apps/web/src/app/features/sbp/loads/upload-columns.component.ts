@@ -40,6 +40,8 @@ import {
   targetOf,
   withBookRole,
 } from './sbp-columns';
+import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
+import { measuresMatter } from './sbp-measures';
 
 /** The start of the choice "by a kind of code" in the select "how to look for": the key of the kind follows. */
 const KIND = 'kind:';
@@ -61,6 +63,7 @@ const KIND = 'kind:';
     SMTInputComponent,
     SMTSelectComponent,
     SMTTagComponent,
+    SbpMeasuresComponent,
   ],
   templateUrl: './upload-columns.component.html',
   styleUrl: '../sbp.css',
@@ -94,6 +97,11 @@ export class SbpUploadColumnsComponent {
   protected readonly allMarked = computed(() => {
     const shown = this.shown();
     return shown.length > 0 && shown.every((column) => this.marked().has(column.letters));
+  });
+  /** The measures are shown when a person has something to choose or to know of them. */
+  protected readonly measuresShown = computed(() => {
+    const view = this.view();
+    return !!view && measuresMatter(view.measures, view.measureOptions);
   });
   protected readonly markedLetters = computed(() =>
     (this.view()?.columns ?? [])
@@ -284,6 +292,10 @@ export class SbpUploadColumnsComponent {
 
   protected onUnit(column: SbpLoadColumn, unit: number | null): void {
     if (unit !== null && unit !== column.unit) this.change([{ letters: column.letters, unit }]);
+  }
+
+  protected onMeasure(pick: SbpMeasurePick): void {
+    this.change([{ letters: pick.letters, measure: pick.measure }]);
   }
 
   protected onCut(part: number | null): void {

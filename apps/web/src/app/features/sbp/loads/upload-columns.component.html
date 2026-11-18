@@ -330,6 +330,19 @@
     </div>
   </div>
 
+  @if (measuresShown()) {
+    <div data-testid="sbp-cols-measures">
+      <strong>{{ 'sbp.measures.title' | t }}</strong>
+      <p class="sbp-muted">{{ 'sbp.measures.hint' | t }}</p>
+      <app-sbp-measures
+        [lines]="sheet.measures"
+        [options]="sheet.measureOptions"
+        [disabled]="busy()"
+        (pick)="onMeasure($event)"
+      />
+    </div>
+  }
+
   @for (conflict of sheet.conflicts; track conflict.letters.join()) {
     <smt-alert smtTone="warning" data-testid="sbp-cols-conflict">
       {{ 'sbp.cols.conflict' | t: { cols: conflict.letters.join(', '), books: bookNames(conflict.books) } }}

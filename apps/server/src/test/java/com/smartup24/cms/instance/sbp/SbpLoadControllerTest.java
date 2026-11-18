@@ -45,6 +45,7 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
 
     private static final String BASE = "/api/v1/sbp/loads";
     private static final String REFS = "/api/v1/sbp/refs";
+    private static final String REPORTS = "/api/v1/sbp/reports";
     private static final String PASSWORD = "StrongPassword2026!";
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final String MAIN = "TEST свод";
@@ -907,6 +908,142 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
     }
 
     @Test
+    @DisplayName("один показатель под разными названиями: выбор при загрузке и у загруженного файла, память формы, отчёт складывает оба файла")
+    void measureOfAnotherName() throws Exception {
+        Session admin = login(adminLogin);
+        Session reader = login(readerLogin);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String plan = "режа " + suffix;
+        String sum = "сумма " + suffix;
+        String volume = "хажм " + suffix;
+        long branches = book(admin, "Бўлим (TEST " + suffix + ")");
+        row(admin, branches, "F1", "TEST филиал 1");
+        row(admin, branches, "F2", "TEST филиал 2");
+        List<Map<String, Object>> marked = List.of(
+                Map.of("letters", "B", "role", "ref:" + branches, "by", "name"),
+                Map.of("letters", "C", "role", "num"),
+                Map.of("letters", "D", "role", "num"));
+
+        byte[] planFile = workbook("Кўрсаткич " + suffix, plan, volume);
+        long first = ((Number) read(upload(admin, "TEST режа " + suffix + ".xlsx", planFile), "$.id")).longValue();
+        String firstUrl = BASE + "/" + first;
+        var firstColumns = send(admin, put(firstUrl + "/columns"), Map.of("columns", marked));
+        assertThat(firstColumns.getStatus()).as(firstColumns.getContentAsString()).isEqualTo(200);
+        assertThat((List<String>) read(firstColumns, "$.measures[*].header")).containsExactly(plan, volume);
+        assertRefused(
+                send(admin, put(firstUrl + "/measure"), Map.of("letters", "C", "measure", "")),
+                "error.sbp.load_not_loaded");
+        assertThat(send(admin, post(firstUrl + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+
+        byte[] sumFile = workbook("Кўрсаткич " + suffix, sum, volume);
+        long second = ((Number) read(upload(admin, "TEST сумма " + suffix + ".xlsx", sumFile), "$.id")).longValue();
+        String secondUrl = BASE + "/" + second;
+        var guessed = send(admin, put(secondUrl + "/columns"), Map.of("columns", marked));
+        assertThat(guessed.getStatus()).as(guessed.getContentAsString()).isEqualTo(200);
+        String line = "$.measures[?(@.letters == 'C')]";
+        assertThat((List<String>) read(guessed, "$.measures[*].header")).containsExactly(sum, volume);
+        assertThat((List<Boolean>) read(guessed, line + ".alone"))
+                .as("no loaded file has a measure of this name, though they have measures: the screen says so")
+                .containsExactly(true);
+        assertThat((List<Boolean>) read(guessed, "$.measures[?(@.letters == 'D')].alone"))
+                .as("the loaded file has the measure of this name")
+                .containsExactly(false);
+        assertThat((List<String>) read(guessed, "$.measureOptions[*].name")).contains(plan, volume, sum);
+
+        var chosen = send(admin, put(secondUrl + "/columns"), Map.of("columns", List.of(
+                Map.of("letters", "C", "measure", "  " + plan.toUpperCase(Locale.ROOT)))));
+        assertThat(chosen.getStatus()).as(chosen.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(chosen, "$.columns[2].measure"))
+                .as("the measure is kept as the files spell it")
+                .isEqualTo(plan);
+        assertThat((List<String>) read(chosen, line + ".name")).containsExactly(plan);
+        assertThat((List<String>) read(chosen, line + ".header")).containsExactly(sum);
+        assertThat((List<Boolean>) read(chosen, line + ".alone")).containsExactly(false);
+        assertRefused(
+                send(admin, put(secondUrl + "/columns"), Map.of("columns", List.of(
+                        Map.of("letters", "C", "measure", "нет такого " + suffix)))),
+                "error.sbp.load_column_setting_invalid");
+        assertRefused(
+                send(admin, put(secondUrl + "/columns"), Map.of("columns", List.of(
+                        Map.of("letters", "E", "measure", plan)))),
+                "error.sbp.load_column_setting_invalid");
+        var asText = send(admin, put(secondUrl + "/columns"), Map.of("columns", List.of(
+                Map.of("letters", "C", "role", "text"))));
+        assertThat(asText.getStatus()).as(asText.getContentAsString()).isEqualTo(200);
+        var asNumber = send(admin, put(secondUrl + "/columns"), Map.of("columns", List.of(
+                Map.of("letters", "C", "role", "num"))));
+        assertThat((List<String>) read(asNumber, line + ".name"))
+                .as("a column that was turned into a text and back counts in the measure of its header again")
+                .containsExactly(sum);
+        var again = send(admin, put(secondUrl + "/columns"), Map.of("columns", List.of(
+                Map.of("letters", "C", "measure", plan))));
+        assertThat(again.getStatus()).as(again.getContentAsString()).isEqualTo(200);
+        assertThat(send(admin, post(secondUrl + "/load?lang=ru"), null).getStatus()).isEqualTo(200);
+
+        assertThat(totalOf(admin, branches, plan))
+                .as("the numbers of both files stand under one measure: 10 + 20 of each; the third row is the total of a file")
+                .isEqualTo(60.0);
+        assertThat(measuresOfReports(admin)).contains(plan).doesNotContain(sum);
+
+        var card = sendGet(admin, secondUrl + "/card");
+        assertThat((List<String>) read(card, line + ".name")).containsExactly(plan);
+        assertThat((List<String>) read(card, "$.measureOptions[*].name")).contains(plan, volume, sum);
+        assertThat(send(reader, put(secondUrl + "/measure"), Map.of("letters", "C", "measure", "")).getStatus())
+                .as("a reader does not change measures")
+                .isEqualTo(403);
+        var back = send(admin, put(secondUrl + "/measure"), Map.of("letters", "C", "measure", ""));
+        assertThat(back.getStatus()).as(back.getContentAsString()).isEqualTo(200);
+        assertThat((List<String>) read(back, line + ".name")).containsExactly(sum);
+        assertThat((List<Boolean>) read(back, line + ".alone")).containsExactly(true);
+        assertThat(totalOf(admin, branches, plan))
+                .as("the measure of a loaded file is changed without loading it anew, and reports see it at once")
+                .isEqualTo(30.0);
+        assertThat(measuresOfReports(admin)).contains(plan, sum);
+        assertRefused(
+                send(admin, put(secondUrl + "/measure"), Map.of("letters", "ZZ", "measure", plan)),
+                "error.sbp.load_column_unknown");
+        assertThat(send(admin, plainPut(secondUrl + "/measure", 0), Map.of("letters", "C", "measure", plan))
+                        .getStatus())
+                .as("a change from a revision the load has left is refused")
+                .isEqualTo(409);
+        var set = send(admin, put(secondUrl + "/measure"), Map.of("letters", "C", "measure", plan));
+        assertThat(set.getStatus()).as(set.getContentAsString()).isEqualTo(200);
+        assertThat(totalOf(admin, branches, plan)).isEqualTo(60.0);
+
+        long third = ((Number) read(upload(admin, "TEST сумма ещё " + suffix + ".xlsx", sumFile), "$.id")).longValue();
+        assertThat((String) read(sendGet(admin, BASE + "/" + third + "/columns"), "$.columns[2].measure"))
+                .as("a file with the same header gets the measure chosen for the loaded one")
+                .isEqualTo(plan);
+
+        assertThat(send(admin, delete(BASE + "/" + third), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(secondUrl), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(firstUrl), null).getStatus()).isEqualTo(204);
+    }
+
+    /** The total of a measure in a report by the rows of a book and the months. */
+    private double totalOf(Session s, long bookId, String measure) throws Exception {
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("rows", List.of(Map.of("t", "level", "dim", String.valueOf(bookId))));
+        spec.put("cols", List.of(Map.of("t", "period")));
+        spec.put("values", List.of(Map.of("t", "measure", "name", measure, "agg", "sum", "div", 1)));
+        spec.put("filters", List.of());
+        spec.put("levels", Map.of());
+        spec.put("periodKind", "month");
+        spec.put("subRows", true);
+        spec.put("subCols", true);
+        var counted = send(s, post(REPORTS + "/screen?lang=ru"), Map.of("spec", spec));
+        assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
+        List<Number> total = read(counted, "$.table.lines[0].cells[1]");
+        return total.getFirst().doubleValue();
+    }
+
+    private List<String> measuresOfReports(Session s) throws Exception {
+        var empty = send(s, post(REPORTS + "/screen?lang=ru"), Map.of());
+        assertThat(empty.getStatus()).as(empty.getContentAsString()).isEqualTo(200);
+        return read(empty, "$.fields[?(@.t == 'measure')].name");
+    }
+
+    @Test
     @DisplayName("мусор в запросе: пустой элемент в колонках, замена и новый период сразу, имя файла с папками")
     void oddRequests() throws Exception {
         Session admin = login(adminLogin);
@@ -989,6 +1126,11 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
 
     /** The TEST workbook; {@code measure} names the two number columns, so a test may have a header of its own. */
     private static byte[] workbook(String measure) throws Exception {
+        return workbook(measure, "сони", "суммаси");
+    }
+
+    /** The TEST workbook whose two number columns are named on the lower floor of the header as given. */
+    private static byte[] workbook(String measure, String count, String amount) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Workbook book = new Workbook(out, "sbp-test", "1.0");
         Worksheet main = book.newWorksheet(MAIN);
@@ -998,8 +1140,8 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         main.value(2, 1, "Филиал");
         main.value(2, 2, measure);
         main.value(2, 4, "Сана");
-        main.value(3, 2, "сони");
-        main.value(3, 3, "суммаси");
+        main.value(3, 2, count);
+        main.value(3, 3, amount);
         main.range(2, 0, 3, 0).merge();
         main.range(2, 1, 3, 1).merge();
         main.range(2, 2, 2, 3).merge();

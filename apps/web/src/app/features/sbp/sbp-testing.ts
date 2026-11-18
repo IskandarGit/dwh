@@ -97,6 +97,8 @@ export function aCard(patch: Partial<SbpLoadCard> = {}): SbpLoadCard {
       { id: 4, name: 'District' },
     ],
     formLoads: 1,
+    measures: [],
+    measureOptions: [],
     ...patch,
   };
 }
@@ -121,6 +123,7 @@ export function aLoadColumn(letters: string, role: string, patch: Partial<SbpLoa
     sibling: null,
     junk: null,
     kind: null,
+    measure: null,
     ...patch,
   };
 }
@@ -138,6 +141,8 @@ export function aColumnsView(patch: Partial<SbpColumnsView> = {}): SbpColumnsVie
     empty: {},
     conflicts: [],
     books: [{ id: 1, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [1], kinds: [] }],
+    measures: [],
+    measureOptions: [],
     ...patch,
   };
 }

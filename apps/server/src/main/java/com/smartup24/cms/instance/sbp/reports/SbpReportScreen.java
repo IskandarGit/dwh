@@ -438,6 +438,7 @@ final class SbpReportScreen {
                 result.firstPeriod(),
                 result.lastPeriod(),
                 result.periodLine(),
+                result.pathLines(),
                 result.warnings(),
                 result.usedFileRows(),
                 result.loadedFileRows());

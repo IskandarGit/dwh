@@ -140,6 +140,8 @@ export interface SbpTableView {
   lastPeriod?: string | null;
   /** The line under the name of the report: its periods in words, and that it is a running total. */
   periodLine: string;
+  /** The lines under it: for every cut a file of the report has more than one way to, the cut and the way taken. */
+  pathLines: string[];
   warnings: string[];
   usedFileRows: number;
   loadedFileRows: number;
