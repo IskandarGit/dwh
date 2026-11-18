@@ -10,6 +10,7 @@ import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.HeaderRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.KeyRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadItem;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadResponse;
+import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.MeasureRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.PeriodRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.SheetRequest;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService;
@@ -293,6 +294,21 @@ public class SbpLoadController {
             @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
         return ResponseEntity.ok(
                 cards.clearKey(id, bookId, Revisions.required(ifMatch), SbpRefController.userId()));
+    }
+
+    @Operation(
+            summary = "Set the measure of a column of a loaded data load",
+            description = "Says in which measure a column of numbers, or of numbers of documents, counts in "
+                    + "reports: one of the measures the loaded files have, or the one its header names. The columns "
+                    + "of the load that count in the same measure go with it. The rows of the load are not touched.")
+    @PutMapping("/{id}/measure")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<CardView> setMeasure(
+            @PathVariable long id,
+            @RequestBody MeasureRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(cards.setMeasure(
+                id, request.letters(), request.measure(), Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(summary = "Remove a data load", description = "Removes a load with its rows and, while it is a draft, its file.")

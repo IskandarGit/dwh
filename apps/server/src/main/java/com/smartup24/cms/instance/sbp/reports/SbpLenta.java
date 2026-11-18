@@ -12,6 +12,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures;
 import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Row;
@@ -36,7 +37,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The ribbon of values every report is counted from: each number of each loaded row of each load is one entry —
  * the load, the row of the file, the keys of the row (the rows of the reference books its link columns point at),
- * the period named by the header, the name of the measure (the lowest floor of the header) and the number itself.
+ * the period named by the header, the name of the measure (the one a person chose for the column, else the lowest
+ * floor of the header, see {@link SbpMeasures}) and the number itself.
  * A column of document numbers gives an entry per row with the number as a text: reports count the different ones.
  * The rows of totals, the rows of the other cuts and the rows the check refuses are not in the ribbon: the very
  * rules the counts of a load go by. Files of one form shadow each other by periods: the newer one takes the place
@@ -48,14 +50,9 @@ final class SbpLenta {
     static final String NONE_KEY = "__none";
 
     private static final Pattern YEAR = Pattern.compile("(^|\\D)(20\\d\\d)(?!\\d)");
-    private static final Pattern QUARTER = SbpReportBridge.pattern("quarter", true);
-    private static final List<Pattern> MONTHS = months();
-    private static final Pattern OF_WHICH = ofWhich();
     private static final Pattern DAY = Pattern.compile("(\\d{2})\\.(\\d{2})\\.(\\d{4})");
     private static final Pattern DAY_TEXT = Pattern.compile("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})");
     private static final Pattern MONTH_TEXT = Pattern.compile("^(\\d{4})-(\\d{2})");
-    private static final Map<String, Integer> ROMAN = Map.of("i", 1, "ii", 2, "iii", 3, "iv", 4);
-    private static final Map<String, String> WORDS = words();
     private static final double EXCEL_EPOCH_DAY = 25569;
     private static final double LAST_EXCEL_DAY = 2958466;
     private static final double MILLIS_IN_DAY = 86_400_000d;
@@ -285,10 +282,10 @@ final class SbpLenta {
                 dateCols.add(at);
                 info.dateCols.add(new DateCol(column.letters(), column.name()));
             } else if (role.equals(SbpColumns.ROLE_NUM)) {
-                String name = canonName(canon, measureName(column.name(), role));
+                String name = canonName(canon, SbpMeasures.name(column));
                 numCols.add(new NumCol(column, at, headerPeriod(column.name(), info.year), name));
             } else if (role.equals(SbpColumns.ROLE_ID)) {
-                idCols.add(new NumCol(column, at, null, canonName(canon, measureName(column.name(), role))));
+                idCols.add(new NumCol(column, at, null, canonName(canon, SbpMeasures.name(column))));
             }
         }
         for (NumCol col : numCols) {
@@ -460,30 +457,11 @@ final class SbpLenta {
 
     /** The month a floor names, from 1; null — none, or two at once ("January–June"). */
     static @Nullable Integer monthOf(String floor) {
-        Integer found = null;
-        for (int month = 0; month < MONTHS.size(); month++) {
-            if (MONTHS.get(month).matcher(floor).find()) {
-                if (found != null) {
-                    return null;
-                }
-                found = month + 1;
-            }
-        }
-        return found;
+        return SbpMeasures.monthOf(floor);
     }
 
     static @Nullable Integer quarterOf(String floor) {
-        Matcher quarter = QUARTER.matcher(floor);
-        if (!quarter.find()) {
-            return null;
-        }
-        String sign = SbpReportBridge.lower(quarter.group(2));
-        Integer roman = ROMAN.get(sign);
-        if (roman != null) {
-            return roman;
-        }
-        int number = Integer.parseInt(sign);
-        return number == 0 ? null : number;
+        return SbpMeasures.quarterOf(floor);
     }
 
     /**
@@ -518,42 +496,9 @@ final class SbpLenta {
         return month != null ? new Period(of, month, 0) : new Period(of, 0, quarter);
     }
 
-    private static boolean periodFloor(String floor) {
-        String text = SbpReportBridge.lower(floor);
-        if (quarterOf(text) != null) {
-            return true;
-        }
-        for (Pattern month : MONTHS) {
-            if (month.matcher(text).find()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** The name of a measure: the lowest floor of the header that is neither a period nor "of which". */
-    static String measureName(String columnName, String role) {
-        List<String> floors = new ArrayList<>();
-        for (String floor : SbpReportBridge.floors(columnName)) {
-            String trimmed = SbpReportBridge.trim(floor);
-            if (!trimmed.isEmpty()) {
-                floors.add(trimmed);
-            }
-        }
-        for (int at = floors.size() - 1; at >= 0; at--) {
-            String floor = floors.get(at);
-            if (periodFloor(floor) || OF_WHICH.matcher(SbpReportBridge.lower(floor)).find()) {
-                continue;
-            }
-            return floor;
-        }
-        return WORDS.getOrDefault("measure." + role, role);
-    }
-
     /** "Number of loans" and "number of loans" of two files are one measure: the first spelling met names it. */
     private static String canonName(Map<String, String> canon, String name) {
-        String key = SbpReportBridge.trim(SbpReportBridge.lower(name).replaceAll("\\s+", " "));
-        return canon.computeIfAbsent(key, missing -> name);
+        return canon.computeIfAbsent(SbpMeasures.key(name), missing -> name);
     }
 
     /** The month of a value of a date column: a date, a day number of Excel, a text date, a month number. */
@@ -595,33 +540,5 @@ final class SbpLenta {
 
     static String pad2(int number) {
         return number < 10 ? "0" + number : String.valueOf(number);
-    }
-
-    private static List<Pattern> months() {
-        List<Pattern> months = new ArrayList<>();
-        for (int month = 1; month <= MONTHS_IN_YEAR; month++) {
-            months.add(SbpReportBridge.pattern("month." + month, false));
-        }
-        return List.copyOf(months);
-    }
-
-    private static Pattern ofWhich() {
-        String words = SbpReportBridge.resourceLines("/sbp/of-which-words.txt").stream()
-                .map(word -> Pattern.quote(SbpReportBridge.lower(word)))
-                .collect(Collectors.joining("|"));
-        return Pattern.compile("^(" + words + ")(?!\\p{L})");
-    }
-
-    /** The words of {@code report-words.txt}: a line is {@code key=value}. */
-    private static Map<String, String> words() {
-        Map<String, String> words = new HashMap<>();
-        for (String line : SbpReportBridge.resourceLines("/sbp/report-words.txt")) {
-            int split = line.indexOf('=');
-            if (split < 1) {
-                throw new IllegalStateException("A line of report-words.txt is not <key>=<value>: " + line);
-            }
-            words.put(line.substring(0, split), line.substring(split + 1));
-        }
-        return Map.copyOf(words);
     }
 }

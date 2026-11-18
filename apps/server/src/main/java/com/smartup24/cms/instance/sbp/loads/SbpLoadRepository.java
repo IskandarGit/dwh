@@ -217,6 +217,24 @@ public class SbpLoadRepository {
     }
 
     /**
+     * Keeps what the columns of a loaded load hold after a person changed how reports read them; the rows are not
+     * touched. The change is made only from the revision: 0 — the load is a draft or has moved on.
+     */
+    public int remark(long id, List<Column> columns, long revision, String actor) {
+        return jdbc.sql("""
+                        update sbp_loads
+                        set columns = cast(:columns as jsonb), modified_at = now(), modified_by = :actor,
+                            lock_version = lock_version + 1
+                        where id = :id and status = 'loaded' and lock_version = :revision
+                        """)
+                .param("id", id)
+                .param("revision", revision)
+                .param("columns", json.write(columns))
+                .param("actor", actor)
+                .update();
+    }
+
+    /**
      * Keeps where the period of the rows comes from, as a person chose it; null — as the program chooses. The change
      * is made only from the revision: 0 — the load has moved on.
      */

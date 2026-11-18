@@ -104,6 +104,7 @@ export function aTable(patch: Partial<SbpTableView> = {}): SbpTableView {
     firstPeriod: '2026-01',
     lastPeriod: '2026-01',
     periodLine: 'January 2026',
+    pathLines: [],
     warnings: [],
     usedFileRows: 12,
     loadedFileRows: 20,

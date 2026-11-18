@@ -699,6 +699,42 @@ class SbpReportEngineTest {
         assertThat(read.columns().getFirst().name()).isEqualTo("Отделение (TEST)");
     }
 
+    @Test
+    @DisplayName("под названием отчёта сказано, каким путём взято поле, когда у файла к нему несколько путей; путь один — строки нет; в Excel она тоже есть")
+    void headSaysTheWayAFileWithSeveralWaysGoes() throws Exception {
+        Spec spec = spec(List.of(level(DIM_BANK)), List.of(period()), List.of(measure(PLAN_MEASURE)), List.of());
+        assertThat(build(List.of(plan, fact), spec).pathLines())
+                .as("every file has one way to the bank: nothing to tell apart")
+                .isEmpty();
+
+        // The same plan with the whole file tied to a bank: two ways to the bank, the column and the tie.
+        Loaded keyed = SbpReportFixtures.load(
+                PLAN,
+                plan.source().load().fileName(),
+                "План",
+                new Header(0, 1, 0),
+                new SbpReportFixtures.Read(plan.source().load().columns(), plan.rows()),
+                Instant.parse("2026-03-01T10:00:00Z"),
+                PLAN,
+                null,
+                List.of(new Key(PLAN, BANK, "B2", null)),
+                books);
+        Result result = build(List.of(keyed, fact), spec);
+
+        assertThat(result.pathLines())
+                .as("the file with one way is not named; the file with two is, by the way it goes")
+                .hasSize(1);
+        assertThat(result.pathLines().getFirst()).startsWith("Банк (TEST) — ").contains("TEST банк Бета");
+        assertThat(labels(result)).as("the tie is the way taken: the whole plan is of one bank").contains("TEST банк Бета");
+
+        SbpReportLook look = SbpReportService.look(result, SbpReportSpec.clean(spec), TEXTS);
+        Path saved = folder.resolve("TEST свод с путём.xlsx");
+        Files.write(saved, SbpReportExcel.write(result, look, "TEST свод", "Свод"));
+        // The name, the line of periods and the line of the way take three rows; the head starts in the fourth.
+        var read = SbpReportFixtures.read(saved, "Свод", new Header(3, 4, 0), Map.of(), books);
+        assertThat(read.columns().getFirst().name()).isEqualTo("Банк (TEST)");
+    }
+
     private static Loaded factLoad(long id, Path file, String name, Instant when) {
         Header header = new Header(0, 0, 0);
         return SbpReportFixtures.load(

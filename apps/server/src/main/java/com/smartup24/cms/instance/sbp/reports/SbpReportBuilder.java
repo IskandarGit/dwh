@@ -161,6 +161,8 @@ final class SbpReportBuilder {
      *     finest step the entries have; null — no entry has a period
      * @param lastPeriod the latest one, written the same way
      * @param periodLine the two in words, and that the report is a running total; empty — nothing to say
+     * @param pathLines for every cut a file of the report has more than one way to: the cut and the way taken, in
+     *     words; they stand under the name of the report, for the same field counts other rows by another way
      * @param cells what every cell is counted from: by the key of the row, by the key of the column
      */
     record Result(
@@ -175,6 +177,7 @@ final class SbpReportBuilder {
             @Nullable String firstPeriod,
             @Nullable String lastPeriod,
             String periodLine,
+            List<String> pathLines,
             Map<String, Map<String, Acc[]>> cells,
             int lentaRows,
             int used,
@@ -189,7 +192,8 @@ final class SbpReportBuilder {
         static Result failed(String error) {
             List<String> none = List.of();
             return new Result(
-                    error, List.of(), List.of(), List.of(), none, none, none, none, null, null, "", Map.of(), 0, 0, 0, 0, none);
+                    error, List.of(), List.of(), List.of(), none, none, none, none, null, null, "", none, Map.of(), 0, 0, 0,
+                    0, none);
         }
     }
 
@@ -347,6 +351,7 @@ final class SbpReportBuilder {
                 counting.span.first(),
                 counting.span.last(),
                 periodLine(counting.span, counting.periodShown()),
+                pathLines(uses),
                 counting.cells,
                 lenta.rows.size(),
                 used,
@@ -692,6 +697,46 @@ final class SbpReportBuilder {
             score += path.whole() ? 0 : 1;
         }
         return score;
+    }
+
+    /**
+     * The lines under the name of a report that say by which way a cut is reached: one for every cut some file of
+     * the report has more than one way to. By another way the same field counts other rows, and the head of the
+     * table does not tell which way is taken. Files that go the same way are said once, with their number when the
+     * files of the report go different ways.
+     */
+    private List<String> pathLines(List<Use> uses) {
+        List<String> out = new ArrayList<>();
+        for (String dk : levelIds()) {
+            Book book = dims.book(dk);
+            Map<String, Integer> files = new LinkedHashMap<>();
+            for (Use use : uses) {
+                Path path = use.paths.get(dk);
+                if (path != null && use.used > 0 && dims.pathsFor(use.source, dk).size() > 1) {
+                    files.merge(pathWords(path, book), 1, Integer::sum);
+                }
+            }
+            if (files.isEmpty()) {
+                continue;
+            }
+            List<String> ways = new ArrayList<>();
+            files.forEach((way, count) -> ways.add(
+                    files.size() == 1 ? way : texts.fill("head.path_files", Map.of("path", way, "n", count))));
+            out.add(texts.fill("head.path", Map.of("dim", dimName(dk), "paths", String.join("; ", ways))));
+        }
+        return out;
+    }
+
+    /** A way in words without the letters of its column: files of one form go one way from different columns. */
+    private String pathWords(Path path, @Nullable Book book) {
+        String code = path.constCode();
+        if (code != null) {
+            List<String> both = List.of(SbpReportSpec.LABEL_CODE, SbpReportSpec.LABEL_NAME);
+            return texts.fill("path.whole", Map.of("row", book == null ? code : dims.labelOf(book, code, both)));
+        }
+        String label = path.label();
+        int name = label.indexOf('«');
+        return texts.fill("path.column", Map.of("col", name < 0 ? label : label.substring(name)));
     }
 
     private List<String> warnings(List<Use> uses) {

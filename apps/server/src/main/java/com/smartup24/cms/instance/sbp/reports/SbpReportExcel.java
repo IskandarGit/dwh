@@ -111,6 +111,11 @@ final class SbpReportExcel {
         if (!Boolean.FALSE.equals(format.showSub()) && !result.periodLine().isEmpty()) {
             line(row++, width, result.periodLine(), SbpReportFormat.PART_SUB, fontPt, fontPt.doubleValue() * LINE_ROW);
         }
+        if (!Boolean.FALSE.equals(format.showSub())) {
+            for (String pathLine : result.pathLines()) {
+                line(row++, width, pathLine, SbpReportFormat.PART_SUB, fontPt, fontPt.doubleValue() * LINE_ROW);
+            }
+        }
         head(row, widths);
         row += look.headRows();
         // The head stays in place as on the screen, and the total with it when the format keeps it there.

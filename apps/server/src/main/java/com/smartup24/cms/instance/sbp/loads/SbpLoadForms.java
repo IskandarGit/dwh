@@ -39,6 +39,15 @@ public class SbpLoadForms {
         return extras.memo(sha256(SbpColumns.signature(sheet))).orElse(null);
     }
 
+    /**
+     * Keeps the columns for their header: a file with the same header gets them. The memory outlives the load: it
+     * keeps what a person set in the columns and none of the values of the file.
+     */
+    public void remember(List<Column> columns, String actor) {
+        List<Column> settings = columns.stream().map(Column::withoutExamples).toList();
+        extras.saveMemo(sha256(SbpColumns.signature(columns)), settings, actor);
+    }
+
     /** The loaded load a draft was brought for; null — for none, or it is gone. */
     public @Nullable Load origin(Load draft) {
         Long originId = draft.originId();
@@ -59,9 +68,7 @@ public class SbpLoadForms {
      */
     public void loaded(
             Load load, List<Column> columns, List<Above> above, @Nullable Load origin, SbpBooks books, String actor) {
-        // The memory outlives the load: it keeps what a person set in the columns and none of the values of the file.
-        List<Column> settings = columns.stream().map(Column::withoutExamples).toList();
-        extras.saveMemo(sha256(SbpColumns.signature(columns)), settings, actor);
+        remember(columns, actor);
         if (origin != null) {
             extras.copyKeys(origin.id(), load.id());
             if (SbpLoadRepository.ORIGIN_REPLACE.equals(load.originKind())) {

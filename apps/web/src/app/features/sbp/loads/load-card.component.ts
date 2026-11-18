@@ -31,7 +31,9 @@ import {
   SbpLoadsApiService,
   SbpOriginKind,
 } from '../sbp-loads.api';
+import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
 import { candidateRows, columnRole, originQuery, rowLabel, whereText } from './sbp-data';
+import { measuresMatter } from './sbp-measures';
 
 /**
  * The card of a loaded load, above its check: when it was loaded, where its header is, what its columns hold and
@@ -51,6 +53,7 @@ import { candidateRows, columnRole, originQuery, rowLabel, whereText } from './s
     SMTButtonComponent,
     SMTSelectComponent,
     SMTTagComponent,
+    SbpMeasuresComponent,
   ],
   templateUrl: './load-card.component.html',
   styleUrl: '../sbp.css',
@@ -80,6 +83,11 @@ export class SbpLoadCardComponent {
     if (!card) return [];
     const taken = new Set(card.keys.map((key) => key.bookId));
     return card.books.filter((book) => !taken.has(book.id));
+  });
+  /** The measures are shown when a person has something to choose or to know of them. */
+  protected readonly measuresShown = computed(() => {
+    const card = this.card();
+    return !!card && measuresMatter(card.measures, card.measureOptions);
   });
   protected readonly hints = computed(() => (this.card()?.hints ?? []).map((hint) => this.hintText(hint)));
   protected readonly bookOptions = computed<SMTSelectOption<number>[]>(() =>
@@ -157,6 +165,10 @@ export class SbpLoadCardComponent {
 
   protected clearKey(key: SbpLoadKey): void {
     if (!this.busy()) this.run(this.api.clearKey(this.loadId(), key.bookId));
+  }
+
+  protected setMeasure(pick: SbpMeasurePick): void {
+    if (!this.busy()) this.run(this.api.setMeasure(this.loadId(), pick.letters, pick.measure));
   }
 
   /** Asks before removing the load; the confirmation of the kit. */
