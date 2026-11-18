@@ -71,6 +71,8 @@ export class SbpUploadCutComponent {
   readonly chosen = output<SbpCut | null>();
   /** A refusal of the server, in its words. */
   readonly failed = output<ProblemDetail>();
+  /** The cuts are being read or changed: the wizard waits, so two answers about the load never cross. */
+  readonly working = output<boolean>();
 
   protected readonly view = signal<SbpColumnsView | null>(null);
   protected readonly busy = signal(false);
@@ -108,14 +110,17 @@ export class SbpUploadCutComponent {
 
   private run(call: Observable<SbpColumnsView>): void {
     this.busy.set(true);
+    this.working.emit(true);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (view) => {
         this.busy.set(false);
+        this.working.emit(false);
         this.view.set(view);
         this.chosen.emit(view.cuts[view.cut - 1] ?? null);
       },
       error: (problem: ProblemDetail) => {
         this.busy.set(false);
+        this.working.emit(false);
         this.redraw.update((turn) => turn + 1);
         this.failed.emit(problem);
       },

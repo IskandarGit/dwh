@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SMT_DRAWER_DATA, SMT_DRAWER_REF } from '@shared/ui-kit/components/drawer';
 import { SbpLoadsApiService } from '../sbp-loads.api';
@@ -90,5 +90,18 @@ describe('SbpLoadCardComponent', () => {
 
     expect(byTestId(fixture, 'sbp-card-key')?.querySelector('.smt-tag__remove')).toBeNull();
     expect(byTestId(fixture, 'sbp-card-book')).toBeNull();
+  });
+
+  it('says in words that the card did not come, whatever the refusal', async () => {
+    const { fixture, api } = await render();
+    api.card.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 404, code: 'not_found', detail: 'TEST no card' })),
+    );
+
+    fixture.componentInstance['read'](7);
+    await settle(fixture);
+
+    expect(textOf(byTestId(fixture, 'sbp-card-errors'))).toContain('TEST no card');
+    expect(byTestId(fixture, 'sbp-card-key')).toBeNull();
   });
 });

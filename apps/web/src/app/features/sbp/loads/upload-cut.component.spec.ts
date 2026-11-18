@@ -95,4 +95,15 @@ describe('SbpUploadCutComponent', () => {
     expect(select().nativeElement).not.toBe(before);
     expect(select().componentInstance.value()).toBe(1);
   });
+
+  it('says when it waits for the server, so the wizard does not leave the step in the middle of a change', async () => {
+    const { fixture, select } = await render();
+    const working: boolean[] = [];
+    fixture.componentInstance.working.subscribe((value) => working.push(value));
+
+    select().triggerEventHandler('valueChange', 2);
+    await settle(fixture);
+
+    expect(working).toEqual([true, false]);
+  });
 });

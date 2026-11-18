@@ -99,7 +99,7 @@ export class SbpColumnSetupComponent {
     return column ? choiceOf(column) : '';
   });
   protected readonly hasPrev = computed(() => this.at() > 0);
-  protected readonly hasNext = computed(() => this.at() >= 0 && this.at() < this.data.shown().length - 1);
+  protected readonly hasNext = computed(() => this.at() >= 0 && this.at() < this.list().length - 1);
 
   /** Under the name: that the header gave none, or the name the file gives when a person changed it. */
   protected readonly nameHint = computed(() => {
@@ -228,7 +228,16 @@ export class SbpColumnSetupComponent {
     return SBP_UNITS.map((unit) => ({ id: unit as number, label: this.i18n.translate(unitKey(unit)) }));
   });
 
-  private readonly at = computed(() => this.data.shown().findIndex((column) => column.letters === this.data.letters()));
+  /**
+   * The columns "previous" and "next" walk: the shown ones; when the column of the panel is not among them (it is
+   * not loaded now, and such are folded away) — all the columns, so the panel is not a dead end.
+   */
+  private readonly list = computed(() => {
+    const shown = this.data.shown();
+    const letters = this.data.letters();
+    return shown.some((column) => column.letters === letters) ? shown : (this.data.view()?.columns ?? []);
+  });
+  private readonly at = computed(() => this.list().findIndex((column) => column.letters === this.data.letters()));
 
   protected onName(column: SbpLoadColumn, event: Event): void {
     const name = (event.target as HTMLInputElement).value;
@@ -274,7 +283,7 @@ export class SbpColumnSetupComponent {
 
   /** Shows the column before or after the shown one, in the order of the table. */
   protected step(by: -1 | 1): void {
-    const next = this.data.shown()[this.at() + by];
+    const next = this.list()[this.at() + by];
     if (this.at() >= 0 && next) this.data.letters.set(next.letters);
   }
 

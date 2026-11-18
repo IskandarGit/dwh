@@ -63,6 +63,8 @@ export class SbpUploadHeaderComponent {
   readonly place = output<SbpHeaderTyped>();
   /** A refusal of the server, in its words. */
   readonly failed = output<ProblemDetail>();
+  /** A part of the step waits for the server: the wizard does not leave the step meanwhile. */
+  readonly working = output<boolean>();
 
   private readonly columnLettersCell = viewChild.required<TemplateRef<unknown>>('columnLettersCell');
   private readonly columnNameCell = viewChild.required<TemplateRef<unknown>>('columnNameCell');

@@ -102,6 +102,8 @@ export class SbpUploadComponent {
   protected readonly columnsReady = signal(false);
   /** The step of the check says whether the rows can be loaded. */
   protected readonly checkReady = signal(false);
+  /** A part of the open step waits for the server (the cut of the sheet): the step is not left meanwhile. */
+  protected readonly partBusy = signal(false);
 
   /** The step the bar shows; it follows the step of the wizard. */
   protected readonly shownStep = signal('1');
@@ -116,7 +118,9 @@ export class SbpUploadComponent {
 
   /** What the button "back" leads to, for its hint and its name. */
   protected readonly backLabel = computed(() =>
-    this.i18n.translate('sbp.upload.back_to', { step: this.stepName(this.step() - 1) }),
+    this.step() === 1
+      ? this.i18n.translate('sbp.upload.back')
+      : this.i18n.translate('sbp.upload.back_to', { step: this.stepName(this.step() - 1) }),
   );
   /** What the button "on" does: leads to the next step, or loads the rows at the last one. */
   protected readonly nextLabel = computed(() =>
@@ -245,7 +249,7 @@ export class SbpUploadComponent {
   }
 
   protected go(step: number): void {
-    if (!this.canOpen(step) || this.busy()) return;
+    if (!this.canOpen(step) || this.busy() || this.partBusy()) return;
     this.step.set(step as SbpUploadStep);
     this.errors.set([]);
   }
@@ -263,7 +267,7 @@ export class SbpUploadComponent {
   }
 
   protected nextDisabled(): boolean {
-    if (this.busy()) return true;
+    if (this.busy() || this.partBusy()) return true;
     if (this.step() === 1) return !this.canOpenHeader();
     if (this.step() === 2) return !this.headerSet();
     return this.step() === 3 ? !this.columnsReady() : !this.checkReady();

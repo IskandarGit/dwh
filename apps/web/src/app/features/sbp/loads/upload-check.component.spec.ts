@@ -317,4 +317,43 @@ describe('SbpUploadCheckComponent', () => {
     expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('refused');
     expect(select()).not.toBe(before);
   });
+
+  it('writes the numbers of the outcome as numbers are read', async () => {
+    const { fixture } = await render(aCheckView({ read: 123456, loaded: 12345, rejectedCount: 1111 }));
+
+    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toMatch(/^К загрузке строк: 12\s345$/);
+    expect(textOf(byTestId(fixture, 'sbp-check-read'))).toMatch(/^из 123\s456$/);
+    expect(textOf(byTestId(fixture, 'sbp-check-rejected-count'))).toMatch(/^не загрузится: 1\s111$/);
+  });
+
+  it('shows the refusal of a change of the measure and reads the check anew when the load was changed elsewhere', async () => {
+    const { fixture, api } = await render();
+    api.changeColumns.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 409, code: 'revision_conflict', detail: 'changed elsewhere' })),
+    );
+    const read = api.check.mock.calls.length;
+
+    fixture.debugElement
+      .query(By.css('[data-testid="sbp-measure-choice"]'))
+      .triggerEventHandler('valueChange', 'TEST plan');
+    await settle(fixture);
+
+    expect(api.check.mock.calls.length).toBe(read + 1);
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('Запись уже изменил другой пользователь');
+    const period = fixture.debugElement.query(By.css('[data-testid="sbp-check-period"]'));
+    expect(period.componentInstance.isDisabled()).toBe(false);
+  });
+
+  it('reads the measures once a check that was blocked at first comes unblocked', async () => {
+    const { fixture, api } = await render(aCheckView({ blocked: 'all_hidden' }));
+
+    expect(api.columns).not.toHaveBeenCalled();
+    expect(byTestId(fixture, 'sbp-check-blocked')).not.toBeNull();
+    api.check.mockReturnValueOnce(of(aCheckView()));
+    fixture.componentInstance['recheck']();
+    await settle(fixture);
+
+    expect(api.columns).toHaveBeenCalledWith(7);
+    expect(byTestId(fixture, 'sbp-measure-choice')).not.toBeNull();
+  });
 });

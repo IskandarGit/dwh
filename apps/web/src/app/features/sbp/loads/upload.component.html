@@ -39,7 +39,7 @@
               data-testid="sbp-upload-back"
               [attr.aria-label]="backLabel()"
               [smtTooltip]="backLabel()"
-              [disabled]="shown === 1 || !!busy()"
+              [disabled]="shown === 1 || !!busy() || partBusy()"
               (click)="back()"
             ></button>
             <button
@@ -149,9 +149,10 @@
     <app-sbp-upload-header
       class="sbp-stack"
       [load]="current"
-      [busy]="!!busy()"
+      [busy]="!!busy() || partBusy()"
       [applying]="busy() === 'header'"
       (place)="apply($event)"
+      (working)="partBusy.set($event)"
       (failed)="onFailed($event)"
     />
   }

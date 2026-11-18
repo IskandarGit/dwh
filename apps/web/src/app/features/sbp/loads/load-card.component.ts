@@ -127,7 +127,7 @@ export class SbpLoadCardComponent {
     if (!this.busy()) this.run(this.api.clearKey(this.loadId, key.bookId));
   }
 
-  /** Reads the card; a load that is not there is said by the check below, not twice. */
+  /** Reads the card; a refusal is shown in the words of the server. */
   private read(id: number): void {
     this.busy.set(true);
     this.errors.set([]);
@@ -142,7 +142,7 @@ export class SbpLoadCardComponent {
         error: (problem: ProblemDetail) => {
           this.busy.set(false);
           this.card.set(null);
-          if (problem.status !== 404) this.errors.set(problemLines(problem));
+          this.errors.set(problemLines(problem));
         },
       });
   }

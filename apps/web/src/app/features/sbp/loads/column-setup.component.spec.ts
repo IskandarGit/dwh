@@ -20,7 +20,7 @@ const BOOKS: SbpColumnsView['books'] = [
   { id: 2, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [2], kinds: [] },
 ];
 
-async function render(view: SbpColumnsView, letters: string) {
+async function render(view: SbpColumnsView, letters: string, shown?: string[]) {
   const state = {
     view: signal<SbpColumnsView | null>(view),
     letters: signal(letters),
@@ -31,7 +31,7 @@ async function render(view: SbpColumnsView, letters: string) {
   const changes: SbpColumnChange[][] = [];
   const data: SbpColumnSetupData = {
     ...state,
-    shown: signal(view.columns),
+    shown: signal(shown ? view.columns.filter((column) => shown.includes(column.letters)) : view.columns),
     change: (columns) => changes.push(columns),
   };
   const drawerRef = { close: vi.fn(), afterClosed: vi.fn(), componentInstance: null };
@@ -194,5 +194,17 @@ describe('SbpColumnSetupComponent', () => {
     expect(byTestId(fixture, 'sbp-col-setup-errors')?.tagName).toBe('SMT-ALERT');
     expect(textOf(byTestId(fixture, 'sbp-col-setup-errors'))).toContain('Так нельзя');
     expect(byTestId(fixture, 'sbp-cols-what')).not.toBe(before);
+  });
+
+  it('walks all the columns when its own column left the shown ones: the panel is not a dead end', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('A', 'num'), aLoadColumn('B', 'text', { hidden: true }), aLoadColumn('C', 'num')],
+    });
+    const { fixture, state } = await render(view, 'B', ['A', 'C']);
+
+    expect((byTestId(fixture, 'sbp-col-setup-prev') as HTMLButtonElement).disabled).toBe(false);
+    byTestId(fixture, 'sbp-col-setup-next')?.click();
+    await settle(fixture);
+    expect(state.letters()).toBe('C');
   });
 });

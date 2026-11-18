@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SbpCheckLink, SbpCheckView, SbpLoad } from '../sbp-loads.api';
-import { canLoad, checkLines, totalState } from './sbp-check';
+import { canLoad, checkLines, totalParts, totalState } from './sbp-check';
 import { canOpenStep } from './sbp-upload';
 
 const number = (value: number): string => String(value);
@@ -189,5 +189,24 @@ describe('canOpenStep', () => {
     expect([1, 2, 3, 4].map((step) => canOpenStep(load({}), step))).toEqual([true, false, false, false]);
     expect([1, 2, 3, 4].map((step) => canOpenStep(load({ sheetView }), step))).toEqual([true, true, true, true]);
     expect(canOpenStep(null, 1)).toBe(true);
+  });
+
+  it('says of the total of the file that it fits, differs or has no numbers, and nothing when there is none', () => {
+    const col = { col: 'B', file: 10, sum: 10, loaded: 10, rejected: 0, ok: true };
+
+    expect(totalParts(view({ totalCheck: null }))).toEqual([]);
+    expect(totalParts(view({ totalCheck: { rowNo: 3, cols: [], bad: 0 } }))).toEqual([
+      { key: 'sbp.check.sum.total_no_numbers' },
+    ]);
+    expect(totalParts(view({ totalCheck: { rowNo: 3, cols: [col, col], bad: 1 } }))).toEqual([
+      { key: 'sbp.check.sum.total_bad', args: { bad: 1, total: 2 } },
+    ]);
+    expect(totalParts(view({ rejectedCount: 0, totalCheck: { rowNo: 3, cols: [col], bad: 0 } }))).toEqual([
+      { key: 'sbp.check.summary.total_ok', args: { total: 1 } },
+    ]);
+    expect(totalParts(view({ rejectedCount: 2, totalCheck: { rowNo: 3, cols: [col], bad: 0 } }))).toEqual([
+      { key: 'sbp.check.summary.total_ok', args: { total: 1 } },
+      { key: 'sbp.check.summary.total_with_rejected' },
+    ]);
   });
 });

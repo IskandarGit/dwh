@@ -469,9 +469,9 @@ ui-page-header {
   background: var(--primary-subtle);
 }
 
-/* A column that is not loaded, and what only helps to read a line, are written quieter. */
+/* A column that is not loaded is written quieter. */
 .sbp-cols__off {
-  color: var(--text-muted);
+  opacity: 0.6;
 }
 
 /* The button of a line does not make the line taller than a line of text. */

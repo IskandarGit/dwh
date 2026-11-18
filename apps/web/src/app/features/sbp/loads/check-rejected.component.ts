@@ -17,8 +17,8 @@ import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
+import { saveFile } from '../reports/sbp-report-view';
 import { SbpCheckView, SbpLoadsApiService, SbpRejectedRow } from '../sbp-loads.api';
-import { saveFile } from './sbp-check';
 
 /**
  * The rows of a sheet that are not loaded, under the check: the number of each row in the file, the values of its

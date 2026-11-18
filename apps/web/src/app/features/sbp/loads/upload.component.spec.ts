@@ -226,4 +226,28 @@ describe('SbpUploadComponent', () => {
     const menu = fixture.debugElement.query(By.css('[data-testid="sbp-upload-more"]'));
     expect((menu.componentInstance.items() as { id: string }[]).map((item) => item.id)).toEqual(['about']);
   });
+
+  it('does not leave the step of the header while the cut of the sheet is being saved', async () => {
+    const { fixture } = await render({ id: '7' });
+    const header = fixture.debugElement.query(By.css('app-sbp-upload-header'));
+
+    header.triggerEventHandler('working', true);
+    fixture.detectChanges();
+    expect(button(fixture, 'sbp-upload-next').disabled).toBe(true);
+    expect(button(fixture, 'sbp-upload-back').disabled).toBe(true);
+    byTestId(fixture, 'sbp-upload-steps')?.querySelector<HTMLElement>('[data-step="3"]')?.click();
+    await settle(fixture);
+    await settle(fixture);
+    expect(current(fixture)).toBe('2');
+
+    header.triggerEventHandler('working', false);
+    fixture.detectChanges();
+    expect(button(fixture, 'sbp-upload-next').disabled).toBe(false);
+  });
+
+  it('names the button "back" plainly on the first step, where there is no step to go back to', async () => {
+    const { fixture } = await render();
+
+    expect(button(fixture, 'sbp-upload-back').getAttribute('aria-label')).toBe('Назад');
+  });
 });

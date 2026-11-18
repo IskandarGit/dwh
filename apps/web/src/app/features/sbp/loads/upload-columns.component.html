@@ -185,7 +185,7 @@
     "
   >
     @if (column.junk && column.name === column.fileName) {
-      <span class="sbp-cols__off">{{ 'sbp.upload.col_unnamed' | t }}</span>
+      <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
     } @else {
       {{ column.name }}
     }
@@ -219,7 +219,7 @@
       </span>
     }
     @if (noteText(column); as note) {
-      <span class="sbp-what sbp-cols__off" data-testid="sbp-cols-note" [attr.title]="note">
+      <span class="sbp-what sbp-muted" data-testid="sbp-cols-note" [attr.title]="note">
         <span class="material-symbols-outlined sbp-what__icon" aria-hidden="true">info</span>
         <span class="sbp-nowrap">{{ 'sbp.cols.detail.note' | t }}</span>
       </span>
@@ -228,7 +228,12 @@
   </span>
 </ng-template>
 <ng-template #examplesCell let-column>
-  <span class="sbp-ellipsis sbp-cols__off" data-testid="sbp-cols-examples" [attr.title]="examples(column)">
+  <span
+    class="sbp-ellipsis sbp-muted"
+    data-testid="sbp-cols-examples"
+    [class.sbp-cols__off]="column.hidden"
+    [attr.title]="examples(column)"
+  >
     {{ examples(column) }}
   </span>
 </ng-template>

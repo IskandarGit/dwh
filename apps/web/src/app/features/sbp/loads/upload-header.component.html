@@ -64,6 +64,7 @@
         [place]="placeKey()"
         [disabled]="busy()"
         (chosen)="cut.set($event)"
+        (working)="working.emit($event)"
         (failed)="failed.emit($event)"
       />
     }

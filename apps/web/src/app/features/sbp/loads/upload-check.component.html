@@ -28,16 +28,18 @@
         >{{ check.rejectedCount > 0 ? 'report' : 'task_alt' }}</span
       >
       <strong data-testid="sbp-check-loaded">
-        {{ (pre() ? 'sbp.check.sum.to_load' : 'sbp.check.sum.loaded') | t: { n: check.loaded } }}
+        {{ (pre() ? 'sbp.check.sum.to_load' : 'sbp.check.sum.loaded') | t: { n: number(check.loaded) } }}
       </strong>
-      <span class="sbp-muted" data-testid="sbp-check-read">{{ 'sbp.check.sum.of' | t: { n: check.read } }}</span>
+      <span class="sbp-muted" data-testid="sbp-check-read">{{
+        'sbp.check.sum.of' | t: { n: number(check.read) }
+      }}</span>
       <span class="sbp-sum__dot" aria-hidden="true">·</span>
       <span
         data-testid="sbp-check-rejected-count"
         [class.sbp-muted]="!check.rejectedCount"
         [class.sbp-warn-text]="check.rejectedCount > 0"
       >
-        {{ (pre() ? 'sbp.check.sum.will_not' : 'sbp.check.sum.not_loaded') | t: { n: check.rejectedCount } }}
+        {{ (pre() ? 'sbp.check.sum.will_not' : 'sbp.check.sum.not_loaded') | t: { n: number(check.rejectedCount) } }}
       </span>
       @if (totalText(); as text) {
         <span class="sbp-sum__dot" aria-hidden="true">·</span>

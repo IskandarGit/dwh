@@ -33,7 +33,7 @@ import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpCheckView, SbpLoadCard, SbpLoadKey, SbpLoadsApiService, SbpPeriodOption } from '../sbp-loads.api';
 import { SbpCheckRejectedComponent } from './check-rejected.component';
 import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
-import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalState } from './sbp-check';
+import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalParts, totalState } from './sbp-check';
 import { rowLabel } from './sbp-data';
 import { SbpMeasures, measuresMatter, measuresOf } from './sbp-measures';
 
@@ -108,14 +108,8 @@ export class SbpUploadCheckComponent {
   /** What the line of the outcome says of the total of the file; empty — the file has no total. */
   protected readonly totalText = computed(() => {
     const view = this.view();
-    const total = view?.totalCheck;
-    if (!view || !total) return '';
-    if (!total.cols.length) return this.i18n.translate('sbp.check.sum.total_no_numbers');
-    if (total.bad) {
-      return this.i18n.translate('sbp.check.sum.total_bad', { bad: total.bad, total: total.cols.length });
-    }
-    const ok = this.i18n.translate('sbp.check.summary.total_ok', { total: total.cols.length });
-    return view.rejectedCount ? `${ok} (${this.i18n.translate('sbp.check.summary.total_with_rejected')})` : ok;
+    const [total, note] = view ? totalParts(view).map((part) => this.text(part)) : [];
+    return note ? `${total} (${note})` : (total ?? '');
   });
   /** The measures are shown when a person has something to choose or to know of them. */
   protected readonly measuresShown = computed(() => {
@@ -184,7 +178,7 @@ export class SbpUploadCheckComponent {
   /** Reads the card anew: what the file belongs to was changed in the side panel of the load. */
   refresh(): void {
     const view = this.view();
-    if (view) this.readSetup(view);
+    if (view && !this.busy()) this.readSetup(view);
   }
 
   /** Loads the rows; the wizard calls it from its head. */
@@ -229,7 +223,11 @@ export class SbpUploadCheckComponent {
   }
 
   protected recheck(): void {
-    if (!this.busy()) this.run(this.api.check(this.loadId(), this.lang(), this.showAll()));
+    if (this.busy()) return;
+    // A check that was blocked at first read no measures: they are read once the check comes.
+    this.run(this.api.check(this.loadId(), this.lang(), this.showAll()), (view) => {
+      if (!this.measures()) this.readSetup(view);
+    });
   }
 
   protected text(part: SbpCheckText): string {
@@ -298,6 +296,10 @@ export class SbpUploadCheckComponent {
     this.errors.set(problemLines(problem));
   }
 
+  protected number(value: number): string {
+    return new Intl.NumberFormat(this.lang(), { maximumFractionDigits: 2 }).format(value);
+  }
+
   private tableColumn<T>(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<T> {
     return {
       header: { type: 'primitive', value: this.i18n.translate(key) },
@@ -355,14 +357,18 @@ export class SbpUploadCheckComponent {
           map(measuresOf),
         )
       : this.api.columns(view.loadId).pipe(map(measuresOf));
+    // The step waits for this answer too: a change made meanwhile would cross it and lose the revision of the load.
+    this.busy.set(true);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (measures) => this.measures.set(measures),
-      error: (problem: ProblemDetail) => this.errors.set(problemLines(problem)),
+      next: (measures) => {
+        this.busy.set(false);
+        this.measures.set(measures);
+      },
+      error: (problem: ProblemDetail) => {
+        this.busy.set(false);
+        this.errors.set(problemLines(problem));
+      },
     });
-  }
-
-  private number(value: number): string {
-    return new Intl.NumberFormat(this.lang(), { maximumFractionDigits: 2 }).format(value);
   }
 
   private lang(): string {

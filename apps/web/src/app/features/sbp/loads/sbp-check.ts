@@ -202,15 +202,15 @@ export function canLoad(view: SbpCheckView | null): boolean {
   return !!view && view.status === 'draft' && !view.blocked && view.conflicts.length === 0;
 }
 
-/** Hands a file to the browser to save under the name given. */
-export function saveFile(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file);
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = name;
-    anchor.click();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+/**
+ * What the line of the outcome says of the total of the file: that it fits, differs or has no numbers, and — after
+ * it — that the total is met only together with the rows that are not loaded. Nothing for a file with no total.
+ */
+export function totalParts(view: SbpCheckView): SbpCheckText[] {
+  const total = view.totalCheck;
+  if (!total) return [];
+  if (!total.cols.length) return [{ key: 'sbp.check.sum.total_no_numbers' }];
+  if (total.bad) return [{ key: 'sbp.check.sum.total_bad', args: { bad: total.bad, total: total.cols.length } }];
+  const ok: SbpCheckText = { key: 'sbp.check.summary.total_ok', args: { total: total.cols.length } };
+  return view.rejectedCount ? [ok, { key: 'sbp.check.summary.total_with_rejected' }] : [ok];
 }
