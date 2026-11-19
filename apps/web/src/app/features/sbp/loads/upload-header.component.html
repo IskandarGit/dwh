@@ -4,24 +4,6 @@
       {{ 'sbp.upload.header_not_found' | t }}
     </smt-alert>
   }
-  @if (sheet.header; as header) {
-    <p class="sbp-sum sbp-muted" data-testid="sbp-upload-data-info">
-      {{ 'sbp.upload.data' | t }}:
-      @if (sheet.dataRows > 0) {
-        {{ 'sbp.upload.data_info' | t: { from: header.lastRow + 1, to: sheet.lastRow, rows: sheet.dataRows } }}
-        @if (cut(); as part) {
-          @if (part.firstRow > 0) {
-            <span data-testid="sbp-upload-cut-rows">
-              · {{ 'sbp.upload.rows_cut' | t: { from: part.firstRow, to: part.lastRow } }}
-            </span>
-          }
-        }
-      } @else {
-        {{ 'sbp.upload.data_none' | t }}
-      }
-    </p>
-  }
-
   <div class="sbp-fields-row" data-testid="sbp-upload-place">
     <smt-control class="sbp-field-md" [smtLabel]="'sbp.upload.first_cell' | t">
       <smt-input
@@ -63,7 +45,6 @@
         [loadId]="load().id"
         [place]="placeKey()"
         [disabled]="busy()"
-        (chosen)="cut.set($event)"
         (working)="working.emit($event)"
         (failed)="failed.emit($event)"
       />
@@ -75,9 +56,6 @@
     }
   </div>
 
-  <h2 class="sbp-section__title" data-testid="sbp-upload-grid-title">
-    {{ 'sbp.upload.grid_title' | t: { sheet: load().sheet ?? '' } }}
-  </h2>
   <div class="sbp-grid" data-testid="sbp-upload-grid">
     <table>
       <thead>
@@ -114,25 +92,4 @@
       {{ 'sbp.upload.more_columns' | t: { n: sheet.grid.moreColumns } }}
     </p>
   }
-
-  @if (sheet.header) {
-    <h2 class="sbp-section__title" data-testid="sbp-upload-columns-title">
-      {{ 'sbp.upload.columns_title' | t: { n: sheet.columns.length } }}
-    </h2>
-    <ui-local-table data-testid="sbp-upload-columns" [rows]="sheet.columns" [config]="columnsConfig()" />
-  }
 }
-
-<ng-template #columnLettersCell let-column>
-  <span data-testid="sbp-upload-column">{{ column.letters }}</span>
-</ng-template>
-<ng-template #columnNameCell let-column>
-  @if (column.name) {
-    {{ column.name }}
-  } @else {
-    <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
-  }
-</ng-template>
-<ng-template #columnExamplesCell let-column>
-  <span class="sbp-muted">{{ examples(column) }}</span>
-</ng-template>

@@ -359,9 +359,16 @@ ui-page-header {
   min-width: 0;
 }
 
+.sbp-wizard__where {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
 .sbp-wizard__file {
   max-width: 32rem;
-  font-size: 0.875rem;
 }
 
 .sbp-wizard__nav {

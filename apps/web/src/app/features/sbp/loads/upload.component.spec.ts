@@ -101,6 +101,9 @@ describe('SbpUploadComponent', () => {
     expect(button(fixture, 'sbp-upload-next').getAttribute('aria-label')).toBe('Дальше: Что в каждой колонке');
     expect(textOf(byTestId(fixture, 'sbp-upload-close'))).toContain('Закрыть');
     expect(textOf(byTestId(fixture, 'sbp-upload-file-name'))).toBe('TEST-load.xlsx');
+    // The sheet stands in the head beside the file, not as a title of the step.
+    expect(textOf(byTestId(fixture, 'sbp-upload-sheet-name'))).toMatch(/^Лист «.+»$/);
+    expect(byTestId(fixture, 'sbp-upload-sheet-name')?.closest('.sbp-wizard__head')).not.toBeNull();
     // No bar of buttons at the bottom of the page.
     expect((fixture.nativeElement as HTMLElement).querySelector('.sbp-wizard__actions')).toBeNull();
   });

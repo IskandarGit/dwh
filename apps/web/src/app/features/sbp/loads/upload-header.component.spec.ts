@@ -56,23 +56,24 @@ describe('SbpUploadHeaderComponent', () => {
     expect((byTestId(fixture, 'sbp-upload-last-row') as HTMLInputElement).value).toBe('8');
     expect(row?.querySelector('[data-testid="sbp-upload-apply"]')).not.toBeNull();
     expect(row?.querySelector('[data-testid="sbp-upload-cut"]')).not.toBeNull();
-    expect(byTestId(fixture, 'sbp-upload-columns')?.tagName).toBe('UI-LOCAL-TABLE');
     expect(byTestId(fixture, 'sbp-upload-grid')).not.toBeNull();
   });
 
-  it('says in one line where the data is and which rows the chosen cut loads', async () => {
+  it('shows the sheet only: no line about the rows of the data, no title of the sheet, no table of the columns', async () => {
     const { fixture } = await render();
 
-    expect(textOf(byTestId(fixture, 'sbp-upload-data-info'))).toBe(
-      'Данные: строки 9 – 41 · с данными 32 · загрузятся строки 10 – 21',
-    );
+    expect(byTestId(fixture, 'sbp-upload-data-info')).toBeNull();
+    expect(byTestId(fixture, 'sbp-upload-grid-title')).toBeNull();
+    expect(byTestId(fixture, 'sbp-upload-columns-title')).toBeNull();
+    expect(byTestId(fixture, 'sbp-upload-columns')).toBeNull();
+    expect(textOf(fixture.nativeElement as HTMLElement)).not.toContain('с данными');
   });
 
-  it('shows neither the field of the cut nor its rows for a sheet with no cuts', async () => {
+  it('shows no field of the cut for a sheet with no cuts', async () => {
     const { fixture } = await render(aLoad({ sheetView: sheetView() }), []);
 
     expect(byTestId(fixture, 'sbp-upload-cut')).toBeNull();
-    expect(textOf(byTestId(fixture, 'sbp-upload-data-info'))).toBe('Данные: строки 9 – 41 · с данными 32');
+    expect(byTestId(fixture, 'sbp-upload-place')).not.toBeNull();
   });
 
   it('gives the wizard the place a person typed, and only when it differs from the saved one', async () => {
@@ -94,14 +95,7 @@ describe('SbpUploadHeaderComponent', () => {
     const { fixture, api } = await render(aLoad({ sheetView: sheetView({ header: null, guess: null }) }));
 
     expect(byTestId(fixture, 'sbp-upload-no-header')?.tagName).toBe('SMT-ALERT');
-    expect(byTestId(fixture, 'sbp-upload-data-info')).toBeNull();
     expect(api.columns).not.toHaveBeenCalled();
     expect((byTestId(fixture, 'sbp-upload-first-cell') as HTMLInputElement).value).toBe('');
-  });
-
-  it('shows a long fraction of the first values as a number is read', async () => {
-    const { fixture } = await render();
-
-    expect(textOf(byTestId(fixture, 'sbp-upload-columns'))).toMatch(/2\s883\s248,72 · 26/);
   });
 });

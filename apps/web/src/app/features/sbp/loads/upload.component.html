@@ -6,13 +6,24 @@
     </nav>
     <ui-page-header class="sbp-wizard__title" [title]="'sbp.upload.title' | t">
       @if (load(); as current) {
-        <span
-          pageHeaderAside
-          class="sbp-muted sbp-ellipsis sbp-wizard__file"
-          data-testid="sbp-upload-file-name"
-          [attr.title]="current.fileName"
-          >{{ current.fileName }}</span
-        >
+        <!-- One element follows the title: the file and, after a slash, the sheet the load reads — at every step. -->
+        <span pageHeaderAside class="sbp-muted sbp-wizard__where">
+          <span
+            class="sbp-ellipsis sbp-wizard__file"
+            data-testid="sbp-upload-file-name"
+            [attr.title]="current.fileName"
+            >{{ current.fileName }}</span
+          >
+          @if (current.sheet) {
+            <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
+            <span
+              class="sbp-ellipsis sbp-wizard__file"
+              data-testid="sbp-upload-sheet-name"
+              [attr.title]="current.sheet"
+              >{{ 'sbp.upload.grid_title' | t: { sheet: current.sheet } }}</span
+            >
+          }
+        </span>
       }
       @if (originText()) {
         <!-- What the file is brought for stands beside its name: a message of its own would take a line from the step. -->
