@@ -1,10 +1,7 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  Signal,
-  TemplateRef,
   computed,
   effect,
   inject,
@@ -12,10 +9,8 @@ import {
   output,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { Observable, map, tap } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
@@ -23,17 +18,16 @@ import { PermissionService } from '@core/services/permission.service';
 import { ToastService } from '@core/services/toast.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
-import { SMTDropdownButtonComponent, SMTMenuItem } from '@shared/ui-kit/components/dropdown-button';
 import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
-import { ColumnInfo, TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
-import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
+import { SMTTooltipDirective } from '@shared/ui-kit/directives/tooltip/tooltip.directive';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpCheckView, SbpLoadCard, SbpLoadKey, SbpLoadsApiService, SbpPeriodOption } from '../sbp-loads.api';
-import { SbpCheckRejectedComponent } from './check-rejected.component';
+import { SbpCheckErrorsComponent, SbpCheckFix } from './check-errors.component';
+import { SbpCheckOutcomeComponent } from './check-outcome.component';
 import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
-import { SbpCheckLine, SbpCheckText, canLoad, checkLines, totalParts, totalState } from './sbp-check';
+import { canLoad } from './sbp-check';
 import { rowLabel } from './sbp-data';
 import { SbpMeasures, measuresMatter, measuresOf } from './sbp-measures';
 
@@ -42,24 +36,23 @@ import { SbpMeasures, measuresMatter, measuresOf } from './sbp-measures';
  * loaded. The server says how many rows are read, how many are loaded and which are not, each with its reason; a
  * person adds the missing codes to the books, makes a column a text or leaves it out, picks where the period comes
  * from and in which measure the numbers count — and loads the rows. Nothing of the check is kept: it is asked anew
- * after every change. The outcome is one line of text; what belongs to the whole sheet stands in one row of fields.
+ * after every change. From the top: what belongs to the whole sheet in one row of fields, then what has to be fixed
+ * (only when there is something), and at the very bottom the outcome — a line per fate of the rows.
  */
 @Component({
   selector: 'app-sbp-upload-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DatePipe,
-    RouterLink,
     TranslatePipe,
     SMTAlertComponent,
     SMTButtonComponent,
     SMTControlComponent,
-    SMTDropdownButtonComponent,
     SMTSelectComponent,
     SMTTagComponent,
-    UiLocalTableComponent,
+    SMTTooltipDirective,
     SbpMeasuresComponent,
-    SbpCheckRejectedComponent,
+    SbpCheckErrorsComponent,
+    SbpCheckOutcomeComponent,
   ],
   templateUrl: './upload-check.component.html',
   styleUrl: '../sbp.css',
@@ -78,10 +71,6 @@ export class SbpUploadCheckComponent {
   /** The rows are loaded. */
   readonly done = output<SbpCheckView>();
 
-  private readonly lineColCell = viewChild.required<TemplateRef<unknown>>('lineColCell');
-  private readonly lineWhatCell = viewChild.required<TemplateRef<unknown>>('lineWhatCell');
-  private readonly lineActionCell = viewChild.required<TemplateRef<unknown>>('lineActionCell');
-
   protected readonly view = signal<SbpCheckView | null>(null);
   protected readonly busy = signal(false);
   protected readonly errors = signal<string[]>([]);
@@ -96,33 +85,10 @@ export class SbpUploadCheckComponent {
 
   protected readonly pre = computed(() => this.view()?.status !== 'loaded');
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
-  protected readonly canAdd = computed(() => this.permissions.hasPermission('sbp.refs', 'edit'));
-  protected readonly total = computed(() => {
-    const view = this.view();
-    return view ? totalState(view) : 'none';
-  });
-  protected readonly lines = computed<SbpCheckLine[]>(() => {
-    const view = this.view();
-    return view ? checkLines(view, this.pre(), (value) => this.number(value)) : [];
-  });
-  /** What the line of the outcome says of the total of the file; empty — the file has no total. */
-  protected readonly totalText = computed(() => {
-    const view = this.view();
-    const [total, note] = view ? totalParts(view).map((part) => this.text(part)) : [];
-    return note ? `${total} (${note})` : (total ?? '');
-  });
   /** The measures are shown when a person has something to choose or to know of them. */
   protected readonly measuresShown = computed(() => {
     const measures = this.measures();
     return !!measures && measuresMatter(measures.lines, measures.options);
-  });
-  /** What "fix" offers for a link reports may not need. */
-  protected readonly fixItems = computed<SMTMenuItem<'text' | 'skip'>[]>(() => {
-    this.i18n.currentLang();
-    return [
-      { id: 'text', label: this.i18n.translate('sbp.check.action.to_text') },
-      { id: 'skip', label: this.i18n.translate('sbp.check.action.skip_column') },
-    ];
   });
   /** Where the period of the rows may come from. */
   protected readonly periodOptions = computed<SMTSelectOption<string>[]>(() => {
@@ -131,32 +97,6 @@ export class SbpUploadCheckComponent {
       id: option.source,
       label: this.periodText(option),
     }));
-  });
-
-  /** What is not loaded and why, as the table of the kit shows it. */
-  protected readonly linesConfig = computed<TableConfig<SbpCheckLine>>(() => {
-    // When no line is about a column (totals and cuts only), the column of dashes is not drawn.
-    const named = this.lines().some((line) => line.col !== '' && line.col !== '—');
-    return {
-      trackBy: (index) => index,
-      ariaLabel: this.i18n.translate('sbp.check.not_loading.title'),
-      layout: 'fit',
-      columns: {
-        column: { ...this.tableColumn<SbpCheckLine>('sbp.check.th.column', this.lineColCell), width: '18%' },
-        what: {
-          ...this.tableColumn<SbpCheckLine>('sbp.check.th.what', this.lineWhatCell),
-          width: named ? '42%' : '60%',
-        },
-        rows: {
-          header: { type: 'primitive', value: this.i18n.translate('sbp.check.th.rows') },
-          content: { type: 'primitive', value: (line) => line.rows ?? '' },
-          width: '10%',
-          align: 'right',
-        },
-        action: { ...this.tableColumn<SbpCheckLine>('sbp.check.th.action', this.lineActionCell), width: '30%' },
-      },
-      columnsOrder: named ? ['column', 'what', 'rows', 'action'] : ['what', 'rows', 'action'],
-    };
   });
 
   protected readonly conflictLetters = computed(() =>
@@ -230,14 +170,6 @@ export class SbpUploadCheckComponent {
     });
   }
 
-  protected text(part: SbpCheckText): string {
-    return this.i18n.translate(part.key, part.args);
-  }
-
-  protected what(line: SbpCheckLine): string {
-    return line.what.map((part) => this.text(part)).join(' · ');
-  }
-
   protected periodText(option: SbpPeriodOption): string {
     if (option.source === 'header' || option.source === 'load') {
       return this.i18n.translate(`sbp.check.period.${option.source}`);
@@ -252,7 +184,7 @@ export class SbpUploadCheckComponent {
   }
 
   /** A link reports do not need: the column becomes a text, and its rows are loaded, or it is left out. */
-  protected fix(letters: string, how: 'text' | 'skip'): void {
+  protected fix({ letters, how }: SbpCheckFix): void {
     this.changeColumn(how === 'text' ? { letters, role: 'text' } : { letters, hidden: true });
   }
 
@@ -294,17 +226,6 @@ export class SbpUploadCheckComponent {
   /** A refusal of what stands under the check is shown with the refusals of the check. */
   protected onFailed(problem: ProblemDetail): void {
     this.errors.set(problemLines(problem));
-  }
-
-  protected number(value: number): string {
-    return new Intl.NumberFormat(this.lang(), { maximumFractionDigits: 2 }).format(value);
-  }
-
-  private tableColumn<T>(key: string, template: Signal<TemplateRef<unknown>>): ColumnInfo<T> {
-    return {
-      header: { type: 'primitive', value: this.i18n.translate(key) },
-      content: { type: 'templateRef', value: template },
-    };
   }
 
   private changeColumn(change: { letters: string; role?: string; hidden?: boolean }): void {

@@ -1,23 +1,4 @@
 @if (check(); as view) {
-  <div class="sbp-section__head">
-    <h3 class="sbp-section__title" data-testid="sbp-check-rejected-title">
-      {{ (pre() ? 'sbp.check.rejected.title_pre' : 'sbp.check.rejected.title_post') | t: { n: view.rejectedCount } }}
-    </h3>
-    <span class="sbp-spacer"></span>
-    <button
-      smt-button
-      type="button"
-      smtVariant="secondary"
-      smtSize="sm"
-      smtIcon="download"
-      data-testid="sbp-check-download"
-      [smtLoading]="saving()"
-      [disabled]="disabled()"
-      (click)="download()"
-    >
-      {{ 'sbp.check.rejected.download' | t }}
-    </button>
-  </div>
   <ui-local-table data-testid="sbp-check-rejected" [rows]="view.rejected" [config]="config()" />
   @if (view.rejected.length < view.rejectedCount) {
     <div class="sbp-row sbp-muted">

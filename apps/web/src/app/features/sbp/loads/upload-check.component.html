@@ -20,50 +20,21 @@
       </smt-alert>
     }
 
-    <p class="sbp-sum" role="status" data-testid="sbp-check-summary">
-      <span
-        class="material-symbols-outlined sbp-sum__icon"
-        aria-hidden="true"
-        [class.sbp-sum__icon--bad]="check.rejectedCount > 0"
-        >{{ check.rejectedCount > 0 ? 'report' : 'task_alt' }}</span
-      >
-      <strong data-testid="sbp-check-loaded">
-        {{ (pre() ? 'sbp.check.sum.to_load' : 'sbp.check.sum.loaded') | t: { n: number(check.loaded) } }}
-      </strong>
-      <span class="sbp-muted" data-testid="sbp-check-read">{{
-        'sbp.check.sum.of' | t: { n: number(check.read) }
-      }}</span>
-      <span class="sbp-sum__dot" aria-hidden="true">·</span>
-      <span
-        data-testid="sbp-check-rejected-count"
-        [class.sbp-muted]="!check.rejectedCount"
-        [class.sbp-warn-text]="check.rejectedCount > 0"
-      >
-        {{ (pre() ? 'sbp.check.sum.will_not' : 'sbp.check.sum.not_loaded') | t: { n: number(check.rejectedCount) } }}
-      </span>
-      @if (totalText(); as text) {
-        <span class="sbp-sum__dot" aria-hidden="true">·</span>
-        <span
-          data-testid="sbp-check-total"
-          [attr.data-total]="total()"
-          [class.sbp-muted]="total() !== 'bad'"
-          [class.sbp-danger-text]="total() === 'bad'"
-        >
-          {{ text }}
-        </span>
-      }
-      @if (card()?.loadedAt; as loadedAt) {
-        <span class="sbp-sum__dot" aria-hidden="true">·</span>
-        <span class="sbp-muted" data-testid="sbp-check-loaded-at">
-          {{ 'sbp.check.sum.loaded_at' | t: { date: (loadedAt | date: 'dd.MM.yyyy HH:mm') ?? '' } }}
-        </span>
-      }
-    </p>
-
     <div class="sbp-fields-row" data-testid="sbp-check-fields">
-      <smt-control class="sbp-period" [smtLabel]="'sbp.check.period.label' | t">
+      <smt-control class="sbp-period sbp-labelled" [smtLabel]="'sbp.check.period.label' | t">
+        <span class="sbp-labelled__extra">
+          <span
+            class="material-symbols-outlined sbp-hint-icon"
+            role="img"
+            data-testid="sbp-check-period-hint"
+            [attr.aria-label]="'sbp.check.period.hint' | t"
+            [smtTooltip]="'sbp.check.period.hint' | t"
+            >info</span
+          >
+        </span>
         @for (turn of [redraw()]; track turn) {
           <smt-select
+            class="sbp-labelled__field"
             smtTriggerId="sbp-check-period-field"
             data-testid="sbp-check-period"
             [disabled]="busy() || !canEdit()"
@@ -99,39 +70,22 @@
       }
     </div>
 
-    <div class="sbp-section__head">
-      <h3 class="sbp-section__title">{{ 'sbp.check.not_loading.title' | t }}</h3>
-      <span class="sbp-spacer"></span>
-      <button
-        smt-button
-        type="button"
-        smtVariant="ghost"
-        smtSize="sm"
-        smtIcon="refresh"
-        data-testid="sbp-check-recheck"
-        [attr.title]="pre() ? null : ('sbp.check.loaded_note' | t)"
-        [disabled]="busy()"
-        (click)="recheck()"
-      >
-        {{ 'sbp.check.recheck' | t }}
-      </button>
-    </div>
-    @if (!lines().length) {
-      <p class="sbp-muted" data-testid="sbp-check-clean">{{ 'sbp.check.not_loading.none' | t }}</p>
-    } @else {
-      <ui-local-table data-testid="sbp-check-lines" [rows]="lines()" [config]="linesConfig()" />
-    }
+    <app-sbp-check-errors
+      class="sbp-stack"
+      [check]="check"
+      [disabled]="busy()"
+      (fix)="fix($event)"
+      (showAll)="allRejected()"
+      (failed)="onFailed($event)"
+    />
 
-    @if (check.rejectedCount) {
-      <app-sbp-check-rejected
-        class="sbp-stack"
-        [check]="check"
-        [pre]="pre()"
-        [disabled]="busy()"
-        (showAll)="allRejected()"
-        (failed)="onFailed($event)"
-      />
-    }
+    <app-sbp-check-outcome
+      class="sbp-stack"
+      [check]="check"
+      [loadedAt]="card()?.loadedAt ?? null"
+      [disabled]="busy()"
+      (recheck)="recheck()"
+    />
   }
 } @else if (busy()) {
   <p class="sbp-muted" role="status" data-testid="sbp-check-reading">{{ 'sbp.upload.reading' | t }}</p>
@@ -150,41 +104,3 @@
     </button>
   </div>
 }
-
-<ng-template #lineColCell let-line>
-  <span class="sbp-ellipsis" data-testid="sbp-check-line" [attr.title]="line.col">{{ line.col }}</span>
-</ng-template>
-<ng-template #lineWhatCell let-line>
-  <span class="sbp-wrap" data-testid="sbp-check-what">{{ what(line) }}</span>
-</ng-template>
-<ng-template #lineActionCell let-line>
-  <div class="sbp-inline">
-    @if (line.action; as action) {
-      @if (action.kind === 'column' && canEdit()) {
-        <smt-dropdown-button
-          data-testid="sbp-check-fix"
-          [label]="'sbp.check.fix' | t"
-          [items]="fixItems()"
-          [disabled]="busy()"
-          (itemSelect)="fix(action.letters, $event)"
-        />
-      }
-      @if (action.kind === 'add' && canAdd()) {
-        <a
-          tabindex="0"
-          smt-button
-          smtVariant="secondary"
-          smtSize="sm"
-          data-testid="sbp-check-add"
-          [routerLink]="['/sbp/refs', action.bookId]"
-          [queryParams]="{ addRow: 1, code: action.code, fromLoad: loadId() }"
-        >
-          {{ 'sbp.check.action.add_to_book' | t }}
-        </a>
-      }
-    }
-    @if (line.note; as note) {
-      <span class="sbp-muted">{{ text(note) }}</span>
-    }
-  </div>
-</ng-template>

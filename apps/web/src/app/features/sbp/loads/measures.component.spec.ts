@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, describe, expect, it } from 'vitest';
+import { SMTTooltipDirective } from '@shared/ui-kit/directives/tooltip/tooltip.directive';
 import { SbpMeasureLine, SbpMeasureOption } from '../sbp-loads.api';
 import { aCard, aColumnsView, allByTestId, byTestId, settle, textOf } from '../sbp-testing';
 import { SbpMeasurePick, SbpMeasuresComponent } from './measures.component';
@@ -65,7 +66,7 @@ describe('the measures of a sheet', () => {
 
     const fields = allByTestId(fixture, 'sbp-measure');
     expect(fields.map((field) => field.tagName)).toEqual(['SMT-CONTROL', 'SMT-CONTROL']);
-    expect(textOf(fields[0].querySelector('.smt-control__label'))).toBe('Показатель «TEST sum»');
+    expect(textOf(fields[0].querySelector('.smt-control__label'))).toBe('Числа «TEST sum» в отчётах');
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('select, h3').length).toBe(0);
     const choice = fixture.debugElement.query(By.css('[data-letters="C"] [data-testid="sbp-measure-choice"]'));
     expect(choice.name).toBe('smt-select');
@@ -80,19 +81,29 @@ describe('the measures of a sheet', () => {
     expect(picks).toEqual([{ letters: 'C', measure: 'TEST plan' }]);
   });
 
-  it('keeps the long explanation in the sign beside the field and marks a measure that stands apart', async () => {
+  it('keeps the long explanation in the sign at the label and marks there a measure that stands apart', async () => {
     const { fixture } = await render([line(), line({ letters: 'P', header: 'TEST docs', id: true, alone: false })]);
+    const tips = (testId: string): string[] =>
+      fixture.debugElement
+        .queryAll(By.css(`[data-testid="${testId}"]`))
+        .map((sign) => sign.injector.get(SMTTooltipDirective).text());
 
-    const hints = allByTestId(fixture, 'sbp-measure-hint').map((sign) => sign.getAttribute('title') ?? '');
-    expect(hints[0]).toContain('Колонок: 12.');
-    expect(hints[0]).toContain('Показатель — под каким названием');
-    expect(hints[1]).toContain('Номера документов, колонок: 12.');
+    const hints = tips('sbp-measure-hint');
+    expect(hints[0]).toContain('Под этим названием числа колонок «TEST sum» (колонок: 12) стоят в «Отчётах»');
+    expect(hints[1]).toContain('номера документов колонок «TEST docs» (колонок: 12)');
+    expect(allByTestId(fixture, 'sbp-measure-hint')[0].getAttribute('aria-label')).toBe(hints[0]);
     // The text itself is not on the screen: only its sign is.
-    expect(textOf(fixture.nativeElement as HTMLElement)).not.toContain('под каким названием');
+    expect(textOf(fixture.nativeElement as HTMLElement)).not.toContain('Под этим названием');
     const alone = allByTestId(fixture, 'sbp-measure-alone');
     expect(alone.length).toBe(1);
     expect(alone[0].tagName).toBe('SMT-TAG');
     expect(textOf(alone[0])).toBe('отдельный');
+    expect(tips('sbp-measure-alone')[0]).toContain('в других загруженных файлах такого показателя нет');
+    // The sign and the mark stand on the line of the label, the list under them.
+    const field = allByTestId(fixture, 'sbp-measure')[0];
+    expect(field.classList.contains('sbp-labelled')).toBe(true);
+    expect(alone[0].closest('.sbp-labelled__extra')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-measure-choice')?.classList.contains('sbp-labelled__field')).toBe(true);
   });
 
   it('returns to the measure of the header, and only names the measure for a person who may not choose', async () => {

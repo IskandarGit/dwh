@@ -1,9 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from '@core/services/toast.service';
+import { SMTTooltipDirective } from '@shared/ui-kit/directives/tooltip/tooltip.directive';
 import { SbpCheckView, SbpLoadsApiService, SbpMeasureLine } from '../sbp-loads.api';
 import { aCard, aCheckView, aColumnsView, allByTestId, byTestId, permissions, settle, textOf } from '../sbp-testing';
 import { SbpUploadCheckComponent } from './upload-check.component';
@@ -53,6 +54,23 @@ async function render(view: SbpCheckView = aCheckView(), allowed = true, firstFa
   return { fixture, api, toast, ready };
 }
 
+function tipOf(fixture: ComponentFixture<unknown>, testId: string): string {
+  return fixture.debugElement
+    .query(By.css(`[data-testid="${testId}"]`))
+    .injector.get(SMTTooltipDirective)
+    .text();
+}
+
+/** Where the parts of the step stand from the top, by the order of their elements. */
+function order(fixture: ComponentFixture<unknown>, testIds: string[]): string[] {
+  const all = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid]'));
+  return [...testIds].sort(
+    (a, b) =>
+      all.findIndex((element) => element.getAttribute('data-testid') === a) -
+      all.findIndex((element) => element.getAttribute('data-testid') === b),
+  );
+}
+
 const LINK = {
   col: 'A',
   name: 'TEST district',
@@ -72,42 +90,65 @@ const LINK = {
 describe('SbpUploadCheckComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('says the outcome of the check in one line of text, with no tiles and no alert', async () => {
-    const { fixture, ready } = await render();
+  it('stands from the top: the fields, the tables of the errors under tabs, the lines of the outcome', async () => {
+    const { fixture, ready } = await render(aCheckView({ links: [LINK] }));
 
-    const summary = byTestId(fixture, 'sbp-check-summary');
-    expect(summary?.tagName).toBe('P');
-    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toBe('К загрузке строк: 8');
-    expect(textOf(byTestId(fixture, 'sbp-check-read'))).toBe('из 10');
-    expect(textOf(byTestId(fixture, 'sbp-check-rejected-count'))).toBe('не загрузится: 2');
-    expect(byTestId(fixture, 'sbp-check-rejected-count')?.classList.contains('sbp-warn-text')).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('ui-kpi-card, smt-alert').length).toBe(0);
+    expect(order(fixture, ['sbp-check-outcome', 'sbp-check-tabs', 'sbp-check-fields'])).toEqual([
+      'sbp-check-fields',
+      'sbp-check-tabs',
+      'sbp-check-outcome',
+    ]);
+    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toBe('Загрузятся 8 строк');
+    expect(textOf(byTestId(fixture, 'sbp-check-rejected-count'))).toBe('Не загрузятся 2 строки');
+    // The old line "to load: 8 of 10 · will not load: 2" and the table "not loaded" are gone.
+    expect(byTestId(fixture, 'sbp-check-summary')).toBeNull();
+    expect(byTestId(fixture, 'sbp-check-read')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('ui-kpi-card').length).toBe(0);
     expect(ready).toEqual([true]);
   });
 
-  it('says of the total of the file that it fits, differs or has no numbers', async () => {
-    const col = { col: 'B', file: 10, sum: 10, loaded: 10, rejected: 0, ok: true };
-    const ok = await render(
-      aCheckView({ rejectedCount: 0, rejected: [], totalCheck: { rowNo: 3, cols: [col], bad: 0 } }),
-    );
-    expect(textOf(byTestId(ok.fixture, 'sbp-check-total'))).toBe('итог файла сходится по показателям: 1');
+  it('shows a clean sheet with no table at all: the fields and the outcome only', async () => {
+    const { fixture } = await render(aCheckView({ loaded: 10, rejectedCount: 0, rejected: [] }));
 
-    TestBed.resetTestingModule();
-    const bad = await render(aCheckView({ totalCheck: { rowNo: 3, cols: [{ ...col, sum: 9, ok: false }], bad: 1 } }));
-    expect(textOf(byTestId(bad.fixture, 'sbp-check-total'))).toBe('итог файла расходится: по 1 из 1');
-    expect(byTestId(bad.fixture, 'sbp-check-total')?.classList.contains('sbp-danger-text')).toBe(true);
-
-    TestBed.resetTestingModule();
-    const none = await render();
-    expect(byTestId(none.fixture, 'sbp-check-total')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('ui-local-table, smt-tab-bar')).toBeNull();
+    expect(byTestId(fixture, 'sbp-check-download')).toBeNull();
+    const first = byTestId(fixture, 'sbp-check-out-load')?.querySelector('p') ?? null;
+    expect(textOf(first).replace(/\s+/g, ' ')).toBe('Загрузятся 10 строк · ошибок нет');
+    expect(byTestId(fixture, 'sbp-check-clean')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-check-rejected-count')).toBeNull();
   });
 
-  it('puts the period and the measure of the sheet in one row of fields', async () => {
+  it('says in red that the total of the file differs, with the columns under "what to check"', async () => {
+    const col = { col: 'B', file: 10, sum: 10, loaded: 10, rejected: 0, ok: true };
+    const view = aCheckView({
+      loaded: 10,
+      rejectedCount: 0,
+      rejected: [],
+      totalCheck: { rowNo: 3, cols: [col, { ...col, col: 'C', sum: 9, ok: false }], bad: 1 },
+      columnNames: { C: 'TEST April' },
+    });
+    const { fixture } = await render(view);
+
+    expect(textOf(byTestId(fixture, 'sbp-check-total'))).toBe('Итог файла не сходится с суммой строк');
+    expect(byTestId(fixture, 'sbp-check-total')?.classList.contains('sbp-danger-text')).toBe(true);
+    expect(textOf(byTestId(fixture, 'sbp-check-out-total'))).toContain('— в 1 колонке из 2, список выше');
+    expect(textOf(byTestId(fixture, 'sbp-check-to-check'))).toBe('Что проверить');
+    expect(textOf(byTestId(fixture, 'sbp-check-line'))).toBe('C · TEST April');
+    expect(byTestId(fixture, 'sbp-check-tabs')).toBeNull();
+    expect(order(fixture, ['sbp-check-outcome', 'sbp-check-lines'])).toEqual(['sbp-check-lines', 'sbp-check-outcome']);
+  });
+
+  it('puts the period and the measure of the sheet in one row of fields, their signs at the labels', async () => {
     const { fixture, api } = await render();
 
     const row = byTestId(fixture, 'sbp-check-fields');
     expect(row?.querySelector('[data-testid="sbp-check-period"]')).not.toBeNull();
     expect(row?.querySelector('[data-testid="sbp-measure-choice"]')).not.toBeNull();
+    const labels = Array.from(row?.querySelectorAll('.smt-control__label') ?? [], (label) => textOf(label));
+    expect(labels).toEqual(['Период', 'Числа «TEST sum» в отчётах']);
+    expect(tipOf(fixture, 'sbp-check-period-hint')).toContain('К какому месяцу относятся числа');
+    expect(byTestId(fixture, 'sbp-check-period-hint')?.closest('.sbp-labelled__extra')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-measure-alone')?.closest('.sbp-labelled__extra')).not.toBeNull();
     expect(api.columns).toHaveBeenCalledWith(7);
     expect(api.card).not.toHaveBeenCalled();
     expect(byTestId(fixture, 'sbp-check-belongs')).toBeNull();
@@ -124,8 +165,15 @@ describe('SbpUploadCheckComponent', () => {
 
     expect(api.card).toHaveBeenCalledWith(7);
     expect(api.columns).not.toHaveBeenCalled();
-    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toBe('Загружено строк: 8');
-    expect(textOf(byTestId(fixture, 'sbp-check-loaded-at'))).toMatch(/^загружено 13\.11\.2026 \d\d:05$/);
+    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toBe('Загружено 8 строк');
+    expect(textOf(byTestId(fixture, 'sbp-check-rejected-count'))).toBe('Не загружены 2 строки');
+    expect(textOf(byTestId(fixture, 'sbp-check-loaded-at'))).toMatch(/^13\.11\.2026 \d\d:05$/);
+    // What it belongs to is the third field of the row, after the period and the measure.
+    expect(order(fixture, ['sbp-check-belongs', 'sbp-measure', 'sbp-check-period'])).toEqual([
+      'sbp-check-period',
+      'sbp-measure',
+      'sbp-check-belongs',
+    ]);
     expect(byTestId(fixture, 'sbp-check-key')?.tagName).toBe('SMT-TAG');
     expect(textOf(byTestId(fixture, 'sbp-check-key'))).toContain('Programme');
     // The key is only read here: it is changed in the side panel of the load.
@@ -142,44 +190,41 @@ describe('SbpUploadCheckComponent', () => {
     expect(api.card).toHaveBeenCalledTimes(2);
   });
 
-  it('lists the rows that are not loaded in the table of the kit', async () => {
-    const { fixture } = await render();
+  it('lists the rows that are not loaded under the second tab, and asks the server for all of them', async () => {
+    const { fixture, api } = await render(aCheckView({ links: [LINK], rejectedCount: 40 }));
+
+    fixture.debugElement.query(By.css('[data-testid="sbp-check-tabs"]')).triggerEventHandler('valueChange', 'rows');
+    await settle(fixture);
 
     expect(byTestId(fixture, 'sbp-check-rejected')?.tagName).toBe('UI-LOCAL-TABLE');
     expect(allByTestId(fixture, 'sbp-check-rejected-row').length).toBe(2);
-    expect(byTestId(fixture, 'sbp-check-download')?.classList.contains('smt-button')).toBe(true);
+    byTestId(fixture, 'sbp-check-show-all')?.click();
+    await settle(fixture);
+    expect(api.check).toHaveBeenLastCalledWith(7, 'ru', true);
   });
 
-  it('draws no column of dashes when no line is about a column', async () => {
-    const cuts = [
-      { firstRow: 10, lastRow: 21, title: ['TEST'] },
-      { firstRow: 23, lastRow: 41, title: ['TEST'] },
-    ];
-    const { fixture } = await render(aCheckView({ rejectedCount: 0, rejected: [], cuts, cut: 1, otherCutRows: 19 }));
-
-    expect(textOf(byTestId(fixture, 'sbp-check-what'))).toBe('срез 2 (строки 23–41)');
-    expect(byTestId(fixture, 'sbp-check-line')).toBeNull();
-  });
-
-  it('offers one button "fix" with a menu for a link reports may not need, and one button to add a code', async () => {
+  it('makes a column a text or leaves it out by the button "fix" of its line', async () => {
     const { fixture, api } = await render(aCheckView({ links: [LINK] }));
 
-    expect(allByTestId(fixture, 'sbp-check-line').length).toBe(2);
-    expect(allByTestId(fixture, 'sbp-check-what').map((cell) => textOf(cell))).toEqual([
-      'в справочнике «District» не найдено значений: 1',
-      'кода «62» нет в справочнике «District»',
-    ]);
     const fix = fixture.debugElement.query(By.css('[data-testid="sbp-check-fix"]'));
-    expect(fix.name).toBe('smt-dropdown-button');
-    expect((fix.componentInstance.items() as { id: string }[]).map((item) => item.id)).toEqual(['text', 'skip']);
-    expect(allByTestId(fixture, 'sbp-check-add').length).toBe(1);
-
     fix.triggerEventHandler('itemSelect', 'text');
     await settle(fixture);
     expect(api.changeColumns).toHaveBeenLastCalledWith(7, [{ letters: 'A', role: 'text' }]);
-    fix.triggerEventHandler('itemSelect', 'skip');
+    fixture.debugElement.query(By.css('[data-testid="sbp-check-fix"]')).triggerEventHandler('itemSelect', 'skip');
     await settle(fixture);
     expect(api.changeColumns).toHaveBeenLastCalledWith(7, [{ letters: 'A', hidden: true }]);
+  });
+
+  it('shows with the refusals of the check that the list could not be handed over as a file', async () => {
+    const { fixture, api } = await render(aCheckView({ links: [LINK] }));
+    api.rejected.mockReturnValueOnce(
+      throwError(() => ({ title: 'x', status: 500, code: 'internal', detail: 'no file' })),
+    );
+
+    byTestId(fixture, 'sbp-check-download')?.click();
+    await settle(fixture);
+
+    expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('no file');
   });
 
   it('picks where the period comes from in a select of the kit', async () => {
@@ -194,13 +239,14 @@ describe('SbpUploadCheckComponent', () => {
     expect(api.setPeriod).toHaveBeenCalledWith(7, 'R', 'ru');
   });
 
-  it('asks the check anew with a quiet button "check again"', async () => {
+  it('asks the check anew with a quiet sign at the end of the first line of the outcome', async () => {
     const { fixture, api } = await render();
 
     byTestId(fixture, 'sbp-check-recheck')?.click();
     await settle(fixture);
 
     expect(api.check).toHaveBeenCalledTimes(2);
+    expect(byTestId(fixture, 'sbp-check-recheck')?.closest('[data-testid="sbp-check-out-load"]')).not.toBeNull();
     expect(byTestId(fixture, 'sbp-check-recheck')?.classList.contains('smt-button--ghost')).toBe(true);
   });
 
@@ -208,7 +254,7 @@ describe('SbpUploadCheckComponent', () => {
     const { fixture, ready } = await render(aCheckView(), true, true);
 
     expect(textOf(byTestId(fixture, 'sbp-check-errors'))).toContain('no answer');
-    expect(byTestId(fixture, 'sbp-check-summary')).toBeNull();
+    expect(byTestId(fixture, 'sbp-check-outcome')).toBeNull();
     expect(ready).toEqual([false]);
 
     byTestId(fixture, 'sbp-check-retry')?.click();
@@ -216,7 +262,7 @@ describe('SbpUploadCheckComponent', () => {
 
     expect(byTestId(fixture, 'sbp-check-errors')).toBeNull();
     expect(byTestId(fixture, 'sbp-check-retry')).toBeNull();
-    expect(byTestId(fixture, 'sbp-check-summary')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-check-outcome')).not.toBeNull();
     expect(ready).toEqual([false, true]);
   });
 
@@ -242,7 +288,9 @@ describe('SbpUploadCheckComponent', () => {
     expect(toast.show).toHaveBeenCalledWith('success', expect.stringContaining('TEST-load.xlsx'));
     expect(done.length).toBe(1);
     expect(api.card).toHaveBeenCalledWith(7);
-    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toBe('Загружено строк: 8');
+    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toBe('Загружено 8 строк');
+    expect(byTestId(fixture, 'sbp-check-loaded-at')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-check-belongs')).not.toBeNull();
   });
 
   it('shows the outcome when the rows were loaded by a press whose answer was lost', async () => {
@@ -268,14 +316,6 @@ describe('SbpUploadCheckComponent', () => {
     expect(done.length).toBe(1);
   });
 
-  it('says a clean file has nothing left out and writes the outcome quietly', async () => {
-    const { fixture } = await render(aCheckView({ loaded: 10, rejectedCount: 0, rejected: [] }));
-
-    expect(byTestId(fixture, 'sbp-check-clean')).not.toBeNull();
-    expect(byTestId(fixture, 'sbp-check-rejected')).toBeNull();
-    expect(byTestId(fixture, 'sbp-check-rejected-count')?.classList.contains('sbp-muted')).toBe(true);
-  });
-
   it('does not let a person who only looks change the period or the measure', async () => {
     const { fixture } = await render(aCheckView({ status: 'loaded' }), false);
 
@@ -283,7 +323,7 @@ describe('SbpUploadCheckComponent', () => {
     expect(period.componentInstance.isDisabled()).toBe(true);
     expect(byTestId(fixture, 'sbp-measure-choice')).toBeNull();
     // What used to be a line of text above the check is the hint of "check again".
-    expect(byTestId(fixture, 'sbp-check-recheck')?.getAttribute('title')).toContain('Строки загружены');
+    expect(tipOf(fixture, 'sbp-check-recheck')).toContain('отклонённые строки могут загрузиться');
   });
 
   it('reads the check anew when the columns were changed elsewhere before the rows were loaded', async () => {
@@ -318,14 +358,6 @@ describe('SbpUploadCheckComponent', () => {
     expect(select()).not.toBe(before);
   });
 
-  it('writes the numbers of the outcome as numbers are read', async () => {
-    const { fixture } = await render(aCheckView({ read: 123456, loaded: 12345, rejectedCount: 1111 }));
-
-    expect(textOf(byTestId(fixture, 'sbp-check-loaded'))).toMatch(/^К загрузке строк: 12\s345$/);
-    expect(textOf(byTestId(fixture, 'sbp-check-read'))).toMatch(/^из 123\s456$/);
-    expect(textOf(byTestId(fixture, 'sbp-check-rejected-count'))).toMatch(/^не загрузится: 1\s111$/);
-  });
-
   it('shows the refusal of a change of the measure and reads the check anew when the load was changed elsewhere', async () => {
     const { fixture, api } = await render();
     api.changeColumns.mockReturnValueOnce(
@@ -349,6 +381,7 @@ describe('SbpUploadCheckComponent', () => {
 
     expect(api.columns).not.toHaveBeenCalled();
     expect(byTestId(fixture, 'sbp-check-blocked')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-check-outcome')).toBeNull();
     api.check.mockReturnValueOnce(of(aCheckView()));
     fixture.componentInstance['recheck']();
     await settle(fixture);
