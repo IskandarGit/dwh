@@ -182,6 +182,27 @@ describe('SbpCheckErrorsComponent', () => {
     expect((byTestId(fixture, 'sbp-check-download') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('offers only the tab of the rows when rows are left out and no reason is listed', async () => {
+    const { fixture } = await render(aCheckView());
+
+    const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'));
+    expect(tabs.map((tab) => textOf(tab).replace(/\s+/g, ' '))).toEqual(['Строки с ошибками 2']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(byTestId(fixture, 'sbp-check-rejected')).not.toBeNull();
+    expect(byTestId(fixture, 'sbp-check-lines')).toBeNull();
+  });
+
+  it('gives the narrow columns room for their header and their button, and wraps what does not fit', async () => {
+    const { fixture } = await render(aCheckView({ links: [LINK], problems: [PROBLEM] }));
+
+    // "Where in the file" wraps: the numbers of the rows are never cut off by an ellipsis.
+    const where = allByTestId(fixture, 'sbp-check-line');
+    expect(where.every((cell) => cell.classList.contains('sbp-wrap'))).toBe(true);
+    expect(where.some((cell) => cell.classList.contains('sbp-ellipsis'))).toBe(false);
+    expect(byTestId(fixture, 'sbp-check-fix')?.classList.contains('sbp-nowrap')).toBe(true);
+    expect(byTestId(fixture, 'sbp-check-add')?.classList.contains('sbp-nowrap')).toBe(true);
+  });
+
   it('passes on the wish to see every row and returns to the first tab when no row is left out any more', async () => {
     const { fixture } = await render(aCheckView({ links: [LINK], rejectedCount: 40 }));
     let asked = 0;

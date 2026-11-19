@@ -48,12 +48,14 @@
   <span class="sbp-wrap" data-testid="sbp-check-what" [class.sbp-err-child]="line.child">{{ what(line) }}</span>
 </ng-template>
 <ng-template #whereCell let-line>
-  <span class="sbp-ellipsis" data-testid="sbp-check-line" [attr.title]="where(line)">{{ where(line) }}</span>
+  <!-- The numbers of the rows stand after the column: the cell wraps, nothing of it is cut off. -->
+  <span class="sbp-wrap" data-testid="sbp-check-line">{{ where(line) }}</span>
 </ng-template>
 <ng-template #actionCell let-line>
   @if (line.action; as action) {
     @if (action.kind === 'column' && canEdit()) {
       <smt-dropdown-button
+        class="sbp-nowrap"
         data-testid="sbp-check-fix"
         [label]="'sbp.check.fix' | t"
         [items]="fixItems()"
@@ -66,6 +68,7 @@
       <a
         tabindex="0"
         smt-button
+        class="sbp-nowrap"
         smtVariant="secondary"
         smtSize="sm"
         data-testid="sbp-check-add"

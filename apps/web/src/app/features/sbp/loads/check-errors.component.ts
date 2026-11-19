@@ -27,6 +27,13 @@ import { SbpCheckView, SbpLoadsApiService } from '../sbp-loads.api';
 import { SbpCheckRejectedComponent } from './check-rejected.component';
 import { SbpCheckLine, SbpCheckText, checkLines } from './sbp-check';
 
+/**
+ * The widths of the narrow columns, in percent: on a screen 1024 wide the header "rows" and the button "add to the
+ * book" still stand in one line.
+ */
+const ROWS_WIDTH = 10;
+const ACTION_WIDTH = 24;
+
 /** The two tables of the errors: by what is wrong, and row by row. */
 export type SbpCheckTab = 'why' | 'rows';
 
@@ -97,15 +104,15 @@ export class SbpCheckErrorsComponent {
   });
   protected readonly tabs = computed<SMTTabItem<SbpCheckTab>[]>(() => {
     this.i18n.currentLang();
-    return [
-      { value: 'why', label: this.i18n.translate('sbp.check.tab.why'), panelId: 'sbp-check-panel' },
-      {
-        value: 'rows',
-        label: this.i18n.translate('sbp.check.tab.rows'),
-        count: this.check().rejectedCount,
-        panelId: 'sbp-check-panel',
-      },
-    ];
+    const rows: SMTTabItem<SbpCheckTab> = {
+      value: 'rows',
+      label: this.i18n.translate('sbp.check.tab.rows'),
+      count: this.check().rejectedCount,
+      panelId: 'sbp-check-panel',
+    };
+    // Rows are left out but no reason is listed: the tab of reasons would be empty, so it is not offered.
+    if (!this.lines().length) return [rows];
+    return [{ value: 'why', label: this.i18n.translate('sbp.check.tab.why'), panelId: 'sbp-check-panel' }, rows];
   });
   /** What "fix" offers for a link reports may not need. */
   protected readonly fixItems = computed<SMTMenuItem<'text' | 'skip'>[]>(() => {
@@ -124,6 +131,8 @@ export class SbpCheckErrorsComponent {
     const counted = lines.some((line) => line.rows !== null);
     const acting = lines.some((line) => line.action !== null);
     const title = this.i18n.translate(errors ? 'sbp.check.tab.why' : 'sbp.check.to_check');
+    // A difference of the total is a long line with numbers and has no buttons beside it: it gets half of the table.
+    const whatWidth = errors ? 32 : 50;
     const columns = ['what', 'where'];
     if (counted) columns.push('rows');
     if (acting) columns.push('action');
@@ -132,18 +141,25 @@ export class SbpCheckErrorsComponent {
       ariaLabel: title,
       layout: 'fit',
       columns: {
-        what: { ...this.column(errors ? 'sbp.check.th.error' : 'sbp.check.th.diff', this.whatCell), width: '38%' },
+        what: {
+          ...this.column(errors ? 'sbp.check.th.error' : 'sbp.check.th.diff', this.whatCell),
+          width: `${whatWidth}%`,
+        },
         where: {
           ...this.column('sbp.check.th.where', this.whereCell),
-          width: `${62 - (counted ? 8 : 0) - (acting ? 18 : 0)}%`,
+          width: `${100 - whatWidth - (counted ? ROWS_WIDTH : 0) - (acting ? ACTION_WIDTH : 0)}%`,
         },
         rows: {
           header: { type: 'primitive', value: this.i18n.translate('sbp.check.th.rows') },
           content: { type: 'primitive', value: (line) => line.rows ?? '' },
-          width: '8%',
+          width: `${ROWS_WIDTH}%`,
           align: 'right',
         },
-        action: { header: { type: 'primitive', value: '' }, content: this.cell(this.actionCell), width: '18%' },
+        action: {
+          header: { type: 'primitive', value: '' },
+          content: this.cell(this.actionCell),
+          width: `${ACTION_WIDTH}%`,
+        },
       },
       columnsOrder: columns,
     };

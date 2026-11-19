@@ -20,7 +20,9 @@
           &ngsp;<span class="sbp-muted" [attr.data-testid]="'sbp-check-out-' + line.kind + '-rest'">
             @for (part of line.parts; track $index) {
               @if (part.tip) {
-                <span class="sbp-dotted" [attr.data-testid]="part.testId" [smtTooltip]="part.tip">{{ part.text }}</span>
+                <span class="sbp-dotted" tabindex="0" [attr.data-testid]="part.testId" [smtTooltip]="part.tip">{{
+                  part.text
+                }}</span>
               } @else {
                 <span [attr.data-testid]="part.testId">{{ part.text }}</span>
               }
