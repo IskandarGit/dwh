@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -216,7 +217,12 @@ public class SbpLoadColumnsService {
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
             List<Column> before = known(load, sheet, books());
-            List<ColumnEdit> changes = named(edit.columns(), before, userId);
+            List<ColumnEdit> asked = edit.columns() == null ? List.<ColumnEdit>of() : edit.columns();
+            if (asked.stream().anyMatch(change -> change.field() != null)) {
+                // The change is tried without the names first: a refused change leaves no name behind at a book.
+                tried(asked, before, edit.cut(), sheet, id);
+            }
+            List<ColumnEdit> changes = named(asked, before, userId);
             // A name written just now is kept at its book: the books are read after it.
             SbpBooks books = books();
             List<Col> cols = SbpColumns.working(before);
@@ -235,6 +241,34 @@ public class SbpLoadColumnsService {
                     userId, actor -> SbpLoadErrors.saved(loads.markup(id, columns, cut, revision, actor.name())));
             return view(id, revision + 1, true, columns, cut, sheet, books, measuresView(columns, id));
         });
+    }
+
+    /** Applies a change with every field named as its book, and keeps nothing: what is wrong with it is thrown. */
+    private void tried(List<ColumnEdit> asked, List<Column> before, @Nullable Integer cut, Sheet sheet, long id) {
+        SbpBooks books = books();
+        List<Col> cols = SbpColumns.working(before);
+        List<Known> offered = measuresView(before, id).options();
+        for (ColumnEdit change : asked) {
+            String role = change.role();
+            if (change.field() != null && role == null) {
+                String letters = change.letters() == null ? "" : change.letters().strip();
+                Target target = cols.stream()
+                        .filter(col -> col.letters.equals(letters))
+                        .findFirst()
+                        .map(col -> Target.of(col.role))
+                        .orElseThrow(() -> SbpLoadErrors.columnUnknown(letters));
+                if (target == null) {
+                    throw SbpLoadErrors.columnNotLink(letters);
+                }
+                role = SbpColumns.ROLE_REF + target.bookId();
+            }
+            apply(change.field() == null ? change : change.named(Objects.requireNonNull(role)), cols, books, offered);
+        }
+        List<Column> columns = SbpColumns.settle(cols.stream().map(Col::column).toList(), sheet, books);
+        int cuts = SbpTotals.prepare(columns, sheet).cuts().size();
+        if (cut != null && (cut < 1 || cut > Math.max(1, cuts))) {
+            throw SbpLoadErrors.cutInvalid(Math.max(1, cuts));
+        }
     }
 
     /**

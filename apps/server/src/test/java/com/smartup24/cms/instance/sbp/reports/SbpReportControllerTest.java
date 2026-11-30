@@ -479,6 +479,15 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                         Map.of("columns", List.of(Map.of(
                                 "letters", "B", "field", "", "links", List.of(Map.of("hops", List.of("999999"), "name", "TEST")))))),
                 "error.sbp.load_column_setting_invalid");
+        List<String> noStep = new java.util.ArrayList<>();
+        noStep.add(null);
+        assertRefused(
+                send(
+                        admin,
+                        SbpTestRequests.put(jdbc, url),
+                        Map.of("columns", List.of(Map.of(
+                                "letters", "B", "field", "", "links", List.of(Map.of("hops", noStep, "name", "TEST")))))),
+                "error.sbp.load_column_setting_invalid");
 
         var tied = send(
                 admin,
@@ -550,6 +559,17 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                         SbpTestRequests.put(jdbc, LOADS + "/" + second + "/columns"),
                         Map.of("columns", List.of(Map.of("letters", "B", "field", "Т".repeat(61))))),
                 "error.sbp.load_field_name_too_long");
+        assertRefused(
+                send(
+                        admin,
+                        SbpTestRequests.put(jdbc, LOADS + "/" + second + "/columns"),
+                        Map.of("columns", List.of(
+                                Map.of("letters", "B", "field", "TEST брошенное " + suffix),
+                                Map.of("letters", "C", "unit", 7)))),
+                "error.sbp.load_column_setting_invalid");
+        assertThat((List<String>) read(sendGet(admin, REFS + "/" + branches), "$.roles[*].name"))
+                .as("a refused change of the columns leaves no name behind at the book")
+                .doesNotContain("TEST брошенное " + suffix);
     }
 
     @Test

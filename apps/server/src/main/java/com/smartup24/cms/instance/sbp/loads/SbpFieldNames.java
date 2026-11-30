@@ -53,7 +53,7 @@ public class SbpFieldNames {
                 return kept.id();
             }
         }
-        long id = names.insert(bookId, clean, actor);
+        long id = names.insertOrFind(bookId, clean, actor);
         names.touch(bookId, actor);
         return id;
     }

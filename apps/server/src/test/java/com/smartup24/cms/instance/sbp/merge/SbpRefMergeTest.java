@@ -212,10 +212,10 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         assertThat((List<Number>) read(borrowerNow, ROWS + ".cells[1][0]"))
                 .as("every number is what it was before the merge")
                 .containsExactly(55.0, 10.0);
-        assertThat((List<String>) read(borrowerNow, "$.fields[?(@.t == 'level')].roleText"))
-                .as("the fields of the districts are of one book instead of two")
-                .contains("TEST Район " + suffix)
-                .doesNotContain("TEST Район (код B) " + suffix);
+        assertThat((List<String>) read(borrowerNow, "$.fields[?(@.t == 'level')].dim"))
+                .as("the fields of the districts are of the kept book: none of the book taken away is left")
+                .contains(issued, borrowerAfter)
+                .noneMatch(dim -> dim.equals(String.valueOf(books.longId())) || dim.startsWith(books.longId() + ":"));
 
         var report = sendGet(admin, REPORTS + "/" + reportId);
         assertThat((String) read(report, "$.spec.rows[0].dim")).isEqualTo(borrowerAfter);

@@ -448,9 +448,17 @@ public class SbpRefMergeService {
             String actor) {
         long keepId = plan.kept().ref().id();
         long absorbId = plan.absorbed().ref().id();
+        // The link columns that tied the two books to each other are gone once the books are one.
+        Set<String> goneHops = new HashSet<>();
+        if (plan.keptLink() != null) {
+            goneHops.add(plan.keptLink().key());
+        }
+        if (plan.absorbedLink() != null) {
+            goneHops.add(plan.absorbedLink().key());
+        }
         int loads = 0;
         for (LoadColumns load : store.loads()) {
-            List<Column> turned = turned(load.columns(), keepId, absorbId, kindKey, roleIds);
+            List<Column> turned = turned(load.columns(), keepId, absorbId, kindKey, roleIds, columnKeys, goneHops);
             if (turned != null) {
                 loads++;
                 if (write) {
@@ -460,7 +468,7 @@ public class SbpRefMergeService {
         }
         int memos = 0;
         for (Memo memo : store.memos()) {
-            List<Column> turned = turned(memo.columns(), keepId, absorbId, kindKey, roleIds);
+            List<Column> turned = turned(memo.columns(), keepId, absorbId, kindKey, roleIds, columnKeys, goneHops);
             if (turned != null) {
                 memos++;
                 if (write) {
@@ -471,21 +479,17 @@ public class SbpRefMergeService {
         List<FileKey> keys = store.keys(absorbId);
         if (write) {
             for (FileKey key : keys) {
+                // Only a key a person set at the kept book stands in the way: one the program once found there
+                // is read by nobody and gives its place up.
                 if (store.hasKey(key.loadId(), keepId)) {
                     store.dropKey(key.loadId(), absorbId);
                     continue;
                 }
+                store.dropFoundKey(key.loadId(), keepId);
                 String code = key.code();
                 String after = code == null ? null : plan.codeAfter(code);
                 store.moveKey(key.loadId(), absorbId, keepId, after == null ? code : after);
             }
-        }
-        Set<String> goneHops = new HashSet<>();
-        if (plan.keptLink() != null) {
-            goneHops.add(plan.keptLink().key());
-        }
-        if (plan.absorbedLink() != null) {
-            goneHops.add(plan.absorbedLink().key());
         }
         SbpReportRepoint.Change change = new SbpReportRepoint.Change(
                 absorbId, keepId, roleIds, code -> code == null ? null : plan.codeAfter(code), columnKeys, goneHops);
@@ -514,6 +518,23 @@ public class SbpRefMergeService {
      */
     static @Nullable List<Column> turned(
             List<Column> columns, long keepId, long absorbId, String kindKey, Map<Long, Long> roleIds) {
+        return turned(columns, keepId, absorbId, kindKey, roleIds, Map.of(), Set.of());
+    }
+
+    /**
+     * The same with the links of the columns further on turned too.
+     *
+     * @param columnKeys the key of a column of the absorbed book — the key of its column in the kept one
+     * @param goneHops the keys of the link columns that tied the two books to each other
+     */
+    static @Nullable List<Column> turned(
+            List<Column> columns,
+            long keepId,
+            long absorbId,
+            String kindKey,
+            Map<Long, Long> roleIds,
+            Map<String, String> columnKeys,
+            Set<String> goneHops) {
         List<Column> out = new ArrayList<>();
         boolean any = false;
         for (Column column : columns) {
@@ -522,7 +543,7 @@ public class SbpRefMergeService {
                 out.add(column);
                 continue;
             }
-            List<Link> links = turnedLinks(column.links(), keepId, absorbId, roleIds);
+            List<Link> links = turnedLinks(column.links(), keepId, absorbId, roleIds, columnKeys, goneHops);
             long role = roleIds.getOrDefault(target.roleId(), target.roleId());
             boolean ofAbsorbed = target.bookId() == absorbId;
             if (!ofAbsorbed && role == target.roleId()) {
@@ -541,12 +562,18 @@ public class SbpRefMergeService {
 
     /**
      * The links of a column further on after the merge: a link that ended at the absorbed book ends at the kept one,
-     * a name that became another name is told by its new number. A link that went on through a column of the
-     * absorbed book keeps the key of that column and is no way any more: a person marks it anew at the file. Null —
-     * the links name neither.
+     * a name that became another name is told by its new number, a step through a column of the absorbed book goes
+     * through its column in the kept one, and a step from one of the two books to the other is no step any more.
+     * A link left with no step — it led from one of the two books to the other — is gone: the column of the file
+     * points at that book itself. Null — the links name none of these.
      */
     private static @Nullable List<Link> turnedLinks(
-            @Nullable List<Link> links, long keepId, long absorbId, Map<Long, Long> roleIds) {
+            @Nullable List<Link> links,
+            long keepId,
+            long absorbId,
+            Map<Long, Long> roleIds,
+            Map<String, String> columnKeys,
+            Set<String> goneHops) {
         if (links == null) {
             return null;
         }
@@ -555,8 +582,16 @@ public class SbpRefMergeService {
         for (Link link : links) {
             long book = link.bookId() == absorbId ? keepId : link.bookId();
             long role = roleIds.getOrDefault(link.roleId(), link.roleId());
-            any |= book != link.bookId() || role != link.roleId();
-            out.add(new Link(link.hops(), book, role));
+            List<String> hops = new ArrayList<>();
+            for (String hop : link.hops()) {
+                if (!goneHops.contains(hop)) {
+                    hops.add(columnKeys.getOrDefault(hop, hop));
+                }
+            }
+            any |= book != link.bookId() || role != link.roleId() || !hops.equals(link.hops());
+            if (!hops.isEmpty()) {
+                out.add(new Link(List.copyOf(hops), book, role));
+            }
         }
         return any ? out : null;
     }

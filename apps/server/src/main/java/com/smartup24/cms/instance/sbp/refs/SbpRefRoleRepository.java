@@ -45,6 +45,29 @@ public class SbpRefRoleRepository {
                 .single();
     }
 
+    /**
+     * Keeps a name unless the book has it already — written a moment ago by somebody else too — and answers with
+     * its number either way.
+     */
+    public long insertOrFind(long refId, String name, String actor) {
+        return jdbc.sql("""
+                        insert into sbp_ref_roles (ref_id, name, created_by, modified_by)
+                        values (:refId, :name, :actor, :actor)
+                        on conflict (ref_id, lower(name)) do nothing
+                        returning id
+                        """)
+                .param("refId", refId)
+                .param("name", name)
+                .param("actor", actor)
+                .query(Long.class)
+                .optional()
+                .orElseGet(() -> jdbc.sql("select id from sbp_ref_roles where ref_id = :refId and lower(name) = lower(:name)")
+                        .param("refId", refId)
+                        .param("name", name)
+                        .query(Long.class)
+                        .single());
+    }
+
     public int rename(long refId, long roleId, String name, String actor) {
         return jdbc.sql("""
                         update sbp_ref_roles set name = :name, modified_at = now(), modified_by = :actor

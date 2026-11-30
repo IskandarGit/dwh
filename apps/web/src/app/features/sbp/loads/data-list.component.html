@@ -143,19 +143,19 @@
 </ng-template>
 <ng-template #actionsCell let-item>
   <div class="sbp-actions">
+    <a
+      tabindex="0"
+      smt-button
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="account_tree"
+      data-testid="sbp-data-links"
+      [routerLink]="['/sbp/data/links', item.id]"
+      [attr.title]="'sbp.links.open_hint' | t"
+    >
+      {{ 'sbp.links.open' | t }}
+    </a>
     @if (canEdit()) {
-      <a
-        tabindex="0"
-        smt-button
-        smtVariant="secondary"
-        smtSize="sm"
-        smtIcon="account_tree"
-        data-testid="sbp-data-links"
-        [routerLink]="['/sbp/data/links', item.id]"
-        [attr.title]="'sbp.links.open_hint' | t"
-      >
-        {{ 'sbp.links.open' | t }}
-      </a>
       <a
         tabindex="0"
         smt-button

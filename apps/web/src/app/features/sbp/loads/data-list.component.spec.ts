@@ -96,6 +96,8 @@ describe('SbpDataListComponent', () => {
     const { fixture } = await render(false);
 
     expect(byTestId(fixture, 'sbp-data-card')).not.toBeNull();
+    // The links of a file to the reference books are for reading too.
+    expect(byTestId(fixture, 'sbp-data-links')?.tagName).toBe('A');
     for (const id of [
       'sbp-data-upload',
       'sbp-data-new-period',

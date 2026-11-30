@@ -171,11 +171,20 @@ public class SbpRefMergeRepository {
     }
 
     public boolean hasKey(long loadId, long refId) {
-        return jdbc.sql("select exists (select 1 from sbp_load_keys where load_id = :load and ref_id = :ref)")
+        return jdbc.sql("select exists (select 1 from sbp_load_keys"
+                        + " where load_id = :load and ref_id = :ref and auto is null)")
                 .param("load", loadId)
                 .param("ref", refId)
                 .query(Boolean.class)
                 .single();
+    }
+
+    /** Removes a key the program once found by itself: such keys are read by nobody. */
+    public void dropFoundKey(long loadId, long refId) {
+        jdbc.sql("delete from sbp_load_keys where load_id = :load and ref_id = :ref and auto is not null")
+                .param("load", loadId)
+                .param("ref", refId)
+                .update();
     }
 
     public void dropKey(long loadId, long refId) {

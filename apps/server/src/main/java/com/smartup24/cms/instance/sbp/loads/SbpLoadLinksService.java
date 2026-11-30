@@ -168,6 +168,11 @@ public class SbpLoadLinksService {
             if (!byLetters.isEmpty()) {
                 throw SbpLoadErrors.columnUnknown(byLetters.keySet().iterator().next());
             }
+            // The loads of the form are held in one order — by their numbers — before any of them is written: two
+            // people who keep the links of two files of one form at once wait for each other, neither is refused.
+            List<Long> held = new ArrayList<>(sameForm(load).stream().map(Load::id).toList());
+            held.add(id);
+            held.stream().sorted().forEach(loads::lock);
             SbpLoadErrors.saved(loads.remark(id, after, revision, actor.name()));
             forms.remember(after, actor.name());
             for (Load other : sameForm(load)) {
@@ -250,7 +255,13 @@ public class SbpLoadLinksService {
         List<Link> links = new ArrayList<>();
         Set<List<String>> ways = new HashSet<>();
         for (LinkEdit link : wanted) {
-            List<String> hops = link.hops() == null ? List.<String>of() : List.copyOf(link.hops());
+            List<String> hops = new ArrayList<>();
+            for (String hop : link.hops() == null ? List.<String>of() : link.hops()) {
+                if (hop == null || hops.size() > HOPS_MAX) {
+                    throw SbpLoadErrors.columnSettingInvalid(column.letters());
+                }
+                hops.add(hop);
+            }
             Book end = end(first, hops, books);
             if (end == null || hops.size() > HOPS_MAX || !ways.add(hops)) {
                 throw SbpLoadErrors.columnSettingInvalid(column.letters());
@@ -259,8 +270,11 @@ public class SbpLoadLinksService {
             if (name.isEmpty()) {
                 throw SbpLoadErrors.linkNameRequired(column.letters(), wayWords(first, hops, books));
             }
-            links.add(new Link(hops, end.id(), names.id(end.id(), name, column.letters(), actor)));
+            links.add(new Link(List.copyOf(hops), end.id(), names.id(end.id(), name, column.letters(), actor)));
         }
+        // The links stand as the page draws them — by the order of the link columns of the books, a way before the
+        // ways that go on from it: of two ways under one name a row takes the upper one first.
+        links.sort((one, other) -> compare(places(first, one.hops(), books), places(first, other.hops(), books)));
         return column.linked(role, links);
     }
 
@@ -277,6 +291,33 @@ public class SbpLoadLinksService {
             at = next;
         }
         return hops.isEmpty() ? null : at;
+    }
+
+    /** The place of every step of a way among the link columns of its book. */
+    private static List<Integer> places(Book from, List<String> hops, SbpBooks books) {
+        List<Integer> places = new ArrayList<>();
+        Book at = from;
+        for (String key : hops) {
+            BookCol col = col(at, key);
+            places.add(col == null ? Integer.MAX_VALUE : at.cols().indexOf(col));
+            Long target = col == null ? null : col.target();
+            Book next = target == null ? null : books.book(target);
+            if (next == null) {
+                break;
+            }
+            at = next;
+        }
+        return places;
+    }
+
+    private static int compare(List<Integer> one, List<Integer> other) {
+        for (int at = 0; at < Math.min(one.size(), other.size()); at++) {
+            int byPlace = Integer.compare(one.get(at), other.get(at));
+            if (byPlace != 0) {
+                return byPlace;
+            }
+        }
+        return Integer.compare(one.size(), other.size());
     }
 
     private static @Nullable BookCol col(Book book, @Nullable String key) {
