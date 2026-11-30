@@ -107,6 +107,11 @@ public final class SbpLoadErrors {
                 "error.sbp.load_link_name_required", Map.of("col", letters, "way", way), List.of());
     }
 
+    public static ApiException linkStepRepeated(String letters, String way) {
+        return ApiException.validation(
+                "error.sbp.load_link_step_repeated", Map.of("col", letters, "way", way), List.of());
+    }
+
     public static ApiException cutInvalid(int max) {
         return ApiException.validation("error.sbp.load_cut_invalid", Map.of("max", max), List.of());
     }

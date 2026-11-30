@@ -488,6 +488,19 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                         Map.of("columns", List.of(Map.of(
                                 "letters", "B", "field", "", "links", List.of(Map.of("hops", noStep, "name", "TEST")))))),
                 "error.sbp.load_column_setting_invalid");
+        // A link of a book to itself is walked once in a way: taken again, alone or with a step after it, it is refused.
+        for (List<String> twice : List.of(List.of(headKey, headKey), List.of(headKey, headKey, bankKey))) {
+            assertRefused(
+                    send(
+                            admin,
+                            SbpTestRequests.put(jdbc, url),
+                            Map.of("columns", List.of(Map.of(
+                                    "letters", "B", "field", "", "links", List.of(Map.of("hops", twice, "name", "TEST")))))),
+                    "error.sbp.load_link_step_repeated");
+        }
+        assertThat((List<Object>) read(sendGet(admin, url), "$.columns[0].links"))
+                .as("a refused way leaves nothing behind")
+                .isEmpty();
 
         var tied = send(
                 admin,

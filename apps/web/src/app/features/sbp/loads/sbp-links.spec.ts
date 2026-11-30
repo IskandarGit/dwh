@@ -7,6 +7,7 @@ import {
   draftsReady,
   editsOf,
   leadsOn,
+  linksAfter,
   marked,
   nameAt,
   nameMissing,
@@ -111,5 +112,25 @@ describe('the links of a file to the reference books', () => {
     expect(bookAt(view.books, 1, ['11', '21'])?.name).toBe('Region');
     expect(bookAt(view.books, 1, ['12', '12', '11'])?.name).toBe('District');
     expect(bookAt(view.books, 1, ['21'])).toBeNull();
+  });
+
+  it('offers a link of a book to itself once in a way: under it stand the other links of the book only', () => {
+    const keys = (hops: string[]) => linksAfter(view.books, 1, hops).map((link) => link.key);
+
+    expect(keys([])).toEqual(['11', '12']);
+    expect(keys(['12'])).toEqual(['11']);
+    expect(keys(['11'])).toEqual(['21']);
+    expect(keys(['12', '11'])).toEqual(['21']);
+    expect(keys(['21'])).toEqual([]);
+  });
+
+  it('offers nothing after the last step a way may have', () => {
+    const loop: SbpLinksView['books'] = [
+      { id: 1, name: 'A', fieldName: 'A', names: ['A'], links: [{ key: 'ab', name: 'B', target: 2 }] },
+      { id: 2, name: 'B', fieldName: 'B', names: ['B'], links: [{ key: 'ba', name: 'A', target: 1 }] },
+    ];
+
+    expect(linksAfter(loop, 1, ['ab', 'ba', 'ab']).map((link) => link.key)).toEqual(['ba']);
+    expect(linksAfter(loop, 1, ['ab', 'ba', 'ab', 'ba', 'ab', 'ba', 'ab', 'ba'])).toEqual([]);
   });
 });

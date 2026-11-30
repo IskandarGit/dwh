@@ -117,6 +117,21 @@ function plain(draft: SbpLinkDraft): [string, string, [string, string][]] {
   return [draft.letters, draft.field.trim(), marks];
 }
 
+/**
+ * The links a person may mark after a way: the link columns of the book the way ends at, without a link into its
+ * own book that the way has walked already. Such a step is taken once in a way — taken again it only puts the same
+ * book under itself, on and on.
+ */
+export function linksAfter(
+  books: readonly SbpLinkBook[],
+  fromBookId: number,
+  hops: readonly string[],
+): SbpLinkBook['links'] {
+  const book = bookAt(books, fromBookId, hops);
+  if (!book || hops.length >= SBP_LINK_STEPS_MAX) return [];
+  return book.links.filter((link) => link.target !== book.id || !hops.includes(link.key));
+}
+
 /** The book a way from a book ends at; null — a step is no link column of its book. */
 export function bookAt(books: readonly SbpLinkBook[], fromBookId: number, hops: readonly string[]): SbpLinkBook | null {
   let book = books.find((one) => one.id === fromBookId) ?? null;

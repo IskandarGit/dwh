@@ -44,9 +44,9 @@ const VIEW: SbpLinksView = {
   ],
 };
 
-async function render(allowed = true, saved: SbpLinksView | null = VIEW) {
+async function render(allowed = true, saved: SbpLinksView | null = VIEW, read: SbpLinksView = VIEW) {
   const api = {
-    links: vi.fn(() => of(VIEW)),
+    links: vi.fn(() => of(read)),
     setLinks: vi.fn(() => (saved ? of(saved) : throwError(() => ({ status: 400, detail: 'TEST refused' })))),
   };
   TestBed.configureTestingModule({
@@ -97,6 +97,29 @@ describe('SbpLoadLinksComponent', () => {
     await settle(fixture);
 
     expect(allByTestId(fixture, 'sbp-links-link').map((link) => link.dataset['way'])).toEqual(['11', '11>21', '12']);
+  });
+
+  it('does not offer a link of a book to itself again under that very link', async () => {
+    const { fixture, mark } = await render();
+
+    await mark('12');
+    byTestId(fixture, 'sbp-links-further')!.click();
+    await settle(fixture);
+
+    expect(allByTestId(fixture, 'sbp-links-link').map((link) => link.dataset['way'])).toEqual(['11', '12', '12>11']);
+  });
+
+  it('has no "further" at a link of a book to itself when the book has no other link', async () => {
+    const lone: SbpLinksView = {
+      ...VIEW,
+      books: [{ ...VIEW.books[0], links: [{ key: '12', name: 'Head office', target: 1 }] }],
+    };
+    const { fixture, mark } = await render(true, VIEW, lone);
+
+    await mark('12');
+
+    expect(allByTestId(fixture, 'sbp-links-link').map((link) => link.dataset['way'])).toEqual(['12']);
+    expect(byTestId(fixture, 'sbp-links-further')).toBeNull();
   });
 
   it('does not keep a way whose last marked step has no name, and says where', async () => {

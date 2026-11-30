@@ -296,6 +296,9 @@ public class SbpLoadLinksService {
             if (end == null || hops.size() > HOPS_MAX || !ways.add(hops)) {
                 throw SbpLoadErrors.columnSettingInvalid(column.letters());
             }
+            if (repeatsOwnStep(first, hops, books)) {
+                throw SbpLoadErrors.linkStepRepeated(column.letters(), wayWords(first, hops, books));
+            }
             String name = link.name() == null ? "" : SbpSheet.clean(link.name());
             if (name.isEmpty()) {
                 throw SbpLoadErrors.linkNameRequired(column.letters(), wayWords(first, hops, books));
@@ -321,6 +324,29 @@ public class SbpLoadLinksService {
             at = next;
         }
         return hops.isEmpty() ? null : at;
+    }
+
+    /**
+     * Whether a way walks a link column that leads into its own book more than once. Such a step is taken once in
+     * a way: taken again it only puts the same book under itself, on and on, and a person cannot tell the ways
+     * apart.
+     */
+    static boolean repeatsOwnStep(Book from, List<String> hops, SbpBooks books) {
+        Set<String> own = new HashSet<>();
+        Book at = from;
+        for (String key : hops) {
+            BookCol col = col(at, key);
+            Long target = col == null ? null : col.target();
+            Book next = target == null ? null : books.book(target);
+            if (next == null) {
+                return false;
+            }
+            if (next.id() == at.id() && !own.add(key)) {
+                return true;
+            }
+            at = next;
+        }
+        return false;
     }
 
     /** The place of every step of a way among the link columns of its book. */

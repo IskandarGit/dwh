@@ -13,14 +13,13 @@ import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
 import { SbpLinkBook, SbpLinkColumnEdit, SbpLinkText, SbpLinksView, SbpLoadsApiService } from '../sbp-loads.api';
 import {
-  SBP_LINK_STEPS_MAX,
   SbpLinkDraft,
-  bookAt,
   draftsChanged,
   draftsOf,
   draftsReady,
   editsOf,
   leadsOn,
+  linksAfter,
   marked,
   nameAt,
   nameMissing,
@@ -95,12 +94,13 @@ export class SbpLoadLinksComponent {
       });
   }
 
-  /** The links of the book a way ends at: what a person may mark next. */
+  /**
+   * The links of the book a way ends at: what a person may mark next. A link of a book to itself that the way has
+   * walked is not offered again.
+   */
   protected linkRows(draft: SbpLinkDraft, hops: readonly string[]): LinkRow[] {
     const books = this.view()?.books ?? [];
-    const book = bookAt(books, draft.bookId, hops);
-    if (!book || hops.length >= SBP_LINK_STEPS_MAX) return [];
-    return book.links.map((link) => ({
+    return linksAfter(books, draft.bookId, hops).map((link) => ({
       hops: [...hops, link.key],
       name: link.name,
       target: books.find((one) => one.id === link.target) ?? null,
@@ -137,13 +137,12 @@ export class SbpLoadLinksComponent {
     return marked(draft, row.hops) && (this.opened().has(this.openKey(draft, row)) || leadsOn(draft, row.hops));
   }
 
-  /** "Further" stands at a marked link whose next book has links of its own and is not shown yet. */
+  /** "Further" stands at a marked link whose next book has links a person may still mark and is not shown yet. */
   protected canOpen(draft: SbpLinkDraft, row: LinkRow): boolean {
     return (
       marked(draft, row.hops) &&
       !this.isOpen(draft, row) &&
-      !!row.target?.links.length &&
-      row.hops.length < SBP_LINK_STEPS_MAX
+      linksAfter(this.view()?.books ?? [], draft.bookId, row.hops).length > 0
     );
   }
 
