@@ -812,3 +812,13 @@ ui-page-header {
   border-left: 1px solid var(--border-color);
   list-style: none;
 }
+
+/* The text columns of a file on the page of links: marks in columns, a file has dozens of them. */
+.sbp-links__texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 0.375rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

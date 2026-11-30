@@ -80,6 +80,28 @@
       <p class="sbp-muted" data-testid="sbp-links-none">{{ 'sbp.links.no_columns' | t }}</p>
     }
 
+    @if (links.texts.length) {
+      <section class="sbp-block sbp-block--card sbp-links__col" data-testid="sbp-links-texts">
+        <h2 class="sbp-section__title">{{ 'sbp.links.texts' | t }}</h2>
+        <p class="sbp-muted">{{ 'sbp.links.texts_about' | t }}</p>
+        <ul class="sbp-links__texts">
+          @for (text of links.texts; track text.letters) {
+            <li>
+              <span
+                smt-checkbox
+                data-testid="sbp-links-text"
+                [attr.data-letters]="text.letters"
+                [checked]="inReports(text)"
+                [disabled]="busy() || !canEdit()"
+                (smtCheckedChange)="onText(text, $event)"
+                >{{ 'sbp.links.column' | t: { col: text.letters, name: text.name } }}</span
+              >
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
     <section class="sbp-block sbp-block--card" data-testid="sbp-links-fields">
       <h2 class="sbp-section__title">{{ 'sbp.links.fields' | t }}</h2>
       <div class="table-card">

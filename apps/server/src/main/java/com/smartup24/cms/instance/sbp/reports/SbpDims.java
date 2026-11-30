@@ -9,7 +9,6 @@ import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.By;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Hit;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
@@ -37,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  * on, to another book. A file reaches a field only by what a person tied: its own column, a link marked for the
  * file, or "the whole file belongs to" set by hand — the program chooses no way by itself. One name may be given to
  * different ways in different files, and to several ways in one file: a row then takes the first way that is not
- * empty, in the order of the columns. A text column of a file that points at no book is a field too, as it is.
+ * empty, in the order of the columns. A text column of a file that points at no book is a field too, as it is,
+ * once a person marked it as one: a file brings many texts — names of people among them — that are no cuts.
  */
 final class SbpDims {
 
@@ -149,9 +149,12 @@ final class SbpDims {
         return roleId == 0 ? String.valueOf(bookId) : bookId + ":" + roleId;
     }
 
-    /** The key of the field a text column is: by its name in reports, whatever the case; null — not a text column. */
+    /**
+     * The key of the field a text column is: by its name in reports, whatever the case; null — not a text column a
+     * person marked as a field.
+     */
     static @Nullable String textKey(Column column) {
-        if (column.hidden() || !column.role().equals(SbpColumns.ROLE_TEXT)) {
+        if (!column.reported()) {
             return null;
         }
         String name = SbpReportBridge.normName(column.name());

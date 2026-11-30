@@ -176,6 +176,7 @@ public class SbpLoadColumnsService {
      * @param measure the measure the column counts in: one of the measures the files have; an empty text — the
      *     one its header names. The columns of the sheet that count in the same measure go with it
      * @param field a link: the name of the field of reports the column is; an empty text — as its book is named
+     * @param inReports a text: whether the column is a field of reports
      */
     public record ColumnEdit(
             @Nullable String letters,
@@ -188,11 +189,12 @@ public class SbpLoadColumnsService {
             @Nullable Integer unit,
             @Nullable String kind,
             @Nullable String measure,
-            @Nullable String field) {
+            @Nullable String field,
+            @Nullable Boolean inReports) {
 
         /** The same change with the name of the field told as the role of the link. */
         ColumnEdit named(String role) {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, null);
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, null, inReports);
         }
     }
 
@@ -467,6 +469,13 @@ public class SbpLoadColumnsService {
         if (measure != null) {
             setMeasure(col, measure, cols, offered);
         }
+        Boolean inReports = change.inReports();
+        if (inReports != null) {
+            if (!col.role.equals(SbpColumns.ROLE_TEXT)) {
+                throw SbpLoadErrors.columnSettingInvalid(letters);
+            }
+            col.inReports = inReports;
+        }
     }
 
     /**
@@ -528,6 +537,8 @@ public class SbpLoadColumnsService {
         col.role = role;
         // A measure was chosen for a number or a number of a document: another kind of column does not keep it.
         col.measure = null;
+        // The mark "a field of reports" is of a text: a column that became something else is marked anew.
+        col.inReports = null;
     }
 
     private static boolean roleOfFamily(Target target, SbpBooks books) {

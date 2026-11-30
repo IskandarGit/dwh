@@ -95,6 +95,13 @@ public class SbpLoadLinksService {
     public record BookNode(long id, String name, String fieldName, List<String> names, List<BookLink> links) {}
 
     /**
+     * A text column of the file: a person marks the ones that are fields of reports.
+     *
+     * @param name the name of the column in reports
+     */
+    public record TextLine(String letters, String name, boolean inReports) {}
+
+    /**
      * A field of reports the file has.
      *
      * @param book the name of its book; empty — a text column of the file, a field as it is
@@ -113,6 +120,7 @@ public class SbpLoadLinksService {
             String sheet,
             int forms,
             List<ColumnLine> columns,
+            List<TextLine> texts,
             List<BookNode> books,
             List<FieldLine> fields)
             implements Revisioned {}
@@ -125,8 +133,13 @@ public class SbpLoadLinksService {
      *
      * @param field the name of the field the column is; null — as it was, empty — as the book is named
      * @param links the links further on, all of them; null — as they were
+     * @param inReports a text column: whether it is a field of reports; null — as it was
      */
-    public record ColumnEdit(@Nullable String letters, @Nullable String field, @Nullable List<LinkEdit> links) {}
+    public record ColumnEdit(
+            @Nullable String letters,
+            @Nullable String field,
+            @Nullable List<LinkEdit> links,
+            @Nullable Boolean inReports) {}
 
     public LinksView get(long id) {
         Load load = loaded(id);
@@ -161,7 +174,9 @@ public class SbpLoadLinksService {
                     after.add(column);
                     continue;
                 }
-                Column tied = tied(column, edit, books, actor.name());
+                Column tied = edit.inReports() != null
+                        ? marked(column, edit)
+                        : tied(column, edit, books, actor.name());
                 changed.put(column.letters(), tied);
                 after.add(tied);
             }
@@ -188,8 +203,11 @@ public class SbpLoadLinksService {
                             && mine != null
                             && same != null
                             && mine.bookId() == same.bookId();
-                    turned.add(fits ? column.linked(tied.role(), tied.linksOrNone()) : column);
-                    any |= fits;
+                    boolean text = tied != null && !column.hidden() && text(column) && text(tied);
+                    turned.add(fits
+                            ? column.linked(tied.role(), tied.linksOrNone())
+                            : text ? column.reporting(tied.reported()) : column);
+                    any |= fits || text;
                 }
                 if (any) {
                     SbpLoadErrors.saved(loads.remark(other.id(), turned, other.revision(), actor.name()));
@@ -232,6 +250,18 @@ public class SbpLoadLinksService {
             }
             before = page.getLast().id();
         }
+    }
+
+    private static boolean text(Column column) {
+        return column.role().equals(SbpColumns.ROLE_TEXT);
+    }
+
+    /** A text column marked, or not, as a field of reports; any other column cannot be marked so. */
+    private static Column marked(Column column, ColumnEdit edit) {
+        if (column.hidden() || !text(column) || edit.field() != null || edit.links() != null) {
+            throw SbpLoadErrors.columnSettingInvalid(column.letters());
+        }
+        return column.reporting(Boolean.TRUE.equals(edit.inReports()));
     }
 
     /** A column with the name of its field and its links as a person left them, checked against the books. */
@@ -355,14 +385,18 @@ public class SbpLoadLinksService {
             }
         }
         List<ColumnLine> lines = new ArrayList<>();
+        List<TextLine> texts = new ArrayList<>();
         Map<String, FieldLine> fields = new java.util.LinkedHashMap<>();
         for (Column column : SbpCheck.loaded(stored)) {
             Target target = Target.of(column.role());
             Book first = target == null ? null : books.book(target.bookId());
             String head = column.letters() + " «" + column.name() + "»";
             if (target == null || first == null) {
-                if (column.role().equals(SbpColumns.ROLE_TEXT) && !column.name().isBlank()) {
-                    way(fields, "t:" + SbpText.normName(column.name()), column.name(), "", head);
+                if (text(column) && !column.name().isBlank()) {
+                    texts.add(new TextLine(column.letters(), column.name(), column.reported()));
+                    if (column.reported()) {
+                        way(fields, "t:" + SbpText.normName(column.name()), column.name(), "", head);
+                    }
                 }
                 continue;
             }
@@ -402,6 +436,7 @@ public class SbpLoadLinksService {
                 Objects.requireNonNullElse(load.sheet(), ""),
                 sameForm(load).size() + 1,
                 lines,
+                texts,
                 nodes,
                 List.copyOf(fields.values()));
     }

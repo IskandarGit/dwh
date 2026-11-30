@@ -24,6 +24,7 @@ const view: SbpLinksView = {
     { letters: 'C', name: 'Office', bookId: 1, field: 'Office', links: [{ hops: ['11', '21'], name: 'Region' }] },
     { letters: 'N', name: 'District', bookId: 2, field: 'District of the borrower', links: [] },
   ],
+  texts: [],
   books: [
     {
       id: 1,

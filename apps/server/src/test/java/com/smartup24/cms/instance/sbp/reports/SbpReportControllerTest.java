@@ -534,6 +534,31 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 .containsExactly(List.of("TEST отделение 1 " + suffix));
         assertThat((List<Number>) read(byHead, rows + ".cells[1][0]")).containsExactly(65.0);
 
+        // A text column is a field of reports only when a person marks it.
+        var texts = sendGet(admin, url);
+        assertThat((List<Boolean>) read(texts, "$.texts[*].inReports")).isNotEmpty().containsOnly(false);
+        assertThat((List<String>) read(counted, "$.fields[?(@.t == 'level')].dim"))
+                .as("no text column is a field until it is marked")
+                .noneMatch(dim -> dim.startsWith("t:"));
+        String letters = ((List<String>) read(texts, "$.texts[*].letters")).getFirst();
+        assertRefused(
+                send(admin, SbpTestRequests.put(jdbc, url), Map.of("columns", List.of(Map.of("letters", "B", "inReports", true)))),
+                "error.sbp.load_column_setting_invalid");
+        var markedText = send(
+                admin, SbpTestRequests.put(jdbc, url), Map.of("columns", List.of(Map.of("letters", letters, "inReports", true))));
+        assertThat(markedText.getStatus()).as(markedText.getContentAsString()).isEqualTo(200);
+        assertThat((List<Boolean>) read(markedText, "$.texts[?(@.letters == '" + letters + "')].inReports"))
+                .containsExactly(true);
+        var withText = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", byBank));
+        assertThat((List<String>) read(withText, "$.fields[?(@.t == 'level')].dim"))
+                .as("the marked text column is a field now")
+                .filteredOn(dim -> dim.startsWith("t:"))
+                .hasSize(1);
+        var unmarkedText = send(
+                admin, SbpTestRequests.put(jdbc, url), Map.of("columns", List.of(Map.of("letters", letters, "inReports", false))));
+        assertThat(unmarkedText.getStatus()).as(unmarkedText.getContentAsString()).isEqualTo(200);
+        assertThat((List<Boolean>) read(unmarkedText, "$.texts[*].inReports")).containsOnly(false);
+
         // The name of the field of a column is written in the wizard of a new file of the same header too.
         var request = multipart(LOADS).file(new MockMultipartFile("file", "TEST выгрузка вторая " + suffix + ".xlsx", XLSX, workbook()));
         request.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());

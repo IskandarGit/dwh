@@ -125,6 +125,7 @@ public final class SbpColumns {
      *     one its header names, see {@link SbpMeasures}; null — as the header names it
      * @param links a link: the books further on a person tied the file to through the book of the column, each a
      *     field of reports; null — none
+     * @param inReports a text: a person marked the column as a field of reports; null or false — it is not one
      */
     public record Column(
             int index,
@@ -148,7 +149,37 @@ public final class SbpColumns {
             @Nullable Note junk,
             @Nullable String kind,
             @Nullable String measure,
-            @Nullable List<Link> links) {
+            @Nullable List<Link> links,
+            @Nullable Boolean inReports) {
+
+        /** A column that is no field of reports by itself: a link, a number, a date, or a text nobody marked. */
+        public Column(
+                int index,
+                String letters,
+                String fileName,
+                String name,
+                List<String> examples,
+                String role,
+                boolean hidden,
+                @Nullable Formula formula,
+                @Nullable Note note,
+                List<String> formulaSheets,
+                @Nullable String by,
+                @Nullable Boolean req,
+                boolean reqSet,
+                int unit,
+                String fb,
+                boolean fbAuto,
+                boolean fbSet,
+                @Nullable Note sibling,
+                @Nullable Note junk,
+                @Nullable String kind,
+                @Nullable String measure,
+                @Nullable List<Link> links) {
+            this(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links, null);
+        }
 
         /** A column that ties the file to no book further than its own. */
         public Column(
@@ -209,7 +240,7 @@ public final class SbpColumns {
         public Column withoutExamples() {
             return new Column(
                     index, letters, fileName, name, List.of(), role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links, inReports);
         }
 
         /** The same column pointing elsewhere: at another book or role, by another kind of code. */
@@ -224,6 +255,18 @@ public final class SbpColumns {
             return new Column(
                     index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
                     reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links.isEmpty() ? null : links);
+        }
+
+        /** The same text column marked, or not, as a field of reports. */
+        public Column reporting(boolean on) {
+            return new Column(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links, on ? Boolean.TRUE : null);
+        }
+
+        /** A text column that is loaded and that a person marked as a field of reports. */
+        public boolean reported() {
+            return !hidden && role.equals(ROLE_TEXT) && Boolean.TRUE.equals(inReports);
         }
 
         /** The links of the column further on; none for a column that is no link. */
@@ -390,6 +433,7 @@ public final class SbpColumns {
         @Nullable String kind;
         @Nullable String measure;
         @Nullable List<Link> links;
+        @Nullable Boolean inReports;
 
         Col(int j, String fileName) {
             this.j = j;
@@ -420,6 +464,7 @@ public final class SbpColumns {
             kind = stored.kind();
             measure = stored.measure();
             links = stored.links();
+            inReports = stored.inReports();
         }
 
         boolean link() {
@@ -429,7 +474,8 @@ public final class SbpColumns {
         Column column() {
             return new Column(
                     j, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req, reqSet,
-                    unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, link() ? links : null);
+                    unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, link() ? links : null,
+                    role.equals(ROLE_TEXT) && Boolean.TRUE.equals(inReports) ? Boolean.TRUE : null);
         }
     }
 
@@ -549,6 +595,7 @@ public final class SbpColumns {
             col.kind = kept.kind();
             col.measure = kept.measure();
             col.links = kept.links();
+            col.inReports = kept.inReports();
         }
         return true;
     }

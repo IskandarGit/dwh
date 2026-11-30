@@ -251,6 +251,8 @@ export interface SbpLoadColumn {
   kind: string | null;
   /** A number or a number of a document: the measure a person chose; null — the one the header names. */
   measure: string | null;
+  /** A text: a person marked the column as a field of reports. */
+  inReports?: boolean | null;
 }
 
 /** A row of totals: its number in Excel and why it is one. */
@@ -319,6 +321,8 @@ export interface SbpColumnChange {
   measure?: string;
   /** A link: the name of the field of reports the column is; an empty text — as its book is named. */
   field?: string;
+  /** A text: the column is a field of reports — its values go as the rows of a report. */
+  inReports?: boolean;
 }
 
 /** A link of a file further on from the book of a column: the link columns walked and the name of the field. */
@@ -361,15 +365,28 @@ export interface SbpLinksView {
   /** How many loaded files of the same form take the links with this one. */
   forms: number;
   columns: SbpLinkColumn[];
+  /** The text columns of the file: a person marks the ones that are fields of reports. */
+  texts: SbpLinkText[];
   books: SbpLinkBook[];
   fields: SbpLinkField[];
 }
 
-/** A column as a person left it on the page of links. */
+/** A text column of a loaded file and whether it is a field of reports. */
+export interface SbpLinkText {
+  letters: string;
+  name: string;
+  inReports: boolean;
+}
+
+/**
+ * A column as a person left it on the page of links: a link — the name of its field and its links further on; a
+ * text column — only whether it is a field of reports.
+ */
 export interface SbpLinkColumnEdit {
   letters: string;
-  field: string;
-  links: SbpLinkLine[];
+  field?: string;
+  links?: SbpLinkLine[];
+  inReports?: boolean;
 }
 
 /** Why a row is not loaded. */

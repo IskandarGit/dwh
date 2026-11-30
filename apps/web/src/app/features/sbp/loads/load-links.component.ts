@@ -11,7 +11,7 @@ import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
-import { SbpLinkBook, SbpLinksView, SbpLoadsApiService } from '../sbp-loads.api';
+import { SbpLinkBook, SbpLinkColumnEdit, SbpLinkText, SbpLinksView, SbpLoadsApiService } from '../sbp-loads.api';
 import {
   SBP_LINK_STEPS_MAX,
   SbpLinkDraft,
@@ -74,11 +74,13 @@ export class SbpLoadLinksComponent {
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
   /** A person pressed "save" while a way had no name: the lines without one are shown as errors. */
   protected readonly checked = signal(false);
+  /** The text columns a person marked or unmarked since the links were read, by their letters. */
+  protected readonly textMarks = signal<Readonly<Record<string, boolean>>>({});
 
   protected readonly canEdit = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly changed = computed(() => {
     const view = this.view();
-    return !!view && draftsChanged(view, this.drafts());
+    return !!view && (draftsChanged(view, this.drafts()) || Object.keys(this.textMarks()).length > 0);
   });
   protected readonly ready = computed(() => draftsReady(this.drafts()));
 
@@ -149,6 +151,21 @@ export class SbpLoadLinksComponent {
     this.opened.update((opened) => new Set([...opened, this.openKey(draft, row)]));
   }
 
+  /** Whether a text column is a field of reports as the page stands now. */
+  protected inReports(text: SbpLinkText): boolean {
+    return this.textMarks()[text.letters] ?? text.inReports;
+  }
+
+  protected onText(text: SbpLinkText, on: boolean): void {
+    this.saved.set(false);
+    this.textMarks.update((marks) => {
+      const next = { ...marks };
+      if (on === text.inReports) delete next[text.letters];
+      else next[text.letters] = on;
+      return next;
+    });
+  }
+
   protected onField(draft: SbpLinkDraft, event: Event): void {
     const field = (event.target as HTMLInputElement).value;
     this.replace({ ...draft, field });
@@ -176,7 +193,7 @@ export class SbpLoadLinksComponent {
     this.busy.set(true);
     this.errors.set([]);
     this.api
-      .setLinks(this.loadId, editsOf(this.drafts()))
+      .setLinks(this.loadId, [...editsOf(this.drafts()), ...this.textEdits()])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
@@ -214,7 +231,12 @@ export class SbpLoadLinksComponent {
   private show(view: SbpLinksView): void {
     this.view.set(view);
     this.drafts.set(draftsOf(view));
+    this.textMarks.set({});
     this.checked.set(false);
+  }
+
+  private textEdits(): SbpLinkColumnEdit[] {
+    return Object.entries(this.textMarks()).map(([letters, inReports]) => ({ letters, inReports }));
   }
 
   private replace(next: SbpLinkDraft): void {

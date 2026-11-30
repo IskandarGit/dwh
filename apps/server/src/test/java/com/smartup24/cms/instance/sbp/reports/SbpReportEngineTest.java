@@ -782,29 +782,35 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("текстовая колонка файла без справочника — поле отчёта как есть: значения колонки идут строками, поле стоит в списке после полей справочников")
-    void textColumnIsAFieldAsItIs() {
+    @DisplayName("текстовая колонка файла без справочника — поле отчёта как есть, но только по отметке человека: без отметки поля нет; с отметкой значения колонки идут строками, поле стоит в списке после полей справочников")
+    void textColumnIsAFieldOnceAPersonMarkedIt() {
         Header header = new Header(0, 0, 0);
-        Loaded texted = SbpReportFixtures.load(
-                FACT,
-                "TEST факт.xlsx",
+        SbpReportFixtures.Read read = SbpReportFixtures.read(
+                folder.resolve("TEST факт.xlsx"),
                 "Факт",
                 header,
-                SbpReportFixtures.read(
-                        folder.resolve("TEST факт.xlsx"),
-                        "Факт",
-                        header,
-                        Map.of(
-                                "A", Left.link(BRANCH, SbpColumns.BY_CODE, true).tied(BANK_OF_BRANCH),
-                                "B", Left.of(SbpColumns.ROLE_DATE),
-                                "C", Left.of(SbpColumns.ROLE_NUM),
-                                "D", Left.of(SbpColumns.ROLE_TEXT)),
-                        books),
-                Instant.parse("2026-03-02T10:00:00Z"),
-                FACT,
-                "B",
-                List.of(),
+                Map.of(
+                        "A", Left.link(BRANCH, SbpColumns.BY_CODE, true).tied(BANK_OF_BRANCH),
+                        "B", Left.of(SbpColumns.ROLE_DATE),
+                        "C", Left.of(SbpColumns.ROLE_NUM),
+                        "D", Left.of(SbpColumns.ROLE_TEXT)),
                 books);
+        Instant when = Instant.parse("2026-03-02T10:00:00Z");
+        Loaded unmarked =
+                SbpReportFixtures.load(FACT, "TEST факт.xlsx", "Факт", header, read, when, FACT, "B", List.of(), books);
+        assertThat(screen(List.of(unmarked), SbpReportSpec.Spec.empty()).fields().stream()
+                        .filter(field -> field.t().equals("level"))
+                        .map(FieldView::dim)
+                        .toList())
+                .as("a text column nobody marked is loaded, yet it is no field of reports")
+                .containsExactly(DIM_BANK, DIM_BRANCH);
+        SbpReportFixtures.Read marked = new SbpReportFixtures.Read(
+                read.columns().stream()
+                        .map(column -> column.letters().equals("D") ? column.reporting(true) : column)
+                        .toList(),
+                read.rows());
+        Loaded texted =
+                SbpReportFixtures.load(FACT, "TEST факт.xlsx", "Факт", header, marked, when, FACT, "B", List.of(), books);
         String dim = SbpDims.textKey(texted.source().columns().stream()
                 .filter(column -> column.letters().equals("D"))
                 .findFirst()

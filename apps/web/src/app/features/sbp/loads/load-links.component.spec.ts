@@ -14,6 +14,10 @@ const VIEW: SbpLinksView = {
   sheet: 'TEST',
   forms: 2,
   columns: [{ letters: 'C', name: 'TEST office', bookId: 1, field: 'Office', links: [] }],
+  texts: [
+    { letters: 'X', name: 'TEST note', inReports: true },
+    { letters: 'F', name: 'TEST person', inReports: false },
+  ],
   books: [
     {
       id: 1,
@@ -152,6 +156,25 @@ describe('SbpLoadLinksComponent', () => {
     expect(rows.length).toBe(2);
     expect(rows[0]).toContain('Office');
     expect(rows[1]).toContain('TEST note');
+  });
+
+  it('lists the text columns with their marks and sends only the marks a person changed', async () => {
+    const { fixture, api } = await render();
+    const marks = fixture.debugElement.queryAll(By.css('[data-testid="sbp-links-text"]'));
+
+    expect(marks.map((mark) => (mark.nativeElement as HTMLElement).dataset['letters'])).toEqual(['X', 'F']);
+    expect(byTestId(fixture, 'sbp-links-save')?.hasAttribute('disabled')).toBe(true);
+    marks[1].triggerEventHandler('smtCheckedChange', true);
+    marks[0].triggerEventHandler('smtCheckedChange', false);
+    marks[0].triggerEventHandler('smtCheckedChange', true);
+    await settle(fixture);
+    byTestId(fixture, 'sbp-links-save')!.click();
+    await settle(fixture);
+
+    expect(api.setLinks).toHaveBeenCalledWith(7, [
+      { letters: 'C', field: 'Office', links: [] },
+      { letters: 'F', inReports: true },
+    ]);
   });
 
   it('shows the words of the server when the links are refused', async () => {

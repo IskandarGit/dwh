@@ -261,6 +261,10 @@ export class SbpColumnSetupComponent {
     }
   }
 
+  protected onInReports(column: SbpLoadColumn, inReports: boolean): void {
+    this.data.change([{ letters: column.letters, inReports }]);
+  }
+
   protected onReq(column: SbpLoadColumn, req: boolean): void {
     this.data.change([{ letters: column.letters, req }]);
   }

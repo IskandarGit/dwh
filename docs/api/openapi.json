@@ -21961,6 +21961,9 @@
           "hidden" : {
             "type" : "boolean"
           },
+          "inReports" : {
+            "type" : "boolean"
+          },
           "kind" : {
             "type" : "string"
           },
@@ -22057,6 +22060,9 @@
         "properties" : {
           "field" : {
             "type" : "string"
+          },
+          "inReports" : {
+            "type" : "boolean"
           },
           "letters" : {
             "type" : "string"
@@ -26394,6 +26400,12 @@
           },
           "sheet" : {
             "type" : "string"
+          },
+          "texts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TextLine"
+            }
           }
         }
       },
@@ -33736,6 +33748,20 @@
             "type" : "string"
           },
           "userName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TextLine" : {
+        "type" : "object",
+        "properties" : {
+          "inReports" : {
+            "type" : "boolean"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "name" : {
             "type" : "string"
           }
         }

@@ -115,6 +115,20 @@
           </smt-control>
         }
 
+        @if (!column.hidden && column.role === 'text') {
+          <div class="sbp-setup__fact">
+            <span
+              smt-checkbox
+              data-testid="sbp-cols-in-reports"
+              [checked]="column.inReports === true"
+              [disabled]="data.busy()"
+              (smtCheckedChange)="onInReports(column, $event)"
+              >{{ 'sbp.cols.setup.in_reports' | t }}</span
+            >
+            <span class="sbp-muted sbp-setup__hint">{{ 'sbp.cols.setup.in_reports_hint' | t }}</span>
+          </div>
+        }
+
         @if (!column.hidden && (column.role === 'num' || column.role === 'id')) {
           <div class="sbp-setup__fact" data-testid="sbp-col-setup-measure">
             <span class="sbp-setup__label">{{ 'sbp.cols.setup.measure' | t }}</span>

@@ -102,6 +102,7 @@ public final class SbpLoadDtos {
      *     files have; an empty text — the one its header names
      * @param field a link: the name of the field of reports the column is — a name already given to a field of its
      *     book, or a new one; an empty text — as the book is named
+     * @param inReports a text: the column is a field of reports — its values go as the rows of a report
      */
     public record ColumnChange(
             @Nullable String letters,
@@ -114,10 +115,11 @@ public final class SbpLoadDtos {
             @Nullable Integer unit,
             @Nullable String kind,
             @Nullable String measure,
-            @Nullable String field) {
+            @Nullable String field,
+            @Nullable Boolean inReports) {
 
         ColumnEdit edit() {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, field);
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, field, inReports);
         }
     }
 

@@ -141,6 +141,18 @@ describe('SbpColumnSetupComponent', () => {
     for (const id of ['sbp-cols-by', 'sbp-cols-req', 'sbp-cols-field']) expect(byTestId(fixture, id)).toBeNull();
   });
 
+  it('lets a person mark a text column as a field of reports; a number has no such mark', async () => {
+    const view = aColumnsView({ columns: [aLoadColumn('A', 'text'), aLoadColumn('B', 'num')] });
+    const { fixture, changes, field, state } = await render(view, 'A');
+
+    field('sbp-cols-in-reports').triggerEventHandler('smtCheckedChange', true);
+    expect(changes).toEqual([[{ letters: 'A', inReports: true }]]);
+
+    state.letters.set('B');
+    await settle(fixture);
+    expect(byTestId(fixture, 'sbp-cols-in-reports')).toBeNull();
+  });
+
   it('puts the formula of the file before "not loaded" and says how well it fits', async () => {
     const formula = { kind: 'sum' as const, cols: ['A', 'B'], a: null, b: null, pct: false, ok: 9, rows: 10 };
     const view = aColumnsView({ columns: [aLoadColumn('D', 'calc', { formula })] });
