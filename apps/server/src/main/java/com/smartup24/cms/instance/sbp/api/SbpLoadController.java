@@ -8,6 +8,7 @@ import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.ColumnsRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.HeaderRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.KeyRequest;
+import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LinksRequest;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadItem;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.LoadResponse;
 import com.smartup24.cms.instance.sbp.api.SbpLoadDtos.MeasureRequest;
@@ -21,6 +22,8 @@ import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.CheckView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.Download;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnsView;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadLinksService;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadLinksService.LinksView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.Upload;
@@ -60,16 +63,19 @@ public class SbpLoadController {
     private final SbpLoadColumnsService columns;
     private final SbpLoadCheckService checks;
     private final SbpLoadCardService cards;
+    private final SbpLoadLinksService links;
 
     public SbpLoadController(
             SbpLoadService service,
             SbpLoadColumnsService columns,
             SbpLoadCheckService checks,
-            SbpLoadCardService cards) {
+            SbpLoadCardService cards,
+            SbpLoadLinksService links) {
         this.service = service;
         this.columns = columns;
         this.checks = checks;
         this.cards = cards;
+        this.links = links;
     }
 
     private LoadResponse response(LoadView view) {
@@ -309,6 +315,33 @@ public class SbpLoadController {
             @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
         return ResponseEntity.ok(cards.setMeasure(
                 id, request.letters(), request.measure(), Revisions.required(ifMatch), SbpRefController.userId()));
+    }
+
+    @Operation(
+            summary = "Get the links of a loaded data load to the reference books",
+            description = "The columns of the file that point at a reference book, each with the name of the field "
+                    + "of reports it is and with the links that lead further on from its book; the books with "
+                    + "their link columns and the names already given; and the fields of reports the file has.")
+    @GetMapping("/{id}/links")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_VIEW)
+    public ResponseEntity<LinksView> links(@PathVariable long id) {
+        return ResponseEntity.ok(links.get(id));
+    }
+
+    @Operation(
+            summary = "Set the links of a loaded data load to the reference books",
+            description = "Keeps the names of the fields the columns of the file are and the links that lead from "
+                    + "their books further on, each with the name of the field it ends with. Every loaded file of "
+                    + "the same form takes them, and a file with the same header brought later does. The rows of "
+                    + "the load are not touched.")
+    @PutMapping("/{id}/links")
+    @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    public ResponseEntity<LinksView> setLinks(
+            @PathVariable long id,
+            @RequestBody LinksRequest request,
+            @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
+        return ResponseEntity.ok(
+                links.change(id, request.columns(), Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(summary = "Remove a data load", description = "Removes a load with its rows and, while it is a draft, its file.")

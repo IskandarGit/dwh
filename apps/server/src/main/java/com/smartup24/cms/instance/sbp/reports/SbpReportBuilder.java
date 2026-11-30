@@ -164,8 +164,8 @@ final class SbpReportBuilder {
      *     finest step the entries have; null — no entry has a period
      * @param lastPeriod the latest one, written the same way
      * @param periodLine the two in words, and that the report is a running total; empty — nothing to say
-     * @param pathLines for every cut a file of the report has more than one way to: the cut and the way taken, in
-     *     words; they stand under the name of the report, for the same field counts other rows by another way
+     * @param pathLines always empty: a row takes the first way that gives anything, and the ways of every file are
+     *     told under the table, by the file
      * @param cells what every cell is counted from: by the key of the row, by the key of the column
      */
     record Result(
@@ -357,7 +357,7 @@ final class SbpReportBuilder {
                 counting.span.first(),
                 counting.span.last(),
                 periodLine(counting.span, counting.periodShown()),
-                pathLines(uses),
+                List.of(),
                 counting.cells,
                 lenta.rows.size(),
                 used,
@@ -396,7 +396,7 @@ final class SbpReportBuilder {
         List<List<Hop>> ways = new ArrayList<>();
         for (String dk : dks) {
             Book target = Objects.requireNonNull(dims.book(dk));
-            List<Hop> way = dims.way(book, target.id());
+            List<Hop> way = dims.way(dks.get(base), dk);
             if (way == null) {
                 return false;
             }
@@ -412,7 +412,7 @@ final class SbpReportBuilder {
             if (target == null || filter.codesOrNone().isEmpty()) {
                 continue;
             }
-            List<Hop> way = dims.way(book, target.id());
+            List<Hop> way = dims.way(dks.get(base), Objects.requireNonNull(dim));
             if (way == null) {
                 return false;
             }
@@ -491,13 +491,9 @@ final class SbpReportBuilder {
         }
     }
 
-    /** The name of a cut: the book and, when the role has a name, the role. */
+    /** The name of a field as a person gave it; "?" — its book or its name is no more. */
     String dimName(String dk) {
-        if (dims.book(dk) == null) {
-            return "?";
-        }
-        String role = dims.roleName(dk);
-        return dims.bookName(dk) + (role.isEmpty() ? "" : " · " + role);
+        return dims.book(dk) == null ? "?" : dims.fieldName(dk);
     }
 
     String fieldName(String type, @Nullable String dim, @Nullable String name) {
@@ -698,7 +694,7 @@ final class SbpReportBuilder {
             }
             Use use = new Use(source, info);
             for (String dk : levelIds) {
-                Path path = dims.chosenPath(source, dk, spec);
+                Path path = dims.chosenPath(source, dk);
                 if (path != null && dims.book(dk) != null) {
                     use.paths.put(dk, path);
                 }
@@ -791,40 +787,6 @@ final class SbpReportBuilder {
      * table does not tell which way is taken. Files that go the same way are said once, with their number when the
      * files of the report go different ways.
      */
-    private List<String> pathLines(List<Use> uses) {
-        List<String> out = new ArrayList<>();
-        for (String dk : levelIds()) {
-            Book book = dims.book(dk);
-            Map<String, Integer> files = new LinkedHashMap<>();
-            for (Use use : uses) {
-                Path path = use.paths.get(dk);
-                if (path != null && use.used > 0 && dims.pathsFor(use.source, dk).size() > 1) {
-                    files.merge(pathWords(path, book), 1, Integer::sum);
-                }
-            }
-            if (files.isEmpty()) {
-                continue;
-            }
-            List<String> ways = new ArrayList<>();
-            files.forEach((way, count) -> ways.add(
-                    files.size() == 1 ? way : texts.fill("head.path_files", Map.of("path", way, "n", count))));
-            out.add(texts.fill("head.path", Map.of("dim", dimName(dk), "paths", String.join("; ", ways))));
-        }
-        return out;
-    }
-
-    /** A way in words without the letters of its column: files of one form go one way from different columns. */
-    private String pathWords(Path path, @Nullable Book book) {
-        String code = path.constCode();
-        if (code != null) {
-            List<String> both = List.of(SbpReportSpec.LABEL_CODE, SbpReportSpec.LABEL_NAME);
-            return texts.fill("path.whole", Map.of("row", book == null ? code : dims.labelOf(book, code, both)));
-        }
-        String label = path.label();
-        int name = label.indexOf('«');
-        return texts.fill("path.column", Map.of("col", name < 0 ? label : label.substring(name)));
-    }
-
     private List<String> warnings(List<Use> uses) {
         List<String> out = new ArrayList<>();
         for (Use use : uses) {
@@ -908,7 +870,7 @@ final class SbpReportBuilder {
         if (path == null || book == null) {
             return new Part(UNSET_KEY, texts.of("part.unset"), SORT_UNSET, true);
         }
-        Resolved resolved = dims.resolve(entry.k, entry.info, path, book, entry.info.fallbacks.get(dk));
+        Resolved resolved = dims.resolve(entry.k, entry.info, path, book);
         if (resolved.empty()) {
             return new Part(EMPTY_KEY, texts.of("part.empty"), SORT_EMPTY, true);
         }
@@ -1223,7 +1185,7 @@ final class SbpReportBuilder {
                     Path path = dim == null ? null : use.paths.get(dim);
                     Book book = dim == null ? null : dims.book(dim);
                     if (SbpReportSpec.T_LEVEL.equals(value.t()) && path != null && book != null) {
-                        known[at] = dims.resolve(entry.k, entry.info, path, book, entry.info.fallbacks.get(dim))
+                        known[at] = dims.resolve(entry.k, entry.info, path, book)
                                 .code();
                     }
                 }
@@ -1277,7 +1239,7 @@ final class SbpReportBuilder {
                 if (path == null || book == null) {
                     return false;
                 }
-                String code = dims.resolve(entry.k, entry.info, path, book, entry.info.fallbacks.get(dim))
+                String code = dims.resolve(entry.k, entry.info, path, book)
                         .code();
                 if (code == null || !codes.contains(code)) {
                     return false;

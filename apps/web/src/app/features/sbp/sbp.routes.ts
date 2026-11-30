@@ -16,6 +16,13 @@ export const sbpLoadMatcher: UrlMatcher = (segments) => {
   return { consumed: segments, posParams: { id: segments[3] } };
 };
 
+/** `/sbp/data/links/:id` with a numeric id: the links of one loaded file to the reference books. */
+export const sbpLinksMatcher: UrlMatcher = (segments) => {
+  if (segments.length !== 4 || segments[0].path !== 'sbp' || segments[1].path !== 'data') return null;
+  if (segments[2].path !== 'links' || !/^[1-9]\d{0,15}$/.test(segments[3].path)) return null;
+  return { consumed: segments, posParams: { id: segments[3] } };
+};
+
 const canView = [moduleActiveGuard('sbp'), permissionGuard('sbp.refs', 'view')];
 const canViewLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'view')];
 const canEditLoads = [moduleActiveGuard('sbp'), permissionGuard('sbp.loads', 'edit')];
@@ -57,6 +64,11 @@ export const SBP_ROUTES: Routes = [
     // A person who may only look opens a loaded load: its card and its check; the wizard itself sends a draft back.
     canActivate: canViewLoads,
     loadComponent: () => import('./loads/upload.component').then((m) => m.SbpUploadComponent),
+  },
+  {
+    matcher: sbpLinksMatcher,
+    canActivate: canViewLoads,
+    loadComponent: () => import('./loads/load-links.component').then((m) => m.SbpLoadLinksComponent),
   },
   {
     path: 'sbp/reports',

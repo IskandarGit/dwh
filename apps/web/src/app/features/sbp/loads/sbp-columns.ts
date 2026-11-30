@@ -38,13 +38,6 @@ export function choiceChange(letters: string, choice: string): SbpColumnChange {
   return choice === SBP_SKIP ? { letters, hidden: true } : { letters, hidden: false, role: choice };
 }
 
-/** The role of a link after a role of its book is chosen; an empty choice — the main role. */
-export function withBookRole(column: SbpLoadColumn, roleId: string): string {
-  const target = targetOf(column.role);
-  if (!target) return column.role;
-  return roleId ? `ref:${target.bookId}:${roleId}` : `ref:${target.bookId}`;
-}
-
 export function bookOf(view: SbpColumnsView, column: SbpLoadColumn): SbpBookOption | null {
   const target = targetOf(column.role);
   return target ? (view.books.find((book) => book.id === target.bookId) ?? null) : null;
@@ -126,11 +119,9 @@ export function applyToMarked(
   return columns.filter((column) => marked.has(column.letters)).map((column) => choiceChange(column.letters, choice));
 }
 
-/** The step lets a person go on when no two columns point at one book with no role, and something is loaded. */
+/** The step lets a person go on when something is loaded. */
 export function columnsReady(view: SbpColumnsView | null): boolean {
-  return (
-    !!view && view.conflicts.length === 0 && view.columns.some((column) => !column.hidden && column.role !== 'calc')
-  );
+  return !!view && view.columns.some((column) => !column.hidden && column.role !== 'calc');
 }
 
 /** A text of the dictionary with what fills its placeholders, or a text given as it is (a name from a book). */
@@ -146,12 +137,18 @@ export function whatIcon(column: SbpLoadColumn): string {
   return column.role === 'calc' ? 'functions' : 'notes';
 }
 
-/** The name of the role a link stands in: of its book, when the book tells roles apart; else nothing. */
-export function roleNameOf(view: SbpColumnsView, column: SbpLoadColumn): string {
+/** The name of the field of reports a link is: the name a person gave it, else the name of its book. */
+export function fieldNameOf(view: SbpColumnsView, column: SbpLoadColumn): string {
   const book = bookOf(view, column);
-  if (!book?.rolesOn) return '';
+  if (!book) return '';
   const roleId = targetOf(column.role)?.roleId ?? 0;
   return roleId ? (book.roles.find((role) => role.id === roleId)?.name ?? '') : book.mainRole;
+}
+
+/** The name of the field of a link when it is not the name of its book: the line of the column says it. */
+export function roleNameOf(view: SbpColumnsView, column: SbpLoadColumn): string {
+  const name = fieldNameOf(view, column);
+  return name === bookOf(view, column)?.name ? '' : name;
 }
 
 /** How the values of a link are looked for, in words. */
@@ -170,7 +167,7 @@ function formulaPart(formula: SbpColumnFormula): SbpColumnPart {
     : { key: 'sbp.cols.detail.ratio', args: { formula: ratioText(formula) } };
 }
 
-/** Whether a column is one of two that point at one book in one role. */
+/** Whether a column is one of several reports cannot tell apart; the server names none now. */
 export function inConflict(view: SbpColumnsView, column: SbpLoadColumn): boolean {
   return view.conflicts.some((conflict) => conflict.letters.includes(column.letters));
 }

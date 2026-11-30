@@ -25,12 +25,12 @@ describe('the line of a column on the step "what every column holds"', () => {
     expect(whatIcon(aLoadColumn('A', 'ref:1', { hidden: true }))).toBe('visibility_off');
   });
 
-  it('names the role of a link only when its book tells roles apart', () => {
+  it('names the field of a link in its line when a person gave it a name of its own', () => {
     const view = aColumnsView({ books: [book()] });
 
     expect(roleNameOf(view, aLoadColumn('A', 'ref:1'))).toBe('TEST office');
     expect(roleNameOf(view, aLoadColumn('A', 'ref:1:5'))).toBe('TEST borrower');
-    expect(roleNameOf(aColumnsView({ books: [book({ rolesOn: false })] }), aLoadColumn('A', 'ref:1:5'))).toBe('');
+    expect(roleNameOf(aColumnsView({ books: [book({ mainRole: book().name })] }), aLoadColumn('A', 'ref:1'))).toBe('');
     expect(roleNameOf(view, aLoadColumn('A', 'num'))).toBe('');
   });
 

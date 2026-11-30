@@ -9,12 +9,13 @@ import {
   choiceOf,
   columnsReady,
   countColumns,
+  fieldNameOf,
   hideOthers,
   isLink,
   lettersText,
   ratioText,
+  roleNameOf,
   targetOf,
-  withBookRole,
 } from './sbp-columns';
 
 const column = (letters: string, role: string, more: Partial<SbpLoadColumn> = {}): SbpLoadColumn => ({
@@ -81,10 +82,26 @@ describe('sbp upload wizard, the columns', () => {
     expect(choiceChange('B', 'date')).toEqual({ letters: 'B', hidden: false, role: 'date' });
   });
 
-  it('sets the role of the book of a link', () => {
-    expect(withBookRole(column('A', 'ref:7'), '3')).toBe('ref:7:3');
-    expect(withBookRole(column('A', 'ref:7:3'), '')).toBe('ref:7');
-    expect(withBookRole(column('A', 'text'), '3')).toBe('text');
+  it('names the field of reports a link is: the name a person gave, else the name its book goes by', () => {
+    const named = view([column('A', 'ref:7'), column('B', 'ref:7:3'), column('C', 'text')], {
+      books: [
+        {
+          id: 7,
+          name: 'TEST',
+          mainRole: 'TEST',
+          rolesOn: true,
+          roles: [{ id: 3, name: 'TEST 2' }],
+          family: [7],
+          kinds: [],
+        },
+      ],
+    });
+    expect(fieldNameOf(named, named.columns[0])).toBe('TEST');
+    expect(fieldNameOf(named, named.columns[1])).toBe('TEST 2');
+    expect(fieldNameOf(named, named.columns[2])).toBe('');
+    // The line of a column says the name only when it is not the name of the book.
+    expect(roleNameOf(named, named.columns[0])).toBe('');
+    expect(roleNameOf(named, named.columns[1])).toBe('TEST 2');
   });
 
   it('counts the columns by kind', () => {
@@ -137,13 +154,10 @@ describe('sbp upload wizard, the columns', () => {
     ]);
   });
 
-  it('lets a person go on only when something is loaded and no two columns share a book with no role', () => {
+  it('lets a person go on when something is loaded: two columns of one book under one name are one field', () => {
     expect(columnsReady(null)).toBe(false);
     expect(columnsReady(view([column('A', 'num')]))).toBe(true);
     expect(columnsReady(view([column('A', 'num', { hidden: true }), column('B', 'calc')]))).toBe(false);
-    const clash = view([column('A', 'ref:7'), column('B', 'ref:7')], {
-      conflicts: [{ books: [7], letters: ['A', 'B'] }],
-    });
-    expect(columnsReady(clash)).toBe(false);
+    expect(columnsReady(view([column('A', 'ref:7'), column('B', 'ref:7')]))).toBe(true);
   });
 });

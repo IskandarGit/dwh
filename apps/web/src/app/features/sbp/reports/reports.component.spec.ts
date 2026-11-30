@@ -250,32 +250,6 @@ describe('SbpReportsComponent', () => {
     );
   });
 
-  it('keeps the source of the period and what the whole file belongs to in the load and counts the report anew', async () => {
-    const { fixture, loads, asked, child } = await render();
-    const before = asked.length;
-
-    child('app-sbp-report-sources').triggerEventHandler('period', { loadId: 7, source: 'load' });
-    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
-    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: null });
-    await settle(fixture);
-
-    expect(loads.readAt).toHaveBeenCalledWith(7, 3);
-    expect(loads.readAt.mock.invocationCallOrder[0]).toBeLessThan(loads.setPeriod.mock.invocationCallOrder[0]);
-    expect(loads.setPeriod).toHaveBeenCalledWith(7, 'load', expect.any(String));
-    expect(loads.setKey).toHaveBeenCalledWith(7, 13, '312');
-    expect(loads.clearKey).toHaveBeenCalledWith(7, 13);
-    expect(asked.length).toBe(before + 3);
-  });
-
-  it('keeps the way a load reaches a cut in the report itself', async () => {
-    const { fixture, asked, child } = await render();
-
-    child('app-sbp-report-sources').triggerEventHandler('path', { dim: '5', loadId: 7, key: 'C>12' });
-    await settle(fixture);
-
-    expect(asked.at(-1)!.levels['5']).toEqual({ paths: { '7': 'C>12' } });
-  });
-
   it('opens a saved report, saves the layout under a name and says so', async () => {
     const { fixture, api, asked, child } = await render();
 
@@ -348,29 +322,8 @@ describe('SbpReportsComponent', () => {
     expect(more.map((item) => item.id)).toEqual(['new']);
     byTestId(fixture, 'sbp-rpt-sources-toggle')!.click();
     await settle(fixture);
-    expect(byTestId(fixture, 'sbp-rpt-src-period-select')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-sources')!.querySelector('smt-select')).toBeNull();
     expect(allByTestId(fixture, 'sbp-rpt-src').length).toBe(1);
-  });
-
-  it('counts the report anew when a load was changed elsewhere and keeps the refusal in view', async () => {
-    const { fixture, loads, asked, child } = await render();
-    const before = asked.length;
-    loads.setKey.mockReturnValueOnce(
-      throwError(() => ({ title: 'x', status: 409, code: 'revision_conflict', detail: 'changed elsewhere' })),
-    );
-
-    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
-    await settle(fixture);
-
-    expect(asked.length).toBe(before + 1);
-    expect(textOf(byTestId(fixture, 'sbp-rpt-error'))).toContain('Запись уже изменил другой пользователь');
-    expect(child('app-sbp-report-sources').componentInstance.redraw()).toBe(1);
-    expect(child('app-sbp-report-sources').componentInstance.busy()).toBe(false);
-    // The next change is made from the revision the report counted anew shows.
-    child('app-sbp-report-sources').triggerEventHandler('key', { loadId: 7, bookId: 13, code: '312' });
-    await settle(fixture);
-    expect(loads.readAt).toHaveBeenCalledTimes(2);
-    expect(asked.length).toBe(before + 2);
   });
 
   it('shows a person without the right to format the report in the format chosen, with no way to change it', async () => {

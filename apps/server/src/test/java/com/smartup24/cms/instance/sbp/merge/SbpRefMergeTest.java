@@ -212,8 +212,8 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         assertThat((List<Number>) read(borrowerNow, ROWS + ".cells[1][0]"))
                 .as("every number is what it was before the merge")
                 .containsExactly(55.0, 10.0);
-        assertThat((List<String>) read(borrowerNow, "$.fields[?(@.t == 'level' && @.sub == false)].name"))
-                .as("one field for the districts instead of two")
+        assertThat((List<String>) read(borrowerNow, "$.fields[?(@.t == 'level')].roleText"))
+                .as("the fields of the districts are of one book instead of two")
                 .contains("TEST Район " + suffix)
                 .doesNotContain("TEST Район (код B) " + suffix);
 

@@ -11,7 +11,6 @@ import {
   reorderItems,
   setCodes,
   setLabels,
-  setPath,
   setRange,
   setRole,
   toggleField,
@@ -147,7 +146,6 @@ describe('the shelves of a report', () => {
       from: '2026-01',
       to: '2026-06',
     });
-    expect(setPath(aSpec(), '5', 7, 'C>12').levels['5'].paths).toEqual({ '7': 'C>12' });
   });
 
   it('counts a report only with a value and a field on rows or columns', () => {

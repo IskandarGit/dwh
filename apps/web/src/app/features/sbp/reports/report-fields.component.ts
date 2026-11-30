@@ -76,13 +76,16 @@ export class SbpReportFieldsComponent {
     const query = this.search().trim().toLowerCase();
     const fields = this.fields();
     if (!query) return fields;
-    // A role of a book is found with its book: the line of the role names the role only.
-    const books = new Map(fields.filter((field) => !field.sub && field.dim).map((field) => [bookKey(field), field]));
-    return fields.filter((field) => {
-      const book = field.sub ? books.get(bookKey(field)) : undefined;
-      return field.name.toLowerCase().includes(query) || !!book?.name.toLowerCase().includes(query);
-    });
+    // A field is found by its name and by the name of its book: the line names the field only.
+    return fields.filter(
+      (field) => field.name.toLowerCase().includes(query) || (field.roleText ?? '').toLowerCase().includes(query),
+    );
   });
+
+  /** The book of a field named otherwise than its book, for the tip on its name; null — nothing to add. */
+  protected bookTip(field: SbpFieldView): string | null {
+    return field.roleText ? this.i18n.translate('sbp.reports.ui.field_book', { book: field.roleText }) : null;
+  }
 
   protected icon(field: SbpFieldView): string {
     if (field.t === 'period') return 'calendar_month';
@@ -119,10 +122,4 @@ export class SbpReportFieldsComponent {
       icon: field.on.includes(item.shelf) ? 'check' : item.icon,
     }));
   }
-}
-
-function bookKey(field: SbpFieldView): string {
-  const dim = field.dim ?? '';
-  const split = dim.indexOf(':');
-  return split < 0 ? dim : dim.slice(0, split);
 }

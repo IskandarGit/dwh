@@ -8,20 +8,6 @@ import { SbpRefSetupComponent } from './ref-setup.component';
 /** The window is drawn over the page, outside the component. */
 const inWindow = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
-const withRoles = () =>
-  aRef({
-    rolesOn: true,
-    roles: [
-      { id: 0, name: 'Район офиса', main: true },
-      { id: 2, name: 'Район заёмщика', main: false },
-    ],
-  });
-
-function type(input: HTMLInputElement, text: string): void {
-  input.value = text;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
 async function render(canEdit = true, book: SbpRef = aRef()) {
   const api = {
     list: vi.fn(() => of([])),
@@ -70,67 +56,11 @@ describe('SbpRefSetupComponent', () => {
     expect(saved.map((book) => book.name)).toEqual(['Банки']);
   });
 
-  it('has one "Save": a renamed role, a new role and the name of the book go in one request', async () => {
-    const { fixture, api } = await render(true, withRoles());
+  it('has no list of roles: the names of the fields are written where a file is tied to the book', async () => {
+    const { fixture } = await render();
 
-    expect(inWindow('sbp-role-save')).toBeNull();
-    expect(document.body.querySelectorAll('[data-testid="sbp-setup-actions"] [data-testid="form-submit"]').length).toBe(
-      1,
-    );
-    type(inWindow('sbp-role-input-1') as HTMLInputElement, 'Район заёмщика');
-    inWindow('sbp-role-add')?.click();
-    await settle(fixture);
-    type(inWindow('sbp-role-input-2') as HTMLInputElement, 'Район выдачи');
-    type(inWindow('sbp-setup-name') as HTMLInputElement, 'Район');
-    expect(api.update).not.toHaveBeenCalled();
-    inWindow('sbp-setup-actions')?.querySelector<HTMLElement>('[data-testid="form-submit"]')?.click();
-    await settle(fixture);
-
-    expect(api.update).toHaveBeenCalledTimes(1);
-    expect(api.update).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({
-        name: 'Район',
-        lockVersion: 1,
-        roles: {
-          enabled: true,
-          mainName: 'Район офиса',
-          added: [
-            { id: 2, name: 'Район заёмщика' },
-            { id: null, name: 'Район выдачи' },
-          ],
-        },
-      }),
-    );
-  });
-
-  it('keeps what was typed in the roles when the server refuses the save', async () => {
-    const { fixture, api, saved } = await render(true, withRoles());
-    api.update.mockReturnValueOnce(throwError(() => ({ status: 422, detail: 'Такая роль уже есть' })));
-
-    type(inWindow('sbp-role-input-1') as HTMLInputElement, 'Район офиса');
-    inWindow('sbp-setup-actions')?.querySelector<HTMLElement>('[data-testid="form-submit"]')?.click();
-    await settle(fixture);
-
-    expect(saved.length).toBe(0);
-    expect(textOf(inWindow('sbp-setup-errors'))).toContain('Такая роль уже есть');
-    expect((inWindow('sbp-role-input-1') as HTMLInputElement).value).toBe('Район офиса');
-  });
-
-  it('drops the typed roles with "Cancel": the next opening starts from the saved book', async () => {
-    const { fixture, api, closed } = await render(true, withRoles());
-
-    type(inWindow('sbp-role-input-1') as HTMLInputElement, 'другое имя');
-    inWindow('sbp-setup-actions')?.querySelector<HTMLElement>('[data-testid="form-cancel"]')?.click();
-    await settle(fixture);
-    expect(closed()).toBe(1);
-    expect(api.update).not.toHaveBeenCalled();
-
-    fixture.componentRef.setInput('open', false);
-    await settle(fixture);
-    fixture.componentRef.setInput('open', true);
-    await settle(fixture);
-    expect((inWindow('sbp-role-input-1') as HTMLInputElement).value).toBe('Район заёмщика');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-sbp-ref-roles')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="sbp-roles-on"]')).toBeNull();
   });
 
   it('keeps the window open with the words of the server when the book is not saved', async () => {

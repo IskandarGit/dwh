@@ -275,7 +275,7 @@ final class SbpLenta {
                 info.keyAt.put(column.letters(), refCols.size());
                 refCols.add(new RefCol(column, at, book, dk));
                 if (!column.fb().isEmpty()) {
-                    info.fallbacks.put(dk, column.fb());
+                    info.fallbacks.put(column.letters(), column.fb());
                 }
             } else if (role.equals(SbpColumns.ROLE_DATE)) {
                 info.dateAt.put(column.letters(), dateCols.size());

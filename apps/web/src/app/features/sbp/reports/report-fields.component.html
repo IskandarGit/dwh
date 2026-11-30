@@ -51,10 +51,7 @@
           <span class="sbp-rpt-field__head">
             <span class="material-symbols-outlined sbp-rpt-field__icon" aria-hidden="true">{{ icon(field) }}</span>
             <span class="sbp-rpt-field__text">
-              <span class="sbp-rpt-field__name">{{ field.sub ? '· ' + field.name : field.name }}</span>
-              @if (field.roleText) {
-                <span class="sbp-muted" data-testid="sbp-rpt-field-role">· {{ field.roleText }}</span>
-              }
+              <span class="sbp-rpt-field__name" [attr.title]="bookTip(field)">{{ field.name }}</span>
             </span>
           </span>
           @let puts = ('sbp.reports.ui.put_named' | t: { name: field.name }) + where(field);

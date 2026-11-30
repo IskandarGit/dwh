@@ -105,30 +105,19 @@ final class SbpReportScreen {
             return fields;
         }
         for (String dk : dims.levelDims()) {
-            Book book = dims.book(dk);
-            if (book == null) {
+            if (dims.book(dk) == null) {
                 continue;
             }
-            List<String> others = new ArrayList<>();
-            if (dims.rolesEnabled(book)) {
-                for (String option : dims.dimOptions(book)) {
-                    if (!option.equals(dk)) {
-                        others.add(option);
-                    }
-                }
-            }
+            String name = dims.fieldName(dk);
+            String book = dims.bookName(dk);
             fields.add(new FieldView(
                     SbpReportSpec.T_LEVEL,
                     dk,
-                    book.name(),
-                    others.isEmpty() || SbpDims.anyRole(dk) ? null : optionText(dk),
+                    name,
+                    book.isEmpty() || book.equals(name) ? null : book,
                     false,
                     false,
-                    shelvesOfBook(book.id())));
-            for (String other : others) {
-                fields.add(new FieldView(
-                        SbpReportSpec.T_LEVEL, other, optionText(other), null, true, false, shelvesOfDim(other)));
-            }
+                    shelvesOfDim(dk)));
         }
         fields.add(new FieldView(
                 SbpReportSpec.T_PERIOD, null, texts.of("field.period"), null, false, false, shelvesOfPeriod()));
@@ -149,30 +138,6 @@ final class SbpReportScreen {
             fields.add(new FieldView(SbpReportSpec.T_MEASURE, null, name, null, false, ids.contains(name), on));
         }
         return fields;
-    }
-
-    /** How a role of a book reads in a list: its name; the main one — its name, or "no role" and the book it goes through. */
-    private String optionText(String dk) {
-        Dim dim = SbpDims.parse(dk);
-        Book book = dims.book(dk);
-        if (book == null) {
-            return "?";
-        }
-        if (dim.roleId() == SbpDims.ANY_ROLE) {
-            return texts.of("role.any");
-        }
-        if (dim.roleId() != 0) {
-            return dims.roleName(dk);
-        }
-        if (!book.mainRole().isEmpty()) {
-            return book.mainRole();
-        }
-        String via = dims.mainVia(book, spec);
-        return via.isEmpty() ? texts.of("role.none") : texts.fill("role.none_via", Map.of("book", via));
-    }
-
-    private List<String> shelvesOfBook(long bookId) {
-        return shelves(dim -> SbpDims.parse(dim).bookId() == bookId, false);
     }
 
     private List<String> shelvesOfDim(String dk) {
@@ -257,7 +222,7 @@ final class SbpReportScreen {
                 labels.add(new Option(col.key(), col.name()));
             }
         }
-        return new ItemView(label, levelHint(dim, book), roles(dim, book), noPath(dim), labels, List.of(), false, false, List.of());
+        return new ItemView(label, levelHint(dim, book), List.of(), noPath(dim), labels, List.of(), false, false, List.of());
     }
 
     private String levelHint(String dim, @Nullable Book book) {
@@ -295,27 +260,6 @@ final class SbpReportScreen {
         return "?";
     }
 
-    /** The roles the book of a cut may be taken in, when there are several. */
-    private List<Option> roles(String dim, @Nullable Book book) {
-        if (book == null) {
-            return List.of();
-        }
-        List<String> options = dims.dimOptions(book);
-        if (options.size() < 2) {
-            return List.of();
-        }
-        List<Option> roles = new ArrayList<>();
-        boolean listed = false;
-        for (String option : options) {
-            roles.add(new Option(option, optionText(option)));
-            listed |= option.equals(dim);
-        }
-        if (!listed) {
-            roles.add(new Option(dim, optionText(dim)));
-        }
-        return roles;
-    }
-
     /** The files that hold a value of the report and have no way to the cut. */
     private List<String> noPath(String dim) {
         List<String> files = new ArrayList<>();
@@ -327,7 +271,7 @@ final class SbpReportScreen {
                 mine |= !SbpReportSpec.T_MEASURE.equals(value.t())
                         || (info != null && info.measures.containsKey(value.name()));
             }
-            if (mine && dims.chosenPath(source, dim, spec) == null) {
+            if (mine && dims.chosenPath(source, dim) == null) {
                 files.add(source.load().fileName() + (source.sheet().isEmpty() ? "" : DOT + source.sheet()));
             }
         }
@@ -350,7 +294,7 @@ final class SbpReportScreen {
         }
         String dim = value.dim();
         if (SbpReportSpec.T_LEVEL.equals(value.t()) && dim != null) {
-            return new ItemView(label, "", roles(dim, dims.book(dim)), noPath(dim), List.of(), List.of(), false, false, List.of());
+            return new ItemView(label, "", List.of(), noPath(dim), List.of(), List.of(), false, false, List.of());
         }
         return new ItemView(label, "", List.of(), List.of(), List.of(), List.of(), false, false, List.of());
     }
@@ -393,26 +337,25 @@ final class SbpReportScreen {
                 codes.add(new Option(code, dims.labelOf(book, code, BOTH_LABELS)));
             }
         }
-        return new ItemView(label, hint, roles(dim, book), noPath(dim), List.of(), codes, cut, false, List.of());
+        return new ItemView(label, hint, List.of(), noPath(dim), List.of(), codes, cut, false, List.of());
     }
 
     /** The rows of the book of a cut the loads hold, by code. */
     private Set<String> presentCodes(String dim, Book book) {
         Set<String> present = new TreeSet<>();
         for (Source source : data.sources()) {
-            Path path = dims.chosenPath(source, dim, spec);
+            Path path = dims.chosenPath(source, dim);
             Info info = lenta.byLoad.get(source.id());
             if (path == null || info == null) {
                 continue;
             }
-            String fallback = info.fallbacks.get(dim);
             FileRow last = null;
             for (Entry entry : info.live()) {
                 if (entry.k == last) {
                     continue;
                 }
                 last = entry.k;
-                String code = dims.resolve(entry.k, info, path, book, fallback).code();
+                String code = dims.resolve(entry.k, info, path, book).code();
                 if (code != null) {
                     present.add(code);
                 }
@@ -511,83 +454,66 @@ final class SbpReportScreen {
         return new SourcesView(views.size(), newest, views);
     }
 
+    /**
+     * How a load reaches a field, in words and for reading only: what is tied is set at the file, not here. A file
+     * with several ways says them in the order a row tries them.
+     */
     private DimLine dimLine(Source source, Info info, String dk) {
-        Dim dim = SbpDims.parse(dk);
         Book book = dims.book(dk);
         List<Path> paths = dims.pathsFor(source, dk);
-        Path current = dims.chosenPath(source, dk, spec);
-        boolean anyColumn = paths.stream().anyMatch(path -> !path.whole());
         String name = builder.dimName(dk);
-        String constCode = current != null && current.whole() ? current.constCode() : null;
-        String constLabel = constCode == null || book == null ? constCode : dims.labelOf(book, constCode, BOTH_LABELS);
-        String wholeKey = SbpDims.wholeKey(dk);
-        List<String> auto = constCode == null ? null : source.auto().get(wholeKey);
-        boolean declined = source.declined().contains(wholeKey);
-        if (!anyColumn) {
-            List<Fit> fits = new ArrayList<>();
-            List<Candidate> fit = source.candidates().get(dim.bookId());
-            if (constCode == null && !declined && dim.roleId() <= 0 && fit != null && fit.size() > 1) {
-                fit.forEach(candidate -> fits.add(new Fit(candidate.code(), candidate.name())));
-            }
+        long bookId = SbpDims.text(dk) ? 0 : SbpDims.parse(dk).bookId();
+        boolean named = !SbpDims.text(dk) && SbpDims.parse(dk).roleId() != 0;
+        if (paths.isEmpty()) {
             return new DimLine(
-                    dk,
-                    name,
-                    dim.roleId() > 0,
-                    constCode == null ? STATE_NONE : STATE_CONST,
-                    List.of(),
-                    current == null ? null : current.key(),
-                    null,
-                    dim.bookId(),
-                    constCode,
-                    constLabel,
-                    auto,
-                    declined,
-                    fits,
-                    null);
+                    dk, name, named, STATE_NONE, List.of(), null, null, bookId, null, null, null, false, List.of(), null);
         }
-        List<PathOption> options = new ArrayList<>();
-        if (paths.size() > 1) {
-            for (Path path : paths) {
-                options.add(new PathOption(path.key(), pathText(path, book)));
-            }
+        List<String> said = new ArrayList<>();
+        for (Path path : paths) {
+            said.add(pathText(path, book, info));
         }
-        String fallback = null;
-        if (current != null && !current.whole()) {
-            String letters = info.fallbacks.get(dk);
-            Integer at = letters == null ? null : info.columnAt.get(letters);
-            if (letters == null) {
-                Integer keyAt = info.columnAt.get(current.letter());
-                Column keyColumn = keyAt == null ? null : info.columns.get(keyAt);
-                letters = keyColumn == null || keyColumn.fb().isEmpty() ? null : keyColumn.fb();
-                at = letters == null ? null : info.columnAt.get(letters);
-            }
-            if (letters != null && at != null) {
-                fallback = letters + " «" + info.columns.get(at).name() + "»";
-            }
-        }
+        String text = said.size() == 1
+                ? said.getFirst()
+                : texts.fill(
+                        "path.first",
+                        Map.of(
+                                "first",
+                                said.getFirst(),
+                                "rest",
+                                String.join(texts.of("path.then"), said.subList(1, said.size()))));
+        Path first = paths.getFirst();
+        String constCode = first.whole() ? first.constCode() : null;
+        String constLabel = constCode == null || book == null ? constCode : dims.labelOf(book, constCode, BOTH_LABELS);
         return new DimLine(
                 dk,
                 name,
-                dim.roleId() > 0,
-                current != null && current.whole() ? STATE_CONST : STATE_COLUMN,
-                options,
-                current == null ? null : current.key(),
-                current == null ? null : pathText(current, book),
-                dim.bookId(),
+                named,
+                first.whole() ? STATE_CONST : STATE_COLUMN,
+                List.of(),
+                first.key(),
+                text,
+                bookId,
                 constCode,
                 constLabel,
-                auto,
-                declined,
+                null,
+                false,
                 List.of(),
-                fallback);
+                null);
     }
 
-    private String pathText(Path path, @Nullable Book book) {
+    /** A way in words: the whole file and its row, or the column, its links and the spare column of an empty cell. */
+    private String pathText(Path path, @Nullable Book book, Info info) {
         String code = path.constCode();
         if (code != null) {
             return texts.fill("path.whole", Map.of("row", book == null ? code : dims.labelOf(book, code, BOTH_LABELS)));
         }
-        return texts.fill("path.column", Map.of("col", path.label()));
+        String way = texts.fill("path.column", Map.of("col", path.label()));
+        String spare = path.text() ? null : info.fallbacks.get(path.letter());
+        Integer at = spare == null ? null : info.columnAt.get(spare);
+        if (spare == null || at == null) {
+            return way;
+        }
+        return texts.fill("path.spare", Map.of("path", way, "col", spare + " «" + info.columns.get(at).name() + "»"));
     }
 
     private PeriodLine periodLine(Info info) {

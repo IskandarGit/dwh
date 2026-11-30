@@ -775,3 +775,40 @@ ui-page-header {
     min-height: 40px;
   }
 }
+
+/* --- the page of links of a file to the reference books: a column, its book and the links of the books, a line each */
+.sbp-links__col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sbp-links__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.sbp-links__what {
+  min-width: 16rem;
+}
+
+.sbp-links__book {
+  min-width: 12rem;
+}
+
+.sbp-links__name {
+  width: 18rem;
+  max-width: 100%;
+}
+
+.sbp-links__tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--border-color);
+  list-style: none;
+}

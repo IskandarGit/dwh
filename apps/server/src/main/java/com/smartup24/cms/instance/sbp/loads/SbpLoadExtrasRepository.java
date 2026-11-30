@@ -57,13 +57,17 @@ public class SbpLoadExtrasRepository {
     /** The counts as they are kept: {@code stamp} tells the rows and the books they were worked out for. */
     public record StoredCounts(String stamp, Counts counts) {}
 
-    /** The keys of these loads, by the load, in the order of the books. */
+    /**
+     * The keys of these loads, by the load, in the order of the books: the ones a person set or took away. A key
+     * the program once found by itself is left out — what the whole file belongs to is said by a person only.
+     */
     public Map<Long, List<Key>> keys(Collection<Long> loadIds) {
         Map<Long, List<Key>> byLoad = new HashMap<>();
         if (loadIds.isEmpty()) {
             return byLoad;
         }
-        jdbc.sql("select load_id, ref_id, code, auto from sbp_load_keys where load_id in (:loads) order by ref_id")
+        jdbc.sql("select load_id, ref_id, code, auto from sbp_load_keys"
+                        + " where load_id in (:loads) and auto is null order by ref_id")
                 .param("loads", loadIds)
                 .query((rs, rowNum) -> {
                     String auto = rs.getString("auto");

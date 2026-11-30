@@ -5,6 +5,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Item;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.KeyView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Origin;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.Edit;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadLinksService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
@@ -99,6 +100,8 @@ public final class SbpLoadDtos {
      *     written in; an empty text — the own code of the book
      * @param measure a number or a number of a document: the measure the column counts in, one of the measures the
      *     files have; an empty text — the one its header names
+     * @param field a link: the name of the field of reports the column is — a name already given to a field of its
+     *     book, or a new one; an empty text — as the book is named
      */
     public record ColumnChange(
             @Nullable String letters,
@@ -110,10 +113,11 @@ public final class SbpLoadDtos {
             @Nullable String fb,
             @Nullable Integer unit,
             @Nullable String kind,
-            @Nullable String measure) {
+            @Nullable String measure,
+            @Nullable String field) {
 
         ColumnEdit edit() {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure);
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, field);
         }
     }
 
@@ -124,6 +128,14 @@ public final class SbpLoadDtos {
      * @param measure one of the measures the files have; an empty text or left out — the one the header names
      */
     public record MeasureRequest(@Nullable String letters, @Nullable String measure) {}
+
+    /**
+     * The links of a loaded load to the reference books as a person left them on the page of links.
+     *
+     * @param columns the columns of the file that point at a book: the name of the field each is and its links
+     *     further on
+     */
+    public record LinksRequest(@Nullable List<SbpLoadLinksService.ColumnEdit> columns) {}
 
     /**
      * What a person changed on the step "what every column holds".

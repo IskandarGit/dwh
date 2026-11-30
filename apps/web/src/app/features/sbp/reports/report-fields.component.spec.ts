@@ -9,8 +9,8 @@ import { SbpFieldView } from './sbp-reports.api';
 import { aField } from './sbp-reports-testing';
 
 const FIELDS: SbpFieldView[] = [
-  aField({ dim: '5', name: 'District', roleText: 'to', on: ['rows'] }),
-  aField({ dim: '5:9', name: 'from', sub: true }),
+  aField({ dim: '5', name: 'District', on: ['rows'] }),
+  aField({ dim: '5:9', name: 'from', roleText: 'District' }),
   aField({ t: 'period', dim: null, name: 'Period' }),
   aField({ t: 'measure', dim: null, name: 'Plan', on: ['values'] }),
   aField({ t: 'measure', dim: null, name: 'Contract', id: true }),
@@ -54,17 +54,16 @@ describe('SbpReportFieldsComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('lists the cuts with the period and, apart, the measures; a role of a book stands under its book', async () => {
+  it('lists the fields in one plain list with the period and, apart, the measures; the book of a field is told on hover', async () => {
     const { fixture } = await render();
 
     const dims = byTestId(fixture, 'sbp-rpt-dims')!;
-    expect([...dims.querySelectorAll('.sbp-rpt-field__name')].map((name) => textOf(name))).toEqual([
-      'District',
-      '· from',
-      'Period',
-    ]);
-    expect(dims.querySelector('.sbp-rpt-field--sub')?.getAttribute('data-field')).toBe('5:9');
-    expect(textOf(byTestId(fixture, 'sbp-rpt-field-role'))).toBe('· to');
+    const names = [...dims.querySelectorAll('.sbp-rpt-field__name')];
+    expect(names.map((name) => textOf(name))).toEqual(['District', 'from', 'Period']);
+    expect(dims.querySelector('.sbp-rpt-field--sub')).toBeNull();
+    expect(byTestId(fixture, 'sbp-rpt-field-role')).toBeNull();
+    expect(names[0].getAttribute('title')).toBeNull();
+    expect(names[1].getAttribute('title')).toBe(word('sbp.reports.ui.field_book', { book: 'District' }));
     expect(byTestId(fixture, 'sbp-rpt-measures')!.querySelectorAll('[data-testid="sbp-rpt-field"]').length).toBe(2);
   });
 

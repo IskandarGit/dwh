@@ -22,8 +22,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SbpBooks {
 
-    private static final Pattern ALT_CODES = SbpText.pattern("book.alt.codes", true);
-    private static final Pattern REPORT_BRANCH = SbpText.pattern("book.report.branch", true);
     private static final Pattern SUFFIX = SbpText.pattern("book.suffix", true);
     private static final Pattern JOIN = SbpText.pattern("book.join", true);
     private static final Pattern PURPOSE = SbpText.pattern("book.purpose", true);
@@ -110,6 +108,15 @@ public final class SbpBooks {
 
     public List<Book> all() {
         return books;
+    }
+
+    /**
+     * The name of the field of reports a book is when a person gave it no other: the name kept at the book as its
+     * own (books set up earlier have one), else the name of the book.
+     */
+    public static String fieldName(Book book) {
+        String own = SbpText.trim(book.mainRole());
+        return own.isEmpty() ? book.name() : own;
     }
 
     public @Nullable Book book(long id) {
@@ -367,8 +374,6 @@ public final class SbpBooks {
         private final Set<Integer> lengths = new HashSet<>();
         private final Map<String, String> names = new HashMap<>();
         private final Map<String, String> loose = new HashMap<>();
-        private final Map<String, String> alt = new HashMap<>();
-        private final Map<String, String> reportRow = new HashMap<>();
         // The kinds of code of the book: the key of the column — a code of the kind — the code of its row.
         private final Map<String, Map<String, String>> kinds = new java.util.LinkedHashMap<>();
 
@@ -401,17 +406,6 @@ public final class SbpBooks {
                 }
             }
             for (BookCol col : book.cols()) {
-                if (col.kind() == Kind.TEXT && ALT_CODES.matcher(col.name()).find()) {
-                    for (BookRow row : book.rows()) {
-                        for (String other : ALT_SPLIT.split(row.vals().getOrDefault(col.key(), ""))) {
-                            if (!other.isEmpty() && !codes.contains(other)) {
-                                alt.putIfAbsent(other, row.code());
-                            }
-                        }
-                    }
-                }
-            }
-            for (BookCol col : book.cols()) {
                 if (col.kind() != Kind.CODE) {
                     continue;
                 }
@@ -422,20 +416,6 @@ public final class SbpBooks {
                     }
                 }
                 kinds.put(col.key(), byCode);
-            }
-            for (BookCol col : book.cols()) {
-                Long target = col.target();
-                boolean toItself = col.kind() == Kind.REF && target != null && target == book.id();
-                // The screen of books lets no book link to itself, so there the column of the report branch is a
-                // text that holds the code of a row of the same book, as the column of other codes is.
-                if ((toItself || col.kind() == Kind.TEXT) && REPORT_BRANCH.matcher(col.name()).find()) {
-                    for (BookRow row : book.rows()) {
-                        String other = row.vals().getOrDefault(col.key(), "");
-                        if (!other.isEmpty() && !other.equals(row.code()) && codes.contains(other)) {
-                            reportRow.put(row.code(), other);
-                        }
-                    }
-                }
             }
         }
 
@@ -494,30 +474,26 @@ public final class SbpBooks {
                 String exact = SbpText.normName(value);
                 String code = exact.isEmpty() ? null : names.get(exact);
                 if (code != null) {
-                    return new Hit(counted(code), false, true);
+                    return new Hit(code, false, true);
                 }
                 String wide = SbpText.normLoose(value);
                 code = wide.isEmpty() ? null : loose.get(wide);
                 if (code != null) {
-                    return new Hit(counted(code), false, true);
+                    return new Hit(code, false, true);
                 }
             }
             return null;
         }
 
-        /** By the own code of the book: the code itself, another code of the row, or the code without zeros in front. */
+        /** By the own code of the book: the code itself, or the code without zeros in front. */
         private @Nullable Hit own(String value) {
             if (codes.contains(value)) {
-                return new Hit(counted(value), false, false);
-            }
-            String other = alt.get(value);
-            if (other != null) {
-                return new Hit(other, true, false);
+                return new Hit(value, false, false);
             }
             if (ZERO_LED.matcher(value).matches()) {
                 String bare = LEADING_ZEROS.matcher(value).replaceFirst("");
                 if (codes.contains(bare)) {
-                    return new Hit(counted(bare), false, false);
+                    return new Hit(bare, false, false);
                 }
             }
             return null;
@@ -532,7 +508,7 @@ public final class SbpBooks {
             if (code == null && ZERO_LED.matcher(value).matches()) {
                 code = byCode.get(LEADING_ZEROS.matcher(value).replaceFirst(""));
             }
-            return code == null ? null : new Hit(counted(code), true, false);
+            return code == null ? null : new Hit(code, true, false);
         }
 
         boolean lostZero(String digits) {
@@ -542,11 +518,6 @@ public final class SbpBooks {
                 }
             }
             return false;
-        }
-
-        /** An office counts in the row of the branch its "report branch" column points at. */
-        private String counted(String code) {
-            return reportRow.getOrDefault(code, code);
         }
     }
 }

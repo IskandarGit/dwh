@@ -4,6 +4,7 @@ import com.smartup24.cms.instance.common.xlsx.XlsxLimits;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository;
@@ -43,8 +44,18 @@ final class SbpReportFixtures {
      * @param by a link: "code" or "name"
      * @param req a link: a row with an empty cell is not loaded
      * @param fb a link: the letters of the spare column; empty — none
+     * @param links a link: the books further on a person tied the file to through the book of the column
      */
-    record Left(String role, @Nullable String name, String by, boolean req, String fb, int unit) {
+    record Left(String role, @Nullable String name, String by, boolean req, String fb, int unit, List<Link> links) {
+
+        Left(String role, @Nullable String name, String by, boolean req, String fb, int unit) {
+            this(role, name, by, req, fb, unit, List.of());
+        }
+
+        /** The same column tied further on, as a person marks the links on the page of the file. */
+        Left tied(Link... further) {
+            return new Left(role, name, by, req, fb, unit, List.of(further));
+        }
 
         static Left of(String role) {
             return new Left(role, null, SbpColumns.BY_CODE, true, "", 1);
@@ -81,7 +92,7 @@ final class SbpReportFixtures {
         String role = loaded ? left.role() : guessed.role();
         boolean link = role.startsWith(SbpColumns.ROLE_REF);
         String fb = loaded ? left.fb() : "";
-        return new Column(
+        Column column = new Column(
                 guessed.index(),
                 guessed.letters(),
                 guessed.fileName(),
@@ -102,6 +113,7 @@ final class SbpReportFixtures {
                 guessed.sibling(),
                 guessed.junk(),
                 guessed.kind());
+        return loaded && link && !left.links().isEmpty() ? column.linked(role, left.links()) : column;
     }
 
     /**

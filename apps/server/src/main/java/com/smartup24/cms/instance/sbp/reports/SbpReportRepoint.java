@@ -121,6 +121,9 @@ public final class SbpReportRepoint {
     }
 
     private static String dim(String dk, Change change) {
+        if (SbpDims.text(dk)) {
+            return dk;
+        }
         Dim dim = SbpDims.parse(dk);
         long book = dim.bookId() == change.fromBook() ? change.toBook() : dim.bookId();
         long role = change.roles().getOrDefault(dim.roleId(), dim.roleId());

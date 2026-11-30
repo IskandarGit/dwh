@@ -3,7 +3,6 @@ import {
   SbpFieldView,
   SbpPeriodKind,
   SbpReportSpec,
-  SbpScreenView,
   SbpShelf,
   SbpSpecField,
   SbpSpecFilter,
@@ -227,21 +226,12 @@ export function setMerged(spec: SbpReportSpec, dim: string, byLabel: boolean): S
 }
 
 /** The way a load reaches a cut, when it has several. */
-export function setPath(spec: SbpReportSpec, dim: string, loadId: number, key: string): SbpReportSpec {
-  return withLevel(spec, dim, (level) => ({ ...level, paths: { ...(level.paths ?? {}), [String(loadId)]: key } }));
-}
-
 export function setCodes(spec: SbpReportSpec, at: number, codes: string[]): SbpReportSpec {
   return withItem<SbpSpecFilter>(spec, 'filters', at, (filter) => ({ ...filter, codes }));
 }
 
 export function setRange(spec: SbpReportSpec, at: number, from: string, to: string): SbpReportSpec {
   return withItem<SbpSpecFilter>(spec, 'filters', at, (filter) => ({ ...filter, from: from.trim(), to: to.trim() }));
-}
-
-/** The revision a load had when the report shown was counted: a change of the load from the report names it. */
-export function shownRevision(view: SbpScreenView | null, loadId: number): number | null {
-  return view?.sources.list.find((one) => one.loadId === loadId)?.revision ?? null;
 }
 
 export function setPeriodKind(spec: SbpReportSpec, periodKind: SbpPeriodKind): SbpReportSpec {

@@ -97,6 +97,16 @@ public final class SbpLoadErrors {
                 "error.sbp.load_column_name_too_long", Map.of("col", letters, "len", max), List.of());
     }
 
+    public static ApiException fieldNameTooLong(String letters, int max) {
+        return ApiException.validation(
+                "error.sbp.load_field_name_too_long", Map.of("col", letters, "len", max), List.of());
+    }
+
+    public static ApiException linkNameRequired(String letters, String way) {
+        return ApiException.validation(
+                "error.sbp.load_link_name_required", Map.of("col", letters, "way", way), List.of());
+    }
+
     public static ApiException cutInvalid(int max) {
         return ApiException.validation("error.sbp.load_cut_invalid", Map.of("max", max), List.of());
     }

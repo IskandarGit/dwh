@@ -164,14 +164,16 @@ class SbpColumnsGuessTest {
     }
 
     @Test
-    @DisplayName("значение ищется по коду, по коду с нулями впереди, по другому коду, по названию и по названию с именем родителя")
+    @DisplayName("значение ищется по коду, по коду с нулями впереди, по названию и по названию с именем родителя; правила «Другие коды» нет")
     void lookup() {
         SbpBooks books = new SbpBooks(List.of(BANK, BRANCH));
 
         assertThat(SbpBooks.fullName(BRANCH, BRANCH.rows().getFirst())).isEqualTo("TEST Чилонзор филиали");
         assertThat(books.lookup(BRANCH, "10", By.CODE)).isEqualTo(new Hit("10", false, false));
         assertThat(books.lookup(BRANCH, "0010", By.CODE)).isEqualTo(new Hit("10", false, false));
-        assertThat(books.lookup(BRANCH, "78", By.CODE)).isEqualTo(new Hit("10", true, false));
+        assertThat(books.lookup(BRANCH, "78", By.CODE))
+                .as("a code written in a column named \"other codes\" finds no row: the rule is gone")
+                .isNull();
         assertThat(books.lookup(BRANCH, "78", By.NAME)).isNull();
         assertThat(books.lookup(BRANCH, " test  «чилонзор» филиали", By.NAME)).isEqualTo(new Hit("10", false, true));
         assertThat(books.lookup(BRANCH, "TEST банк 1 TEST Чилонзор", By.ANY)).isEqualTo(new Hit("10", false, true));

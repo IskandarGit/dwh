@@ -1,0 +1,184 @@
+<div class="sbp-page" data-testid="sbp-links">
+  <nav class="sbp-crumbs" aria-label="breadcrumb">
+    <a tabindex="0" class="sbp-link" routerLink="/sbp/data">{{ 'sbp.nav.data' | t }}</a>
+    <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
+    @if (view(); as links) {
+      <span class="sbp-crumbs__current" data-testid="sbp-links-file">
+        {{ links.fileName }} · {{ 'sbp.data.sheet_of' | t: { sheet: links.sheet } }}
+      </span>
+    }
+  </nav>
+
+  <ui-page-header [title]="'sbp.links.title' | t">
+    <a tabindex="0" smt-button smtVariant="secondary" routerLink="/sbp/data" data-testid="sbp-links-back">
+      {{ 'sbp.links.back' | t }}
+    </a>
+    @if (canEdit() && view()) {
+      <button
+        smt-button
+        type="button"
+        smtVariant="primary"
+        smtIcon="save"
+        data-testid="sbp-links-save"
+        [disabled]="busy() || !changed()"
+        (click)="save()"
+      >
+        {{ 'common.save' | t }}
+      </button>
+    }
+  </ui-page-header>
+
+  @if (errors().length) {
+    <smt-alert smtTone="danger" data-testid="sbp-links-errors">
+      <ul class="sbp-alert-list">
+        @for (line of errors(); track line) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    </smt-alert>
+  }
+  @if (saved()) {
+    <smt-alert smtTone="success" data-testid="sbp-links-saved">{{ 'sbp.links.saved' | t }}</smt-alert>
+  }
+
+  @if (view(); as links) {
+    <p class="sbp-muted" data-testid="sbp-links-about">
+      {{ 'sbp.links.about' | t }}
+      @if (links.forms > 1) {
+        {{ 'sbp.links.forms' | t: { n: links.forms } }}
+      }
+    </p>
+
+    @for (draft of drafts(); track draft.letters) {
+      <section
+        class="sbp-block sbp-block--card sbp-links__col"
+        data-testid="sbp-links-col"
+        [attr.data-letters]="draft.letters"
+      >
+        <div class="sbp-links__line">
+          <strong class="sbp-links__what" data-testid="sbp-links-col-name">
+            {{ 'sbp.links.column' | t: { col: draft.letters, name: draft.name } }}
+          </strong>
+          <span class="sbp-muted sbp-links__book" data-testid="sbp-links-col-book">→ {{ bookName(draft) }}</span>
+          <smt-input
+            class="sbp-links__name"
+            smtTestId="sbp-links-field"
+            [smtAriaLabel]="'sbp.links.field_of' | t: { col: draft.letters }"
+            [maxLength]="60"
+            [placeholder]="defaultName(draft)"
+            [value]="draft.field"
+            [disabled]="busy() || !canEdit()"
+            (change)="onField(draft, $event)"
+          />
+        </div>
+        <ng-container
+          [ngTemplateOutlet]="level"
+          [ngTemplateOutletContext]="{ draft: draft, list: linkRows(draft, []) }"
+        />
+      </section>
+    } @empty {
+      <p class="sbp-muted" data-testid="sbp-links-none">{{ 'sbp.links.no_columns' | t }}</p>
+    }
+
+    <section class="sbp-block sbp-block--card" data-testid="sbp-links-fields">
+      <h2 class="sbp-section__title">{{ 'sbp.links.fields' | t }}</h2>
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="sbp-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'sbp.links.th.field' | t }}</th>
+                <th scope="col">{{ 'sbp.links.th.book' | t }}</th>
+                <th scope="col">{{ 'sbp.links.th.ways' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (field of links.fields; track $index) {
+                <tr data-testid="sbp-links-field-row">
+                  <td>{{ field.name }}</td>
+                  <td>{{ field.book || ('sbp.links.text_column' | t) }}</td>
+                  <td>
+                    @for (way of field.ways; track $index) {
+                      <div>
+                        @if ($index > 0) {
+                          <span class="sbp-muted">{{ 'sbp.links.if_empty' | t }}</span>
+                        }
+                        {{ way }}
+                      </div>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="sbp-muted">{{ 'sbp.links.no_fields' | t }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  }
+</div>
+
+<ng-template #level let-draft="draft" let-list="list">
+  @if (list.length) {
+    <ul class="sbp-links__tree">
+      @for (row of list; track row.hops.join('>')) {
+        <li data-testid="sbp-links-link" [attr.data-way]="row.hops.join('>')">
+          <div class="sbp-links__line">
+            <span
+              smt-checkbox
+              class="sbp-links__what"
+              data-testid="sbp-links-mark"
+              [checked]="isMarked(draft, row)"
+              [disabled]="busy() || !canEdit()"
+              (smtCheckedChange)="onMark(draft, row, $event)"
+              >{{ row.name }}</span
+            >
+            <span class="sbp-muted sbp-links__book">
+              @if (row.target && row.target.name !== row.name) {
+                → {{ row.target.name }}
+              }
+            </span>
+            @if (isMarked(draft, row)) {
+              <smt-input
+                class="sbp-links__name"
+                smtTestId="sbp-links-name"
+                [smtAriaLabel]="'sbp.links.name_of' | t: { link: row.name }"
+                [maxLength]="60"
+                [smtInvalid]="missing(draft, row)"
+                [value]="name(draft, row)"
+                [disabled]="busy() || !canEdit()"
+                [attr.title]="given(row.target)"
+                (change)="onName(draft, row, $event)"
+              />
+              @if (canOpen(draft, row)) {
+                <button
+                  smt-button
+                  type="button"
+                  smtVariant="ghost"
+                  smtSize="sm"
+                  smtIcon="arrow_forward"
+                  data-testid="sbp-links-further"
+                  (click)="open(draft, row)"
+                >
+                  {{ 'sbp.links.further' | t }}
+                </button>
+              }
+            }
+          </div>
+          @if (missing(draft, row)) {
+            <p class="sbp-warn-text" data-testid="sbp-links-missing">{{ 'sbp.links.name_missing' | t }}</p>
+          }
+          @if (isOpen(draft, row)) {
+            <ng-container
+              [ngTemplateOutlet]="level"
+              [ngTemplateOutletContext]="{ draft: draft, list: linkRows(draft, row.hops) }"
+            />
+          }
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

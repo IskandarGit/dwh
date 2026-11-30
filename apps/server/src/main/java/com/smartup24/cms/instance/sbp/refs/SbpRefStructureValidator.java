@@ -173,7 +173,7 @@ public class SbpRefStructureValidator {
         }
         Long target = type == ColType.REF ? c.targetRefId() : null;
         if (type == ColType.REF) {
-            checkTarget(target, existing, field, label, errors);
+            checkTarget(target, field, label, errors);
         }
         List<String> choices = type == ColType.CHOICE ? cleanChoices(c.choices()) : List.of();
         if (type == ColType.CHOICE && choices.isEmpty()) {
@@ -187,13 +187,11 @@ public class SbpRefStructureValidator {
         return new ColumnData(c.id(), name, type, textLen, target, choices, c.required(), false);
     }
 
-    private void checkTarget(
-            @Nullable Long target, @Nullable Ref existing, String field, String label, List<FieldErrorItem> errors) {
+    private void checkTarget(@Nullable Long target, String field, String label, List<FieldErrorItem> errors) {
         Optional<Ref> book = target == null ? Optional.empty() : refs.find(target);
+        // A column may point at its own book: a branch names its head office, a row of the same book.
         if (book.isEmpty() || book.get().archived()) {
             errors.add(SbpRefErrors.field(field + ".targetRefId", "col_ref_required", Map.of("label", label)));
-        } else if (existing != null && book.get().id() == existing.id()) {
-            errors.add(SbpRefErrors.field(field + ".targetRefId", "col_ref_self", Map.of("label", label)));
         }
     }
 

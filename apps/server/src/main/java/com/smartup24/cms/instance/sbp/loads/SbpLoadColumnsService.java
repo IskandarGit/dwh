@@ -75,6 +75,7 @@ public class SbpLoadColumnsService {
     private final SbpRefRowRepository refRows;
     private final SbpRefRoleRepository refRoles;
     private final SbpLoadForms forms;
+    private final SbpFieldNames fieldNames;
     private final AuditActorContext actors;
     private final TransactionTemplate tx;
 
@@ -86,6 +87,7 @@ public class SbpLoadColumnsService {
             SbpRefRowRepository refRows,
             SbpRefRoleRepository refRoles,
             SbpLoadForms forms,
+            SbpFieldNames fieldNames,
             AuditActorContext actors,
             TransactionTemplate tx) {
         this.loads = loads;
@@ -95,6 +97,7 @@ public class SbpLoadColumnsService {
         this.refRows = refRows;
         this.refRoles = refRoles;
         this.forms = forms;
+        this.fieldNames = fieldNames;
         this.actors = actors;
         this.tx = tx;
     }
@@ -108,8 +111,9 @@ public class SbpLoadColumnsService {
     /**
      * A book a column may point at.
      *
-     * @param rolesOn the book, or a book of its family, has roles turned on
-     * @param roles the roles added to the book and to the books of its family
+     * @param mainRole the name of the field of reports the book is when a person gives it no other
+     * @param rolesOn always true: a column that points at a book is a field under a name
+     * @param roles the names already given to fields of the book and of the books of its family
      * @param family the book and the books that are the same thing in another coding
      * @param kinds the other kinds of code of the book; none — the book has its own code only
      */
@@ -122,7 +126,10 @@ public class SbpLoadColumnsService {
             List<Long> family,
             List<KindOption> kinds) {}
 
-    /** Two columns and more point at one book, or at books of one family, with no role: reports cannot tell them. */
+    /**
+     * Two columns that reports could not tell apart. There are none now: columns that point at one book under one
+     * name are one field, and a row takes the first of them that is not empty.
+     */
     public record Conflict(List<Long> books, List<String> letters) {}
 
     /**
@@ -167,6 +174,7 @@ public class SbpLoadColumnsService {
      *
      * @param measure the measure the column counts in: one of the measures the files have; an empty text — the
      *     one its header names. The columns of the sheet that count in the same measure go with it
+     * @param field a link: the name of the field of reports the column is; an empty text — as its book is named
      */
     public record ColumnEdit(
             @Nullable String letters,
@@ -178,7 +186,14 @@ public class SbpLoadColumnsService {
             @Nullable String fb,
             @Nullable Integer unit,
             @Nullable String kind,
-            @Nullable String measure) {}
+            @Nullable String measure,
+            @Nullable String field) {
+
+        /** The same change with the name of the field told as the role of the link. */
+        ColumnEdit named(String role) {
+            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, null);
+        }
+    }
 
     public record Edit(@Nullable Integer cut, @Nullable List<ColumnEdit> columns) {}
 
@@ -200,11 +215,13 @@ public class SbpLoadColumnsService {
         Load load = files.requireDraft(id);
         return files.withFile(load, file -> {
             Sheet sheet = sheet(load, file);
+            List<Column> before = known(load, sheet, books());
+            List<ColumnEdit> changes = named(edit.columns(), before, userId);
+            // A name written just now is kept at its book: the books are read after it.
             SbpBooks books = books();
-            List<Column> before = known(load, sheet, books);
             List<Col> cols = SbpColumns.working(before);
             List<Known> offered = measuresView(before, id).options();
-            for (ColumnEdit change : edit.columns() == null ? List.<ColumnEdit>of() : edit.columns()) {
+            for (ColumnEdit change : changes) {
                 apply(change, cols, books, offered);
             }
             List<Column> columns =
@@ -218,6 +235,39 @@ public class SbpLoadColumnsService {
                     userId, actor -> SbpLoadErrors.saved(loads.markup(id, columns, cut, revision, actor.name())));
             return view(id, revision + 1, true, columns, cut, sheet, books, measuresView(columns, id));
         });
+    }
+
+    /**
+     * The changes with every name of a field told as the role of its link: the name is found at the book of the
+     * column, or kept there now. The book is the one the change turns the column to, else the one it points at.
+     */
+    private List<ColumnEdit> named(@Nullable List<ColumnEdit> changes, List<Column> before, long userId) {
+        List<ColumnEdit> out = new ArrayList<>();
+        for (ColumnEdit change : changes == null ? List.<ColumnEdit>of() : changes) {
+            String field = change.field();
+            if (field == null) {
+                out.add(change);
+                continue;
+            }
+            String letters = change.letters() == null ? "" : change.letters().strip();
+            String role = change.role();
+            if (role == null) {
+                role = before.stream()
+                        .filter(column -> column.letters().equals(letters))
+                        .map(Column::role)
+                        .findFirst()
+                        .orElseThrow(() -> SbpLoadErrors.columnUnknown(letters));
+            }
+            Target target = Target.of(role);
+            if (target == null) {
+                throw SbpLoadErrors.columnNotLink(letters);
+            }
+            long bookId = target.bookId();
+            long[] roleId = new long[1];
+            inTransaction(userId, actor -> roleId[0] = fieldNames.id(bookId, field, letters, actor.name()));
+            out.add(change.named(SbpColumns.ROLE_REF + bookId + (roleId[0] == 0 ? "" : ":" + roleId[0])));
+        }
+        return out;
     }
 
     /**
@@ -427,6 +477,9 @@ public class SbpLoadColumnsService {
             throw SbpLoadErrors.columnRoleInvalid(col.letters);
         }
         Target old = Target.of(col.role);
+        if (target == null || old == null || old.bookId() != target.bookId()) {
+            col.links = null;
+        }
         if (target != null && (old == null || old.bookId() != target.bookId())) {
             col.by = null;
             col.kind = null;
@@ -545,35 +598,9 @@ public class SbpLoadColumnsService {
                 measures.options());
     }
 
+    /** None: columns that point at one book under one name are one field of reports. */
     static List<Conflict> conflicts(List<Column> columns, SbpBooks books) {
-        Map<List<Long>, List<String>> groups = new LinkedHashMap<>();
-        for (Column column : columns) {
-            Target target = column.hidden() ? null : Target.of(column.role());
-            Book book = target == null ? null : books.book(target.bookId());
-            if (target == null || book == null) {
-                continue;
-            }
-            List<Long> family = null;
-            for (List<Long> known : groups.keySet()) {
-                if (known.contains(book.id())) {
-                    family = known;
-                }
-            }
-            if (family == null) {
-                family = books.family(book).stream().map(Book::id).toList();
-                groups.put(family, new ArrayList<>());
-            }
-            if (target.roleId() == 0) {
-                groups.get(family).add(column.letters());
-            }
-        }
-        List<Conflict> conflicts = new ArrayList<>();
-        groups.forEach((family, letters) -> {
-            if (letters.size() > 1) {
-                conflicts.add(new Conflict(family, List.copyOf(letters)));
-            }
-        });
-        return conflicts;
+        return List.of();
     }
 
     private static List<BookOption> options(SbpBooks books) {
@@ -581,9 +608,7 @@ public class SbpLoadColumnsService {
         for (Book book : books.all()) {
             List<Book> family = books.family(book);
             List<RoleOption> roles = new ArrayList<>();
-            boolean rolesOn = false;
             for (Book member : family) {
-                rolesOn |= member.rolesOn();
                 for (BookRole role : member.roles()) {
                     roles.add(new RoleOption(role.id(), role.name()));
                 }
@@ -591,8 +616,8 @@ public class SbpLoadColumnsService {
             options.add(new BookOption(
                     book.id(),
                     book.name(),
-                    book.mainRole(),
-                    rolesOn,
+                    SbpBooks.fieldName(book),
+                    true,
                     roles,
                     family.stream().map(Book::id).toList(),
                     SbpBooks.kinds(book).stream()

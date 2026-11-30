@@ -17,7 +17,7 @@ const BOOKS: SbpColumnsView['books'] = [
     family: [1],
     kinds: [{ key: '33', name: 'Код (4 знака)' }],
   },
-  { id: 2, name: 'Bank', mainRole: '', rolesOn: false, roles: [], family: [2], kinds: [] },
+  { id: 2, name: 'Bank', mainRole: 'Bank', rolesOn: true, roles: [], family: [2], kinds: [] },
 ];
 
 async function render(view: SbpColumnsView, letters: string, shown?: string[]) {
@@ -60,12 +60,15 @@ describe('SbpColumnSetupComponent', () => {
     const { fixture, field } = await render(view, 'A');
 
     expect(textOf(byTestId(fixture, 'sbp-col-setup-letters'))).toBe('Колонка A');
-    for (const id of ['sbp-cols-what', 'sbp-cols-book-role', 'sbp-cols-by', 'sbp-cols-backup']) {
+    for (const id of ['sbp-cols-what', 'sbp-cols-by', 'sbp-cols-backup']) {
       expect(field(id).name).toBe('smt-select');
       expect((field(id).nativeElement as HTMLElement).closest('smt-control')).not.toBeNull();
     }
     expect(field('sbp-cols-what').componentInstance.value()).toBe('ref:1');
-    expect(field('sbp-cols-book-role').componentInstance.value()).toBe(5);
+    const name = byTestId(fixture, 'sbp-cols-field') as HTMLInputElement;
+    expect(name.value).toBe('TEST borrower');
+    expect(textOf(name.closest('smt-control'))).toContain('Название поля в отчёте');
+    expect(byTestId(fixture, 'sbp-cols-book-role')).toBeNull();
     expect(
       field('sbp-cols-by')
         .componentInstance.options()
@@ -90,7 +93,10 @@ describe('SbpColumnSetupComponent', () => {
     const { fixture, changes, field } = await render(view, 'A');
 
     field('sbp-cols-what').triggerEventHandler('valueChange', 'skip');
-    field('sbp-cols-book-role').triggerEventHandler('valueChange', 5);
+    const fieldName = byTestId(fixture, 'sbp-cols-field') as HTMLInputElement;
+    expect(fieldName.value).toBe('TEST office');
+    fieldName.value = ' TEST issued ';
+    fieldName.dispatchEvent(new Event('change', { bubbles: true }));
     field('sbp-cols-by').triggerEventHandler('valueChange', 'code');
     field('sbp-cols-by').triggerEventHandler('valueChange', 'name');
     field('sbp-cols-backup').triggerEventHandler('valueChange', 'B');
@@ -101,7 +107,7 @@ describe('SbpColumnSetupComponent', () => {
 
     expect(changes).toEqual([
       [{ letters: 'A', hidden: true }],
-      [{ letters: 'A', role: 'ref:1:5' }],
+      [{ letters: 'A', field: 'TEST issued' }],
       [{ letters: 'A', by: 'code', kind: '' }],
       [{ letters: 'A', by: 'name' }],
       [{ letters: 'A', fb: 'B' }],
@@ -119,7 +125,7 @@ describe('SbpColumnSetupComponent', () => {
         .componentInstance.options()
         .map((option: { id: string }) => option.id),
     ).toEqual(['code', 'name']);
-    expect(byTestId(fixture, 'sbp-cols-book-role')).toBeNull();
+    expect((byTestId(fixture, 'sbp-cols-field') as HTMLInputElement).placeholder).toBe('Bank');
     expect(byTestId(fixture, 'sbp-cols-backup')).toBeNull();
     expect(textOf(byTestId(fixture, 'sbp-cols-no-empty'))).toBe('пустых ячеек нет');
   });
@@ -132,7 +138,7 @@ describe('SbpColumnSetupComponent', () => {
     field('sbp-cols-unit').triggerEventHandler('valueChange', 1);
     expect(changes).toEqual([[{ letters: 'B', unit: 1 }]]);
     expect(textOf(byTestId(fixture, 'sbp-col-setup-measure'))).toContain('TEST plan');
-    for (const id of ['sbp-cols-by', 'sbp-cols-req', 'sbp-cols-book-role']) expect(byTestId(fixture, id)).toBeNull();
+    for (const id of ['sbp-cols-by', 'sbp-cols-req', 'sbp-cols-field']) expect(byTestId(fixture, id)).toBeNull();
   });
 
   it('puts the formula of the file before "not loaded" and says how well it fits', async () => {
@@ -145,17 +151,13 @@ describe('SbpColumnSetupComponent', () => {
     expect(textOf(fixture.nativeElement as HTMLElement)).toContain('сходится в строках: 9 из 10');
   });
 
-  it('says under the role that another column stands in the same role', async () => {
-    const view = aColumnsView({
-      columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('C', 'ref:1')],
-      books: BOOKS,
-      conflicts: [{ books: [1], letters: ['A', 'C'] }],
-    });
+  it('tells under the name of the field the names already given at its book', async () => {
+    const view = aColumnsView({ columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('C', 'ref:1')], books: BOOKS });
     const { fixture } = await render(view, 'C');
 
-    const role = (byTestId(fixture, 'sbp-cols-book-role') as HTMLElement).closest('smt-control');
-    expect(role?.classList.contains('smt-control--invalid')).toBe(true);
-    expect(textOf(role)).toContain('выберите другую роль');
+    const control = (byTestId(fixture, 'sbp-cols-field') as HTMLElement).closest('smt-control');
+    expect(textOf(control)).toContain('TEST borrower');
+    expect(control?.classList.contains('smt-control--invalid')).toBe(false);
   });
 
   it('walks the columns of the table with "previous" and "next" and closes with "done"', async () => {

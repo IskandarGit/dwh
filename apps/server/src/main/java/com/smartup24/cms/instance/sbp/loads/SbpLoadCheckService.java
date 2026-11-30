@@ -263,10 +263,6 @@ public class SbpLoadCheckService {
         if (result.columns().isEmpty()) {
             throw SbpLoadErrors.nothingToLoad();
         }
-        List<Conflict> conflicts = SbpLoadColumnsService.conflicts(subject.columns(), subject.books());
-        if (!conflicts.isEmpty()) {
-            throw SbpLoadErrors.rolesConflict(String.join(", ", conflicts.getFirst().letters()));
-        }
         Integer cut = subject.cut() == 0 ? null : subject.cut();
         Period period = result.period();
         inTransaction(userId, actor -> {

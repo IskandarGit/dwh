@@ -149,6 +149,18 @@
         smt-button
         smtVariant="secondary"
         smtSize="sm"
+        smtIcon="account_tree"
+        data-testid="sbp-data-links"
+        [routerLink]="['/sbp/data/links', item.id]"
+        [attr.title]="'sbp.links.open_hint' | t"
+      >
+        {{ 'sbp.links.open' | t }}
+      </a>
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="secondary"
+        smtSize="sm"
         routerLink="/sbp/data/upload"
         data-testid="sbp-data-new-period"
         [queryParams]="bring('period', item)"

@@ -20,7 +20,6 @@ import { SMTDialogComponent, SMTDialogContentDirective } from '@shared/ui-kit/co
 import { UiFormActionsComponent } from '@shared/ui/ui-form-actions.component';
 import { SbpRef, SbpRefsApiService } from '../sbp-refs.api';
 import { SbpRefsStore } from '../sbp-refs.store';
-import { SbpRefRolesComponent } from './ref-roles.component';
 import {
   SbpRolesDraft,
   SbpStructureDraft,
@@ -49,7 +48,6 @@ import { SbpLinkTarget, SbpStructureEditorComponent } from './structure-editor.c
     SMTDialogComponent,
     SMTDialogContentDirective,
     UiFormActionsComponent,
-    SbpRefRolesComponent,
     SbpStructureEditorComponent,
   ],
   templateUrl: './ref-setup.component.html',
@@ -72,12 +70,9 @@ export class SbpRefSetupComponent {
   protected readonly errors = signal<string[]>([]);
   protected readonly saving = signal(false);
 
-  /** The books a column may point at: every live book but this one. */
+  /** The books a column may point at: every live book, this one too — a branch names its head office. */
   protected readonly targets = computed<SbpLinkTarget[]>(() =>
-    this.store
-      .refs()
-      .filter((item) => item.id !== this.ref().id)
-      .map((item) => ({ id: item.id, name: item.name })),
+    this.store.refs().map((item) => ({ id: item.id, name: item.name })),
   );
 
   constructor() {

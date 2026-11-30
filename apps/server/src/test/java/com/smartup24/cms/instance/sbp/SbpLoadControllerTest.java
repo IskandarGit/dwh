@@ -475,9 +475,9 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
 
         var second = send(
                 admin, put(url), Map.of("columns", List.of(Map.of("letters", "A", "hidden", false, "role", link))));
-        assertThat((List<String>) read(second, "$.conflicts[0].letters"))
-                .as("two columns point at one book with no role")
-                .containsExactly("A", "B");
+        assertThat((List<Object>) read(second, "$.conflicts"))
+                .as("two columns that point at one book under one name are one field: nothing to refuse")
+                .isEmpty();
         assertThat((String) read(second, "$.columns[0].by"))
                 .as("a new link gets its settings by the values of the file")
                 .isEqualTo("code");
@@ -729,10 +729,8 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat((List<Integer>) read(list, mine + ".formLoads")).containsExactly(1);
         assertThat((List<String>) read(list, mine + ".loadedAt")).hasSize(1);
         assertThat((List<String>) read(list, mine + ".keys[*].code"))
-                .as("the file is named after one row of a book it has no column for: the key is set by itself")
-                .containsExactly("KX" + suffix);
-        assertThat((List<String>) read(list, mine + ".keys[0].auto[*]")).containsExactly("file");
-        assertThat((List<String>) read(list, mine + ".keys[*].name")).containsExactly("TEST зона первая " + suffix);
+                .as("the file is named after one row of a book it has no column for: the program sets no key by itself")
+                .isEmpty();
 
         row(admin, branches, "F2", "TEST филиал 2");
         var recounted = sendGet(admin, BASE);
@@ -753,10 +751,15 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat((List<String>) read(card, "$.columns[*].letters")).containsExactly("A", "B", "C", "D", "E");
         assertThat((String) read(card, "$.columns[1].bookName")).isEqualTo("Подразделение (TEST " + suffix + ")");
         assertThat((List<Integer>) read(card, "$.books[*].id")).contains((int) branches, (int) zones);
-        assertThat((List<String>) read(card, "$.keys[*].code")).containsExactly("KX" + suffix);
+        assertThat((List<Object>) read(card, "$.keys")).isEmpty();
         assertThat((List<Integer>) read(card, "$.hints[*].bookId"))
-                .as("the book of the key and the book the file has a column for give no hint")
-                .doesNotContain((int) zones, (int) branches);
+                .as("the row that fits is offered to a person; the book the file has a column for gives no hint")
+                .contains((int) zones)
+                .doesNotContain((int) branches);
+        var byHand = send(admin, put(url + "/keys/" + zones), Map.of("code", "KX" + suffix));
+        assertThat(byHand.getStatus()).as(byHand.getContentAsString()).isEqualTo(200);
+        assertThat((List<String>) read(byHand, "$.keys[*].code")).containsExactly("KX" + suffix);
+        assertThat((List<String>) read(byHand, "$.keys[*].name")).containsExactly("TEST зона первая " + suffix);
 
         var options = sendGet(admin, url + "/keys/" + zones + "/options");
         assertThat((List<String>) read(options, "$.rows[*].code")).containsExactly("KX" + suffix, "WWWW" + suffix);

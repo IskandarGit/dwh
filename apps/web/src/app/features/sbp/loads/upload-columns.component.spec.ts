@@ -183,7 +183,7 @@ describe('SbpUploadColumnsComponent', () => {
     expect(api.resetColumns).toHaveBeenCalledWith(7);
   });
 
-  it('names two columns in one role above the table, marks their lines and opens the last of them', async () => {
+  it('still draws a conflict an older server names, and lets a person go on: one name is one field', async () => {
     const view = aColumnsView({
       columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('C', 'ref:1')],
       conflicts: [{ books: [1], letters: ['A', 'C'] }],
@@ -192,7 +192,7 @@ describe('SbpUploadColumnsComponent', () => {
 
     expect(textOf(byTestId(fixture, 'sbp-cols-conflict'))).toContain('Колонки A, C');
     expect(allByTestId(fixture, 'sbp-cols-same-role').length).toBe(2);
-    expect(ready).toEqual([false]);
+    expect(ready).toEqual([true]);
 
     byTestId(fixture, 'sbp-cols-conflict-open')?.click();
     expect(drawer.open.mock.calls[0][1].data.letters()).toBe('C');

@@ -143,12 +143,14 @@ class SbpReportReplayProbeTest {
         one.put("fields", fields);
         List<Object> dims = new ArrayList<>();
         for (Book book : snapshot.books().all()) {
-            List<String> options = snapshot.dims().dimOptions(book);
+            List<String> options = snapshot.dims().levelDims().stream()
+                    .filter(dk -> !SbpDims.text(dk) && SbpDims.parse(dk).bookId() == book.id())
+                    .toList();
             if (!options.isEmpty()) {
                 Map<String, Object> line = new LinkedHashMap<>();
                 line.put("book", book.id());
                 line.put("options", options);
-                line.put("def", snapshot.dims().defaultDim(book, options));
+                line.put("def", options.getFirst());
                 dims.add(line);
             }
         }

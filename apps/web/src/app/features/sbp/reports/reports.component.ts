@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, catchError, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
@@ -9,8 +9,7 @@ import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
 import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
-import { isStale, problemLines } from '../refs/sbp-ref-draft';
-import { SbpLoadsApiService } from '../sbp-loads.api';
+import { problemLines } from '../refs/sbp-ref-draft';
 import { SbpExplainData, SbpReportExplainComponent } from './report-explain.component';
 import { SbpFieldPut, SbpReportFieldsComponent } from './report-fields.component';
 import { SbpReportFormatBarComponent } from './report-format-bar.component';
@@ -18,7 +17,7 @@ import { SbpReportFormatComponent } from './report-format.component';
 import { SbpReportItemSetupComponent } from './report-item-setup.component';
 import { SbpReportSavedComponent } from './report-saved.component';
 import { SbpDrop, SbpReorder, SbpReportShelvesComponent } from './report-shelves.component';
-import { SbpKeyChosen, SbpPathChosen, SbpPeriodChosen, SbpReportSourcesComponent } from './report-sources.component';
+import { SbpReportSourcesComponent } from './report-sources.component';
 import { SbpCellAsked, SbpReportTableComponent } from './report-table.component';
 import { SbpReportDrag } from './sbp-report-drag';
 import { SbpReportFormatStore } from './sbp-report-format.store';
@@ -30,8 +29,6 @@ import {
   plainValues,
   removeItem,
   reorderItems,
-  setPath,
-  shownRevision,
   toggleField,
 } from './sbp-report-state';
 import { saveFile } from './sbp-report-view';
@@ -83,7 +80,6 @@ const BUILDER_OFF = 'off';
 export class SbpReportsComponent {
   protected readonly formats = inject(SbpReportFormatStore);
   private readonly api = inject(SbpReportsApiService);
-  private readonly loads = inject(SbpLoadsApiService);
   private readonly permissions = inject(PermissionService);
   private readonly i18n = inject(I18nService);
   private readonly drawer = inject(SMTDrawerService);
@@ -100,8 +96,6 @@ export class SbpReportsComponent {
   protected readonly saving = signal(false);
   protected readonly exporting = signal(false);
   protected readonly errors = signal<string[]>([]);
-  /** Moves on with every refused change of a load: the selects under the table show what the load holds. */
-  protected readonly refused = signal(0);
   protected readonly saveError = signal('');
   protected readonly note = signal('');
   /** The fields and the shelves — the builder — are in sight; off — the table takes the whole width. */
@@ -109,7 +103,6 @@ export class SbpReportsComponent {
 
   protected readonly canSave = computed(() => this.permissions.hasPermission('sbp.reports', 'edit'));
   protected readonly canShare = computed(() => this.permissions.hasPermission('md.settings', 'update'));
-  protected readonly canEditLoads = computed(() => this.permissions.hasPermission('sbp.loads', 'edit'));
   protected readonly canRatio = computed(() => plainValues(this.spec()) >= 2);
   protected readonly canExport = computed(() => {
     const view = this.view();
@@ -196,26 +189,6 @@ export class SbpReportsComponent {
 
   protected onSpec(spec: SbpReportSpec): void {
     this.apply({ spec, selected: this.selected() });
-  }
-
-  protected onPath(path: SbpPathChosen): void {
-    this.onSpec(setPath(this.spec(), path.dim, path.loadId, path.key));
-  }
-
-  /** The source of the period is a setting of the load itself: it is kept there, and the report is counted anew. */
-  protected onPeriod(period: SbpPeriodChosen): void {
-    this.loads.readAt(period.loadId, shownRevision(this.view(), period.loadId));
-    this.changeLoad(this.loads.setPeriod(period.loadId, period.source, this.i18n.currentLang()));
-  }
-
-  /** What the whole file belongs to is a setting of the load itself too. */
-  protected onKey(key: SbpKeyChosen): void {
-    this.loads.readAt(key.loadId, shownRevision(this.view(), key.loadId));
-    this.changeLoad(
-      key.code === null
-        ? this.loads.clearKey(key.loadId, key.bookId)
-        : this.loads.setKey(key.loadId, key.bookId, key.code),
-    );
   }
 
   /** Asks what a number of the table is made of and shows it in the side panel. */
@@ -370,20 +343,6 @@ export class SbpReportsComponent {
         },
         error: (problem: ProblemDetail) => (this.busy.set(false), this.errors.set(problemLines(problem))),
       });
-  }
-
-  private changeLoad(change: Observable<unknown>): void {
-    this.busy.set(true);
-    change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.count(),
-      error: (problem: ProblemDetail) => {
-        this.errors.set(problemLines(problem));
-        this.refused.update((turn) => turn + 1);
-        if (!isStale(problem)) return this.busy.set(false);
-        // Changed elsewhere: the screen stays busy while the report is counted anew with the new revision.
-        this.recount(() => this.errors.set([this.i18n.translate('sbp.common.stale_refreshed')]));
-      },
-    });
   }
 
   private reloadReports(): void {

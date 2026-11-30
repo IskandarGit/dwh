@@ -42,8 +42,8 @@ final class SbpReportData {
             Map<Long, List<Candidate>> candidates) {
 
         /**
-         * A load with the keys kept for it and with the keys the program finds by itself: for a book that has no key
-         * and no way to it by the columns of the load — the row that fits, when exactly one does.
+         * A load with the keys a person set for it. The rows of the books that fit the load are only offered: what
+         * the whole file belongs to is said by a person.
          */
         static Source of(Load load, List<Key> keys, SbpBooks books) {
             List<Column> all = load.columns() == null ? List.of() : load.columns();
@@ -52,10 +52,8 @@ final class SbpReportData {
             Map<String, String> constKeys = new HashMap<>();
             Map<String, List<String>> auto = new HashMap<>();
             Set<String> declined = new HashSet<>();
-            Set<Long> known = new HashSet<>();
             for (Key key : keys) {
                 String dk = SbpDims.key(key.bookId(), 0);
-                known.add(key.bookId());
                 String code = key.code();
                 if (code == null) {
                     declined.add(dk);
@@ -73,11 +71,6 @@ final class SbpReportData {
                 candidates
                         .computeIfAbsent(candidate.bookId(), id -> new java.util.ArrayList<>())
                         .add(candidate);
-            }
-            for (Candidate guessed : SbpFileKeys.guess(loaded, fit, known, books)) {
-                String dk = SbpDims.key(guessed.bookId(), 0);
-                constKeys.put(dk, guessed.code());
-                auto.put(dk, guessed.where());
             }
             return new Source(load, loaded, constKeys, auto, declined, candidates);
         }

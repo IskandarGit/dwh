@@ -27,7 +27,6 @@
           />
         </smt-control>
       </div>
-      <app-sbp-ref-roles [(draft)]="roles" [disabled]="!canEdit()" />
       <h3 class="sbp-section__title">{{ 'sbp.struct.title' | t }}</h3>
       <app-sbp-structure-editor class="sbp-stack" [(draft)]="draft" [targets]="targets()" [disabled]="!canEdit()" />
       @if (errors().length) {

@@ -10,6 +10,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Col;
 import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Line;
@@ -352,7 +353,7 @@ class SbpReportLookTest {
         Header header = new Header(0, 1, 0);
         Map<String, Left> left = new HashMap<>();
         left.put("A", Left.link(PROGRAM, SbpColumns.BY_CODE, true));
-        left.put("B", Left.link(BRANCH, SbpColumns.BY_CODE, true));
+        left.put("B", Left.link(BRANCH, SbpColumns.BY_CODE, true).tied(new Link(List.of(TO_BANK), BANK, 0)));
         for (int month = 0; month < MONTHS.length; month++) {
             left.put(String.valueOf((char) ('C' + month)), Left.of(SbpColumns.ROLE_NUM));
         }
@@ -407,7 +408,7 @@ class SbpReportLookTest {
         Map<String, Left> left = new HashMap<>();
         left.put("A", Left.link(PROGRAM, SbpColumns.BY_CODE, true));
         if (withBranch) {
-            left.put("B", Left.link(BRANCH, SbpColumns.BY_CODE, branchRequired));
+            left.put("B", Left.link(BRANCH, SbpColumns.BY_CODE, branchRequired).tied(new Link(List.of(TO_BANK), BANK, 0)));
         }
         String date = String.valueOf((char) ('B' + shift));
         if (withDate) {

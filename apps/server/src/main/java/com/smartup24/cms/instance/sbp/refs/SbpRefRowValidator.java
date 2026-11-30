@@ -73,7 +73,7 @@ public class SbpRefRowValidator {
                 }
                 continue;
             }
-            Object value = checkValue(ref, c, sent.get(c.key()), rowId, errors);
+            Object value = checkValue(ref, c, sent.get(c.key()), rowId, code, errors);
             if (value != null) {
                 vals.put(c.key(), value);
             }
@@ -130,7 +130,7 @@ public class SbpRefRowValidator {
 
     /** The value as it is stored, or null when the cell is empty. */
     private @Nullable Object checkValue(
-            Ref ref, Column c, @Nullable Object raw, long rowId, List<FieldErrorItem> errors) {
+            Ref ref, Column c, @Nullable Object raw, long rowId, String code, List<FieldErrorItem> errors) {
         String field = "vals." + c.key();
         String text = raw == null ? "" : String.valueOf(raw).trim();
         boolean empty = text.isEmpty() || (c.type() == ColType.BOOL && !isTrue(raw));
@@ -148,7 +148,7 @@ public class SbpRefRowValidator {
             case DATE -> checkDate(c, text, field, errors);
             case BOOL -> Boolean.TRUE;
             case CHOICE -> checkChoice(c, text, field, errors);
-            case REF -> checkLink(c, text, field, errors);
+            case REF -> checkLink(ref, c, text, code, field, errors);
             case CODE -> checkKindCodes(ref, c, text, field, rowId, errors);
         };
     }
@@ -219,9 +219,15 @@ public class SbpRefRowValidator {
         return text;
     }
 
-    private Object checkLink(Column c, String text, String field, List<FieldErrorItem> errors) {
+    /**
+     * A link holds the code of a row of the book it points at. A column that points at its own book may hold the
+     * code of the very row it stands in: a head office is its own head office.
+     */
+    private Object checkLink(
+            Ref ref, Column c, String text, String code, String field, List<FieldErrorItem> errors) {
         long target = c.targetRefId() == null ? -1 : c.targetRefId();
-        if (rows.findByCode(target, text).isEmpty()) {
+        boolean itself = target == ref.id() && text.equals(code);
+        if (!itself && rows.findByCode(target, text).isEmpty()) {
             String book = refs.find(target).map(Ref::name).orElse("?");
             errors.add(SbpRefErrors.field(
                     field, "val_ref_missing", Map.of("name", c.name(), "value", text, "ref", book)));

@@ -93,6 +93,16 @@ public final class SbpColumns {
     public record Note(String code, Map<String, Object> args) {}
 
     /**
+     * A link of a file to a reference book through the book of a column: the rows of the file reach the book by the
+     * link columns of the books on the way, and the book stands in reports as a field under the name a person gave.
+     *
+     * @param hops the keys of the link columns walked, from the book of the column of the file on
+     * @param bookId the book the way ends at
+     * @param roleId the name of the field: a name kept at the book; 0 — the field is named as the book
+     */
+    public record Link(List<String> hops, long bookId, long roleId) {}
+
+    /**
      * A column of a load.
      *
      * @param index the index of the column on the sheet, from 0
@@ -113,6 +123,8 @@ public final class SbpColumns {
      *     written in; null — the own code of the book
      * @param measure a number or a number of a document: the measure a person chose for the column in place of the
      *     one its header names, see {@link SbpMeasures}; null — as the header names it
+     * @param links a link: the books further on a person tied the file to through the book of the column, each a
+     *     field of reports; null — none
      */
     public record Column(
             int index,
@@ -135,7 +147,36 @@ public final class SbpColumns {
             @Nullable Note sibling,
             @Nullable Note junk,
             @Nullable String kind,
-            @Nullable String measure) {
+            @Nullable String measure,
+            @Nullable List<Link> links) {
+
+        /** A column that ties the file to no book further than its own. */
+        public Column(
+                int index,
+                String letters,
+                String fileName,
+                String name,
+                List<String> examples,
+                String role,
+                boolean hidden,
+                @Nullable Formula formula,
+                @Nullable Note note,
+                List<String> formulaSheets,
+                @Nullable String by,
+                @Nullable Boolean req,
+                boolean reqSet,
+                int unit,
+                String fb,
+                boolean fbAuto,
+                boolean fbSet,
+                @Nullable Note sibling,
+                @Nullable Note junk,
+                @Nullable String kind,
+                @Nullable String measure) {
+            this(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, null);
+        }
 
         /** A column whose measure is the one its header names. */
         public Column(
@@ -161,28 +202,40 @@ public final class SbpColumns {
                 @Nullable String kind) {
             this(
                     index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null, null);
         }
 
         /** The column as a person set it, without the values of the file shown as its examples. */
         public Column withoutExamples() {
             return new Column(
                     index, letters, fileName, name, List.of(), role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links);
         }
 
         /** The same column pointing elsewhere: at another book or role, by another kind of code. */
         public Column pointing(String role, @Nullable String kind) {
             return new Column(
                     index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links);
+        }
+
+        /** The same column pointing at its book under another name, with other links further on. */
+        public Column linked(String role, List<Link> links) {
+            return new Column(
+                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links.isEmpty() ? null : links);
+        }
+
+        /** The links of the column further on; none for a column that is no link. */
+        public List<Link> linksOrNone() {
+            return links == null || hidden || !link() ? List.of() : links;
         }
 
         /** The same column with its measure as the header names it. */
         public Column headerMeasured() {
             return new Column(
                     index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null);
+                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null, links);
         }
 
         public boolean link() {
@@ -336,6 +389,7 @@ public final class SbpColumns {
         @Nullable Note junk;
         @Nullable String kind;
         @Nullable String measure;
+        @Nullable List<Link> links;
 
         Col(int j, String fileName) {
             this.j = j;
@@ -365,6 +419,7 @@ public final class SbpColumns {
             junk = stored.junk();
             kind = stored.kind();
             measure = stored.measure();
+            links = stored.links();
         }
 
         boolean link() {
@@ -374,7 +429,7 @@ public final class SbpColumns {
         Column column() {
             return new Column(
                     j, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req, reqSet,
-                    unit, fb, fbAuto, fbSet, sibling, junk, kind, measure);
+                    unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, link() ? links : null);
         }
     }
 
@@ -493,6 +548,7 @@ public final class SbpColumns {
             col.sibling = kept.sibling();
             col.kind = kept.kind();
             col.measure = kept.measure();
+            col.links = kept.links();
         }
         return true;
     }

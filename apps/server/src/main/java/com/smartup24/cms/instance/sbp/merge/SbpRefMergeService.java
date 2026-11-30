@@ -8,6 +8,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.ColumnPlan;
@@ -521,16 +522,41 @@ public class SbpRefMergeService {
                 out.add(column);
                 continue;
             }
+            List<Link> links = turnedLinks(column.links(), keepId, absorbId, roleIds);
             long role = roleIds.getOrDefault(target.roleId(), target.roleId());
             boolean ofAbsorbed = target.bookId() == absorbId;
             if (!ofAbsorbed && role == target.roleId()) {
-                out.add(column);
+                out.add(links == null ? column : column.linked(column.role(), links));
+                any |= links != null;
                 continue;
             }
             long book = ofAbsorbed ? keepId : target.bookId();
             String kind = ofAbsorbed ? (SbpColumns.BY_NAME.equals(column.by()) ? null : kindKey) : column.kind();
-            out.add(column.pointing(SbpColumns.ROLE_REF + book + (role == 0 ? "" : ":" + role), kind));
+            Column pointed = column.pointing(SbpColumns.ROLE_REF + book + (role == 0 ? "" : ":" + role), kind);
+            out.add(links == null ? pointed : pointed.linked(pointed.role(), links));
             any = true;
+        }
+        return any ? out : null;
+    }
+
+    /**
+     * The links of a column further on after the merge: a link that ended at the absorbed book ends at the kept one,
+     * a name that became another name is told by its new number. A link that went on through a column of the
+     * absorbed book keeps the key of that column and is no way any more: a person marks it anew at the file. Null —
+     * the links name neither.
+     */
+    private static @Nullable List<Link> turnedLinks(
+            @Nullable List<Link> links, long keepId, long absorbId, Map<Long, Long> roleIds) {
+        if (links == null) {
+            return null;
+        }
+        List<Link> out = new ArrayList<>();
+        boolean any = false;
+        for (Link link : links) {
+            long book = link.bookId() == absorbId ? keepId : link.bookId();
+            long role = roleIds.getOrDefault(link.roleId(), link.roleId());
+            any |= book != link.bookId() || role != link.roleId();
+            out.add(new Link(link.hops(), book, role));
         }
         return any ? out : null;
     }

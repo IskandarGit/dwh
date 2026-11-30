@@ -157,16 +157,7 @@
         }
       </div>
       @if (view(); as screen) {
-        <app-sbp-report-sources
-          [sources]="screen.sources"
-          [table]="screen.table"
-          [canEdit]="canEditLoads()"
-          [busy]="busy()"
-          [redraw]="refused()"
-          (path)="onPath($event)"
-          (period)="onPeriod($event)"
-          (key)="onKey($event)"
-        />
+        <app-sbp-report-sources [sources]="screen.sources" [table]="screen.table" />
       }
     </div>
   </div>

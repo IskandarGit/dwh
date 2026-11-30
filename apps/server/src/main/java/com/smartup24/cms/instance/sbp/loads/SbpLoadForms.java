@@ -59,8 +59,8 @@ public class SbpLoadForms {
 
     /**
      * The rows of a load are in: the columns are remembered for its header, the load takes over the keys of the load
-     * it was brought for, that one is removed when the file takes its place, and the keys the program finds itself
-     * are set.
+     * it was brought for, and that one is removed when the file takes its place. What the whole file belongs to is
+     * set by a person only: the program finds the rows that fit and offers them.
      *
      * @param columns all the columns of the load as they are loaded
      * @param above the text cells above the header
@@ -78,7 +78,6 @@ public class SbpLoadForms {
                 loads.delete(origin.id());
             }
         }
-        guessKeys(load, columns, above, books);
     }
 
     /** The rows of the books that fit a load by its file name, its sheet, its header and the cells above it. */
@@ -86,17 +85,6 @@ public class SbpLoadForms {
         String sheet = load.sheet() == null ? "" : load.sheet();
         return SbpFileKeys.candidates(
                 SbpFileKeys.places(load.fileName(), sheet, SbpCheck.loaded(columns), above), books);
-    }
-
-    private void guessKeys(Load load, List<Column> columns, List<Above> above, SbpBooks books) {
-        Set<Long> known = new HashSet<>();
-        for (Key key : extras.keys(load.id())) {
-            known.add(key.bookId());
-        }
-        List<Candidate> all = candidates(load, columns, above, books);
-        for (Candidate key : SbpFileKeys.guess(SbpCheck.loaded(columns), all, known, books)) {
-            extras.putKey(load.id(), key.bookId(), key.code(), key.where());
-        }
     }
 
     static String sha256(String text) {

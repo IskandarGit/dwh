@@ -14637,6 +14637,144 @@
         "tags" : [ "sbp-load-controller" ]
       }
     },
+    "/api/v1/sbp/loads/{id}/links" : {
+      "get" : {
+        "description" : "The columns of the file that point at a reference book, each with the name of the field of reports it is and with the links that lead further on from its book; the books with their link columns and the names already given; and the fields of reports the file has.",
+        "operationId" : "links",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinksView"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Get the links of a loaded data load to the reference books",
+        "tags" : [ "sbp-load-controller" ]
+      },
+      "put" : {
+        "description" : "Keeps the names of the fields the columns of the file are and the links that lead from their books further on, each with the name of the field it ends with. Every loaded file of the same form takes them, and a file with the same header brought later does. The rows of the load are not touched.",
+        "operationId" : "setLinks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LinksRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinksView"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "The record changed since the revision named in If-Match"
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "The change names no revision: send If-Match"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Set the links of a loaded data load to the reference books",
+        "tags" : [ "sbp-load-controller" ]
+      }
+    },
     "/api/v1/sbp/loads/{id}/load" : {
       "post" : {
         "description" : "Keeps the rows of the chosen sheet by the columns that are loaded and lets the file go. After that the load cannot be set up anew; its check stays true to the reference books.",
@@ -21302,6 +21440,48 @@
         },
         "required" : [ "address", "channel" ]
       },
+      "BookLink" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "BookNode" : {
+        "type" : "object",
+        "properties" : {
+          "fieldName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BookLink"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "names" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "BookOption" : {
         "type" : "object",
         "properties" : {
@@ -21775,6 +21955,9 @@
           "fb" : {
             "type" : "string"
           },
+          "field" : {
+            "type" : "string"
+          },
           "hidden" : {
             "type" : "boolean"
           },
@@ -21868,6 +22051,23 @@
           }
         },
         "required" : [ "dataType", "nameInFile", "targetField" ]
+      },
+      "ColumnEdit" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "letters" : {
+            "type" : "string"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LinkEdit"
+            }
+          }
+        }
       },
       "ColumnLine" : {
         "type" : "object",
@@ -23668,6 +23868,23 @@
             "type" : "object",
             "additionalProperties" : {
               "type" : "object"
+            }
+          }
+        }
+      },
+      "FieldLine" : {
+        "type" : "object",
+        "properties" : {
+          "book" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "ways" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
             }
           }
         }
@@ -26061,6 +26278,20 @@
           }
         }
       },
+      "LinkEdit" : {
+        "type" : "object",
+        "properties" : {
+          "hops" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
       "LinkView" : {
         "type" : "object",
         "properties" : {
@@ -26111,6 +26342,58 @@
           },
           "noneFound" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "LinksRequest" : {
+        "type" : "object",
+        "properties" : {
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColumnEdit"
+            }
+          }
+        }
+      },
+      "LinksView" : {
+        "type" : "object",
+        "properties" : {
+          "books" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BookNode"
+            }
+          },
+          "columns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColumnLine"
+            }
+          },
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldLine"
+            }
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "forms" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "loadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sheet" : {
+            "type" : "string"
           }
         }
       },

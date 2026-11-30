@@ -350,10 +350,13 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         var after = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
         assertThat(after.getStatus()).as(after.getContentAsString()).isEqualTo(200);
         assertThat((String) read(after, "$.shelves.rows[0].label"))
-                .as("the field carries the new name of the book")
-                .startsWith("TEST книга после правки " + suffix);
+                .as("the field carries the name given to it at the book")
+                .isEqualTo("TEST офиса " + suffix);
         assertThat((List<String>) read(after, "$.fields[?(@.t == 'level' && @.dim == '" + dim + "')].name"))
                 .as("and so does the field in the list")
+                .containsExactly("TEST офиса " + suffix);
+        assertThat((List<String>) read(after, "$.fields[?(@.t == 'level' && @.dim == '" + dim + "')].roleText"))
+                .as("beside it stands the new name of the book")
                 .containsExactly("TEST книга после правки " + suffix);
         assertThat((String) read(sendGet(admin, REFS + "/" + branches), "$.roles[1].name"))
                 .isEqualTo("TEST выдачи " + suffix);
@@ -371,6 +374,182 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 .isLessThan(300);
         send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
         assertThat(data.builds()).as("a changed row of a book is another matter").isEqualTo(builds + 1);
+    }
+
+    @Test
+    @DisplayName("связи файла со справочниками: программа сама связь не выбирает — без отметки строки файла в «(не указано)»; отмеченная и названная связь — поле отчёта; связь справочника на себя — тоже; без названия не сохраняется; название у колонки пишет человек")
+    @SuppressWarnings("unchecked")
+    void linksOfAFileAreTiedByAPerson() throws Exception {
+        Session admin = login(adminLogin);
+        long branches = loadedFile(admin);
+        long load = jdbc.sql("select max(id) from sbp_loads where file_name = :name")
+                .param("name", "TEST выгрузка " + suffix + ".xlsx")
+                .query(Long.class)
+                .single();
+        String rows = "$.table.lines[?(@.kind == 'row')]";
+
+        Map<String, Object> bankBook = new LinkedHashMap<>();
+        bankBook.put("name", "Банк (TEST " + suffix + ")");
+        bankBook.put("descr", "TEST");
+        bankBook.put("codeLen", 20);
+        bankBook.put("codePad", false);
+        bankBook.put("nameLen", 100);
+        bankBook.put("columns", List.of());
+        var bankMade = send(admin, post(REFS), bankBook);
+        assertThat(bankMade.getStatus()).as(bankMade.getContentAsString()).isEqualTo(201);
+        long banks = ((Number) read(bankMade, "$.id")).longValue();
+        for (String code : List.of("B1", "B2")) {
+            var row = send(
+                    admin,
+                    post(REFS + "/" + banks + "/rows"),
+                    Map.of("code", code, "name", "TEST банк " + code + " " + suffix, "vals", Map.of()));
+            assertThat(row.getStatus()).as(row.getContentAsString()).isEqualTo(201);
+        }
+
+        // The book of branches gets a link to the bank and a link to itself: a branch names its head office.
+        Map<String, Object> toBank = new LinkedHashMap<>();
+        toBank.put("name", "Банк");
+        toBank.put("type", "ref");
+        toBank.put("targetRefId", banks);
+        Map<String, Object> toHead = new LinkedHashMap<>();
+        toHead.put("name", "Головной офис");
+        toHead.put("type", "ref");
+        toHead.put("targetRefId", branches);
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", "Отделение (TEST " + suffix + ")");
+        book.put("descr", "TEST");
+        book.put("codeLen", 20);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("lockVersion", read(sendGet(admin, REFS + "/" + branches), "$.lockVersion"));
+        book.put("columns", List.of(toBank, toHead));
+        var changed = send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REFS + "/" + branches), book);
+        assertThat(changed.getStatus())
+                .as("a link column may point at its own book: " + changed.getContentAsString())
+                .isEqualTo(200);
+        String bankKey = String.valueOf(((List<Number>) read(changed, "$.columns[?(@.name == 'Банк')].id")).getFirst());
+        String headKey =
+                String.valueOf(((List<Number>) read(changed, "$.columns[?(@.name == 'Головной офис')].id")).getFirst());
+        for (String code : List.of("F1", "F2")) {
+            long rowId = jdbc.sql("select id from sbp_ref_rows where ref_id = :ref and code = :code")
+                    .param("ref", branches)
+                    .param("code", code)
+                    .query(Long.class)
+                    .single();
+            Map<String, Object> vals = new LinkedHashMap<>();
+            vals.put(bankKey, code.equals("F1") ? "B1" : "B2");
+            // F1 is its own head office — the code of the very row; F2 goes under F1.
+            vals.put(headKey, "F1");
+            var saved = send(
+                    admin,
+                    SbpTestRequests.put(jdbc, REFS + "/" + branches + "/rows/" + rowId),
+                    Map.of("code", code, "name", "TEST отделение " + code.substring(1) + " " + suffix, "vals", vals));
+            assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
+        }
+
+        Map<String, Object> byBank = spec(String.valueOf(banks), "сони " + suffix);
+        var untied = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", byBank));
+        assertThat((List<List<String>>) read(untied, rows + ".labels"))
+                .as("the book of branches is linked to the bank, yet nobody tied the file: the program ties nothing")
+                .containsExactly(List.of("(не указано)"));
+        assertThat((List<String>) read(untied, "$.fields[?(@.t == 'level')].dim"))
+                .as("reports offer the fields the files are tied to, not every book a link leads to")
+                .contains(String.valueOf(branches))
+                .doesNotContain(String.valueOf(banks));
+
+        String url = LOADS + "/" + load + "/links";
+        var page = sendGet(admin, url);
+        assertThat((List<String>) read(page, "$.columns[*].letters")).containsExactly("B");
+        assertThat((String) read(page, "$.columns[0].field")).as("named as its book").isEqualTo("Отделение (TEST " + suffix + ")");
+        assertThat((List<Object>) read(page, "$.columns[0].links")).isEmpty();
+        assertThat((List<String>) read(page, "$.books[?(@.id == " + branches + ")].links[*].name"))
+                .containsExactly("Банк", "Головной офис");
+
+        assertRefused(
+                send(
+                        admin,
+                        SbpTestRequests.put(jdbc, url),
+                        Map.of("columns", List.of(Map.of(
+                                "letters", "B", "field", "", "links", List.of(Map.of("hops", List.of(bankKey), "name", " ")))))),
+                "error.sbp.load_link_name_required");
+        assertRefused(
+                send(
+                        admin,
+                        SbpTestRequests.put(jdbc, url),
+                        Map.of("columns", List.of(Map.of(
+                                "letters", "B", "field", "", "links", List.of(Map.of("hops", List.of("999999"), "name", "TEST")))))),
+                "error.sbp.load_column_setting_invalid");
+
+        var tied = send(
+                admin,
+                SbpTestRequests.put(jdbc, url),
+                Map.of("columns", List.of(Map.of(
+                        "letters", "B",
+                        "field", "Отделение выдачи " + suffix,
+                        "links", List.of(
+                                Map.of("hops", List.of(bankKey), "name", "банк (test " + suffix + ")"),
+                                Map.of("hops", List.of(headKey), "name", "Головной офис банка " + suffix),
+                                Map.of("hops", List.of(headKey, bankKey), "name", "Банк головного " + suffix))))));
+        assertThat(tied.getStatus()).as(tied.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(tied, "$.columns[0].field")).isEqualTo("Отделение выдачи " + suffix);
+        assertThat((List<String>) read(tied, "$.columns[0].links[*].name"))
+                .as("the name of the book written in another case is the field named as the book")
+                .containsExactly("Банк (TEST " + suffix + ")", "Головной офис банка " + suffix, "Банк головного " + suffix);
+        assertThat((List<String>) read(tied, "$.fields[*].name"))
+                .contains("Отделение выдачи " + suffix, "Банк (TEST " + suffix + ")", "Головной офис банка " + suffix);
+
+        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", byBank));
+        assertThat((List<List<String>>) read(counted, rows + ".labels"))
+                .containsExactly(List.of("TEST банк B1 " + suffix), List.of("TEST банк B2 " + suffix));
+        assertThat((List<Number>) read(counted, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
+        assertThat((String) read(counted, "$.sources.list[0].dims[0].text"))
+                .as("the card under the table says the way in words")
+                .contains("из колонки B")
+                .contains("Банк");
+
+        List<String> all = read(counted, "$.fields[?(@.t == 'level')].name");
+        List<String> names = all.stream().filter(name -> name.contains(suffix)).toList();
+        assertThat(names)
+                .as("the fields stand in a plain list, the fields of one book next to each other")
+                .containsExactly(
+                        "Отделение выдачи " + suffix,
+                        "Головной офис банка " + suffix,
+                        "Банк (TEST " + suffix + ")",
+                        "Банк головного " + suffix);
+        String head = ((List<String>) read(
+                        counted, "$.fields[?(@.name == 'Головной офис банка " + suffix + "')].dim"))
+                .getFirst();
+        var byHead = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec(head, "сони " + suffix)));
+        assertThat((List<List<String>>) read(byHead, rows + ".labels"))
+                .as("both branches stand in the row of the head office")
+                .containsExactly(List.of("TEST отделение 1 " + suffix));
+        assertThat((List<Number>) read(byHead, rows + ".cells[1][0]")).containsExactly(65.0);
+
+        // The name of the field of a column is written in the wizard of a new file of the same header too.
+        var request = multipart(LOADS).file(new MockMultipartFile("file", "TEST выгрузка вторая " + suffix + ".xlsx", XLSX, workbook()));
+        request.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());
+        var uploaded = mvc.perform(request).andReturn().getResponse();
+        assertThat(uploaded.getStatus()).as(uploaded.getContentAsString()).isEqualTo(201);
+        long second = ((Number) read(uploaded, "$.id")).longValue();
+        var remembered = sendGet(admin, LOADS + "/" + second + "/columns");
+        assertThat((List<List<String>>) read(remembered, "$.columns[?(@.letters == 'B')].links[*].hops"))
+                .as("a file with the same header takes the links by itself")
+                .containsExactly(List.of(bankKey), List.of(headKey), List.of(headKey, bankKey));
+        var renamed = send(
+                admin,
+                SbpTestRequests.put(jdbc, LOADS + "/" + second + "/columns"),
+                Map.of("columns", List.of(Map.of("letters", "B", "field", "Отделение заёмщика " + suffix))));
+        assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
+        String role = ((List<String>) read(renamed, "$.columns[?(@.letters == 'B')].role")).getFirst();
+        assertThat(role).as("a new name is kept at the book and told as the role of the link").startsWith("ref:" + branches + ":");
+        assertThat((List<String>) read(renamed, "$.books[?(@.id == " + branches + ")].roles[*].name"))
+                .contains("Отделение выдачи " + suffix, "Отделение заёмщика " + suffix);
+        assertRefused(
+                send(
+                        admin,
+                        SbpTestRequests.put(jdbc, LOADS + "/" + second + "/columns"),
+                        Map.of("columns", List.of(Map.of("letters", "B", "field", "Т".repeat(61))))),
+                "error.sbp.load_field_name_too_long");
     }
 
     @Test

@@ -9,44 +9,50 @@ import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.By;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Hit;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
 import com.smartup24.cms.instance.sbp.reports.SbpLenta.FileRow;
 import com.smartup24.cms.instance.sbp.reports.SbpLenta.Info;
 import com.smartup24.cms.instance.sbp.reports.SbpLenta.Key;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Source;
-import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Level;
-import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The cuts of reports. A cut is a reference book in one of its roles; a load reaches it when a link column of the
- * load stands in that role and points at the book itself or at a book one or two links away from it, or when the
- * whole file belongs to one row of the book. A book whose roles are in use is also a cut by itself, in any role:
- * every load reaches it by its own column, whatever role the column stands in — a plan kept by the district a
- * loan goes to and a plan kept by the district of the borrower then stand in the rows of one "District". A report
- * takes one field per book: the role is chosen at the field, the book in any role by default when it is offered.
+ * The fields of reports that are not numbers. A field is a reference book under a name a person gave: the name is
+ * written at a column of a file that points at the book, or at a link that leads from the book of a column further
+ * on, to another book. A file reaches a field only by what a person tied: its own column, a link marked for the
+ * file, or "the whole file belongs to" set by hand — the program chooses no way by itself. One name may be given to
+ * different ways in different files, and to several ways in one file: a row then takes the first way that is not
+ * empty, in the order of the columns. A text column of a file that points at no book is a field too, as it is.
  */
 final class SbpDims {
 
-    /** The key of a cut: the number of a book, "book:role" for a role added to it, "book:all" for any role. */
-    static final Pattern DIM = Pattern.compile("[1-9]\\d{0,17}(:([1-9]\\d{0,17}|all))?");
+    /**
+     * The key of a field: the number of a book — the field is named as the book; "book:name" for a name a person
+     * gave; "t:" and the name of a text column. "book:all" is a key of reports saved earlier: no field has it now.
+     */
+    static final Pattern DIM = Pattern.compile("[1-9]\\d{0,17}(:([1-9]\\d{0,17}|all))?|t:.{1,198}");
 
-    /** The role of the cut "the book in any role": no role of a book has this number. */
+    /** The name of a key "book:all" of reports saved earlier. */
     static final long ANY_ROLE = -1;
 
     private static final String ANY = "all";
+    private static final String TEXT = "t:";
+    private static final int TEXT_KEY_MAX = 198;
 
     /** The key of the path "the whole file belongs to". */
     static final String PATH_CONST = "const";
@@ -55,24 +61,37 @@ final class SbpDims {
     private static final char QUOTE_OPEN = '«';
     private static final char QUOTE_CLOSE = '»';
 
-    /** The book and the role of a cut; {@code roleId} 0 — the main role. */
+    /** The book and the name of a field; {@code roleId} 0 — the field is named as the book. */
     record Dim(long bookId, long roleId) {}
 
     /** A step from a row of a book to the row its link column points at. */
     record Hop(long bookId, String colKey) {}
 
     /**
-     * A way from a load to a cut.
+     * A way from a load to a field.
      *
-     * @param key tells the paths of one load to one cut apart: the letters of the column and the links after it
+     * @param key tells the ways of one load to one field apart: the letters of the column and the links after it
      * @param letter the letters of the column the way starts at; null — the whole file belongs to one row
      * @param constCode the code of that row; null — the way starts at a column
      * @param label the column and the links in words; empty for "the whole file"
+     * @param text the way is a text column: its cell is the value itself
+     * @param next the way a row takes when this one gives nothing; null — none
      */
-    record Path(String key, @Nullable String letter, List<Hop> hops, @Nullable String constCode, String label) {
+    record Path(
+            String key,
+            @Nullable String letter,
+            List<Hop> hops,
+            @Nullable String constCode,
+            String label,
+            boolean text,
+            @Nullable Path next) {
 
         boolean whole() {
             return constCode != null;
+        }
+
+        Path before(@Nullable Path after) {
+            return new Path(key, letter, hops, constCode, label, text, after);
         }
     }
 
@@ -90,16 +109,16 @@ final class SbpDims {
         }
     }
 
-    /** A role a person added to a book, with the book. */
+    /** A name a person gave to a field of a book, with the book. */
     record RoleOf(Book book, BookRole role) {}
 
     private final SbpBooks books;
     private final List<Source> sources;
     private final Map<Long, RoleOf> roles = new HashMap<>();
+    private final Map<String, Book> textBooks = new LinkedHashMap<>();
     // The cuts of a report are read by several requests at once: what they work out on the way is kept in
     // concurrent maps through SbpMemo, and the list set later is volatile.
     private final ConcurrentMap<String, List<Path>> paths = new ConcurrentHashMap<>();
-    private final ConcurrentMap<Long, List<String>> options = new ConcurrentHashMap<>();
     private volatile @Nullable List<String> levelDims;
 
     SbpDims(SbpBooks books, List<Source> sources) {
@@ -108,6 +127,17 @@ final class SbpDims {
         for (Book book : books.all()) {
             for (BookRole role : book.roles()) {
                 roles.put(role.id(), new RoleOf(book, role));
+            }
+        }
+        long next = -2;
+        for (Source source : sources) {
+            for (Column column : source.columns()) {
+                String dk = textKey(column);
+                if (dk != null && !textBooks.containsKey(dk)) {
+                    // A text field has no book: it stands as a book without rows, so a value is signed by itself.
+                    textBooks.put(
+                            dk, new Book(next--, column.name(), 1, "", false, List.of(), List.of(), List.of()));
+                }
             }
         }
     }
@@ -119,7 +149,28 @@ final class SbpDims {
         return roleId == 0 ? String.valueOf(bookId) : bookId + ":" + roleId;
     }
 
+    /** The key of the field a text column is: by its name in reports, whatever the case; null — not a text column. */
+    static @Nullable String textKey(Column column) {
+        if (column.hidden() || !column.role().equals(SbpColumns.ROLE_TEXT)) {
+            return null;
+        }
+        String name = SbpReportBridge.normName(column.name());
+        if (name.isEmpty()) {
+            return null;
+        }
+        return TEXT + (name.length() > TEXT_KEY_MAX ? name.substring(0, TEXT_KEY_MAX) : name);
+    }
+
+    /** The field is a text column of the files. */
+    static boolean text(String dk) {
+        return dk.startsWith(TEXT);
+    }
+
+    /** The book and the name of a field of a book; a text field has neither. */
     static Dim parse(String dk) {
+        if (text(dk)) {
+            return new Dim(0, 0);
+        }
         int split = dk.indexOf(':');
         if (split < 0) {
             return new Dim(Long.parseLong(dk), 0);
@@ -128,347 +179,241 @@ final class SbpDims {
         return new Dim(Long.parseLong(dk.substring(0, split)), role.equals(ANY) ? ANY_ROLE : Long.parseLong(role));
     }
 
-    /** The cut is a book in any role. */
-    static boolean anyRole(String dk) {
-        return dk.endsWith(":" + ANY);
-    }
-
-    /**
-     * The key what the whole file belongs to is kept by: a file is tied to a row of a book, not to a role, so the
-     * book in any role reads the tie of its main role.
-     */
-    static String wholeKey(String dk) {
-        return anyRole(dk) ? key(parse(dk).bookId(), 0) : dk;
-    }
-
-    /** The book of a cut; null — it is gone. */
+    /** The book of a field: a book without rows for a text field; null — the book or the field is gone. */
     @Nullable Book book(String dk) {
-        return books.book(parse(dk).bookId());
-    }
-
-    @Nullable RoleOf role(long roleId) {
-        return roles.get(roleId);
-    }
-
-    /** A cut whose book, and whose role when it has one, are still there. */
-    boolean valid(String dk) {
-        Dim dim = parse(dk);
-        return books.book(dim.bookId()) != null && (dim.roleId() <= 0 || roles.containsKey(dim.roleId()));
-    }
-
-    /** The name of the role of a cut; empty — the main role has no name, or the cut is the book in any role. */
-    String roleName(String dk) {
-        Dim dim = parse(dk);
-        if (dim.roleId() == ANY_ROLE) {
-            return "";
+        if (text(dk)) {
+            return textBooks.get(dk);
         }
-        if (dim.roleId() == 0) {
-            Book book = books.book(dim.bookId());
-            return book == null ? "" : book.mainRole();
+        Dim dim = parse(dk);
+        if (dim.roleId() == ANY_ROLE || (dim.roleId() > 0 && !roles.containsKey(dim.roleId()))) {
+            return null;
         }
-        RoleOf role = roles.get(dim.roleId());
+        return books.book(dim.bookId());
+    }
+
+    /** The name of a field as a person gave it: of a book — the name kept at it, else the name of the book. */
+    String fieldName(String dk) {
+        Book book = book(dk);
+        if (book == null) {
+            return "?";
+        }
+        return text(dk) ? book.name() : fieldName(book, parse(dk).roleId());
+    }
+
+    String fieldName(Book book, long roleId) {
+        if (roleId == 0) {
+            return SbpBooks.fieldName(book);
+        }
+        RoleOf role = roles.get(roleId);
         return role == null ? "?" : role.role().name();
     }
 
-    /** The name of the book of a cut; "?" — it is gone. */
+    /** The name of the book of a field; empty for a text field, "?" — the book is gone. */
     String bookName(String dk) {
+        if (text(dk)) {
+            return "";
+        }
         Book book = book(dk);
         return book == null ? "?" : book.name();
     }
 
-    /** The book, or a book of its family, has roles turned on. */
-    boolean rolesEnabled(Book book) {
-        for (Book member : books.family(book)) {
-            if (member.rolesOn()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** The ways from a load to a cut, the shortest first; at equal length the one through a sibling of the book. */
+    /** The ways from a load to a field, in the order a row tries them: by the columns of the file, the whole file last. */
     List<Path> pathsFor(Source source, String dk) {
         return SbpMemo.of(paths, source.id() + "|" + dk, () -> findPaths(source, dk));
     }
 
     private List<Path> findPaths(Source source, String dk) {
-        Dim dim = parse(dk);
-        if (dim.roleId() == ANY_ROLE) {
-            return anyRolePaths(source, dim.bookId());
-        }
         List<Path> out = new ArrayList<>();
-        String whole = source.constKeys().get(dk);
-        if (whole != null) {
-            out.add(new Path(PATH_CONST, null, List.of(), whole, ""));
+        if (text(dk)) {
+            for (Column column : source.columns()) {
+                if (dk.equals(textKey(column))) {
+                    out.add(new Path(column.letters(), column.letters(), List.of(), null, head(column), true, null));
+                }
+            }
+            return List.copyOf(out);
+        }
+        Dim dim = parse(dk);
+        if (book(dk) == null) {
+            return List.of();
         }
         for (Column column : source.columns()) {
             Target target = Target.of(column.role());
-            if (target == null || target.roleId() != dim.roleId()) {
+            Book first = target == null ? null : books.book(target.bookId());
+            if (target == null || first == null) {
                 continue;
             }
-            Book first = books.book(target.bookId());
-            if (first == null) {
-                continue;
+            if (first.id() == dim.bookId() && target.roleId() == dim.roleId()) {
+                out.add(new Path(column.letters(), column.letters(), List.of(), null, head(column), false, null));
             }
-            String head = column.letters() + " " + QUOTE_OPEN + column.name() + QUOTE_CLOSE;
-            if (first.id() == dim.bookId()) {
-                out.add(new Path(column.letters(), column.letters(), List.of(), null, head));
-            }
-            for (BookCol link : first.cols()) {
-                Long linked = link.target();
-                if (link.kind() != Kind.REF || linked == null) {
+            for (Link link : column.linksOrNone()) {
+                if (link.bookId() != dim.bookId() || link.roleId() != dim.roleId()) {
                     continue;
                 }
-                String through = head + " " + ARROW + " " + QUOTE_OPEN + first.name() + QUOTE_CLOSE + " " + ARROW + " ";
-                if (linked == dim.bookId()) {
+                List<Hop> hops = hops(first, link.hops());
+                if (hops != null && !hops.isEmpty() && end(hops) == dim.bookId()) {
                     out.add(new Path(
-                            column.letters() + ">" + link.key(),
+                            column.letters() + ">" + String.join(">", link.hops()),
                             column.letters(),
-                            List.of(new Hop(first.id(), link.key())),
+                            hops,
                             null,
-                            through + link.name()));
-                }
-                Book second = books.book(linked);
-                if (second == null || second.id() == first.id()) {
-                    continue;
-                }
-                for (BookCol far : second.cols()) {
-                    Long farTarget = far.target();
-                    if (far.kind() == Kind.REF && farTarget != null && farTarget == dim.bookId()) {
-                        out.add(new Path(
-                                column.letters() + ">" + link.key() + ">" + far.key(),
-                                column.letters(),
-                                List.of(new Hop(first.id(), link.key()), new Hop(second.id(), far.key())),
-                                null,
-                                through + QUOTE_OPEN + second.name() + QUOTE_CLOSE + " " + ARROW + " " + far.name()));
-                    }
+                            head(column) + linkWords(hops),
+                            false,
+                            null));
                 }
             }
         }
-        Book target = books.book(dim.bookId());
-        Set<Long> siblings = new HashSet<>();
-        if (target != null) {
-            books.siblings(target).forEach(sibling -> siblings.add(sibling.id()));
+        String whole = dim.roleId() == 0 ? source.constKeys().get(dk) : null;
+        if (whole != null) {
+            out.add(new Path(PATH_CONST, null, List.of(), whole, "", false, null));
         }
-        out.sort(Comparator.comparingInt(path -> rank(path, siblings)));
         return List.copyOf(out);
     }
 
+    private static String head(Column column) {
+        return column.letters() + " " + QUOTE_OPEN + column.name() + QUOTE_CLOSE;
+    }
+
+    /** The links of a way in words: every book on the way, then the link column the way ends with. */
+    private String linkWords(List<Hop> hops) {
+        StringBuilder words = new StringBuilder();
+        String last = "";
+        for (Hop hop : hops) {
+            Book book = books.book(hop.bookId());
+            words.append(' ')
+                    .append(ARROW)
+                    .append(' ')
+                    .append(QUOTE_OPEN)
+                    .append(book == null ? "?" : book.name())
+                    .append(QUOTE_CLOSE);
+            BookCol col = book == null ? null : col(book, hop.colKey());
+            last = col == null ? "?" : col.name();
+        }
+        return words.append(' ').append(ARROW).append(' ').append(last).toString();
+    }
+
+    /** The steps of a way from a book by the keys of link columns; null — a column of the way is gone. */
+    @Nullable List<Hop> hops(Book from, List<String> colKeys) {
+        List<Hop> hops = new ArrayList<>();
+        Book at = from;
+        for (String colKey : colKeys) {
+            BookCol col = col(at, colKey);
+            Long target = col == null ? null : col.target();
+            Book next = col == null || col.kind() != Kind.REF || target == null ? null : books.book(target);
+            if (next == null) {
+                return null;
+            }
+            hops.add(new Hop(at.id(), colKey));
+            at = next;
+        }
+        return hops;
+    }
+
+    /** The book a way of at least one step ends at. */
+    private long end(List<Hop> hops) {
+        Hop last = hops.getLast();
+        Book book = books.book(last.bookId());
+        BookCol col = book == null ? null : col(book, last.colKey());
+        Long target = col == null ? null : col.target();
+        return target == null ? 0 : target;
+    }
+
+    private static @Nullable BookCol col(Book book, String colKey) {
+        for (BookCol col : book.cols()) {
+            if (col.key().equals(colKey)) {
+                return col;
+            }
+        }
+        return null;
+    }
+
     /**
-     * The ways from a load to a book in any role: the ways of every role the columns of the loads stand in. A
-     * shorter way goes first; of equal ones — the way in the role more loads have a way in, so a file with two
-     * columns of the book goes by the column other files go by too. A way through a role says the role.
+     * The way of a load to a field: its first way, with the ways a row takes after it when it gives nothing; null —
+     * the load has no way.
      */
-    private List<Path> anyRolePaths(Source source, long bookId) {
-        Book target = books.book(bookId);
-        Set<Long> siblings = new HashSet<>();
-        if (target != null) {
-            books.siblings(target).forEach(sibling -> siblings.add(sibling.id()));
-        }
-        record Ranked(Path path, int rank, int loads) {}
-        List<Ranked> ranked = new ArrayList<>();
-        for (long roleId : rolesInUse()) {
-            String dk = key(bookId, roleId);
-            int loads = 0;
-            for (Source other : sources) {
-                loads += pathsFor(other, dk).isEmpty() ? 0 : 1;
-            }
-            String role = roleName(dk);
-            for (Path path : pathsFor(source, dk)) {
-                Path said = path.whole() || role.isEmpty()
-                        ? path
-                        : new Path(path.key(), path.letter(), path.hops(), null, path.label() + " (" + role + ")");
-                ranked.add(new Ranked(said, rank(path, siblings), loads));
-            }
-        }
-        ranked.sort(Comparator.comparingInt(Ranked::rank).thenComparingInt(one -> -one.loads()));
-        return ranked.stream().map(Ranked::path).toList();
-    }
-
-    /** The main role and the roles the columns of the loads stand in, in the order the loads name them. */
-    private List<Long> rolesInUse() {
-        List<Long> roleIds = new ArrayList<>();
-        roleIds.add(0L);
-        for (Source source : sources) {
-            for (Column column : source.columns()) {
-                Target target = Target.of(column.role());
-                if (target != null && !roleIds.contains(target.roleId())) {
-                    roleIds.add(target.roleId());
-                }
-            }
-        }
-        return roleIds;
-    }
-
-    /** A direct column, then a link through a sibling of the book, then a link through another book. */
-    private static int rank(Path path, Set<Long> siblings) {
-        int hops = path.hops().size();
-        return hops * 2 + (hops > 0 && !siblings.contains(path.hops().getFirst().bookId()) ? 1 : 0);
-    }
-
-    /** The path of a load to a cut: the one chosen in the report when the load still has it, else the shortest. */
-    @Nullable Path chosenPath(Source source, String dk, Spec spec) {
+    @Nullable Path chosenPath(Source source, String dk) {
         List<Path> found = pathsFor(source, dk);
-        if (found.isEmpty()) {
-            return null;
+        Path chain = null;
+        for (int at = found.size() - 1; at >= 0; at--) {
+            chain = found.get(at).before(chain);
         }
-        Level level = spec.levels() == null ? null : spec.levels().get(dk);
-        String wanted =
-                level == null || level.paths() == null ? null : level.paths().get(String.valueOf(source.id()));
-        if (wanted != null) {
-            for (Path path : found) {
-                if (path.key().equals(wanted)) {
-                    return path;
-                }
-            }
-        }
-        return found.getFirst();
+        return chain;
     }
 
     /**
-     * The roles a book may be taken in: the main one when a load has a way to it or exactly one row of the book fits
-     * a load; an added one when a column of a load stands in it and leads to the book.
+     * The fields reports offer: every name a file is tied under — the fields of one book next to each other, in the
+     * order of the books, the field named as the book first — and after them the text columns of the files.
      */
-    List<String> dimOptions(Book book) {
-        return SbpMemo.of(options, book.id(), () -> {
-            List<Long> roleIds = new ArrayList<>(rolesInUse());
-            roleIds.remove(Long.valueOf(0));
-            List<String> out = new ArrayList<>();
-            String main = key(book.id(), 0);
-            for (Source source : sources) {
-                List<?> fit = source.candidates().get(book.id());
-                if (!pathsFor(source, main).isEmpty() || (fit != null && fit.size() == 1)) {
-                    out.add(main);
-                    break;
-                }
-            }
-            for (Long roleId : roleIds) {
-                String dk = key(book.id(), roleId);
-                for (Source source : sources) {
-                    if (!pathsFor(source, dk).isEmpty()) {
-                        out.add(dk);
-                        break;
-                    }
-                }
-            }
-            // Two roles and more are in use: the book is offered in any role too, and stands first.
-            if (out.size() > 1) {
-                out.addFirst(key(book.id(), ANY_ROLE));
-            }
-            return List.copyOf(out);
-        });
-    }
-
-    /**
-     * The role a book is taken in by default: any role when the book is offered so; else the one most files have a
-     * direct column for (of the book or of its sibling), then the one most files have any way for, then the main
-     * one.
-     */
-    String defaultDim(Book book, List<String> dims) {
-        String any = key(book.id(), ANY_ROLE);
-        if (dims.contains(any)) {
-            return any;
-        }
-        List<Book> family = books.family(book);
-        List<String> ordered = new ArrayList<>(dims);
-        ordered.sort(Comparator.<String>comparingInt(dk -> -direct(family, dk))
-                .thenComparingInt(dk -> -any(dk))
-                .thenComparingInt(dk -> parse(dk).roleId() == 0 ? 0 : 1));
-        return ordered.getFirst();
-    }
-
-    private int direct(List<Book> family, String dk) {
-        long roleId = parse(dk).roleId();
-        int files = 0;
-        for (Source source : sources) {
-            boolean has = false;
-            for (Book member : family) {
-                for (Path path : pathsFor(source, key(member.id(), roleId))) {
-                    has |= !path.whole() && path.hops().isEmpty();
-                }
-            }
-            files += has ? 1 : 0;
-        }
-        return files;
-    }
-
-    private int any(String dk) {
-        int files = 0;
-        for (Source source : sources) {
-            files += pathsFor(source, dk).isEmpty() ? 0 : 1;
-        }
-        return files;
-    }
-
-    /** The cuts reports offer: one per book, in its role by default. */
     List<String> levelDims() {
         List<String> known = levelDims;
         if (known == null) {
-            known = new ArrayList<>();
-            for (Book book : books.all()) {
-                List<String> dims = dimOptions(book);
-                if (!dims.isEmpty()) {
-                    known.add(defaultDim(book, dims));
+            Map<Long, Set<Long>> byBook = new HashMap<>();
+            Set<String> texts = new LinkedHashSet<>();
+            for (Source source : sources) {
+                source.constKeys().keySet().forEach(dk -> note(byBook, parse(dk)));
+                for (Column column : source.columns()) {
+                    String text = textKey(column);
+                    if (text != null) {
+                        texts.add(text);
+                    }
+                    Target target = Target.of(column.role());
+                    if (target == null) {
+                        continue;
+                    }
+                    note(byBook, new Dim(target.bookId(), target.roleId()));
+                    column.linksOrNone().forEach(link -> note(byBook, new Dim(link.bookId(), link.roleId())));
                 }
             }
+            List<String> found = new ArrayList<>();
+            for (Book book : books.all()) {
+                for (long roleId : byBook.getOrDefault(book.id(), Set.of())) {
+                    String dk = key(book.id(), roleId);
+                    if (sources.stream().anyMatch(source -> !pathsFor(source, dk).isEmpty())) {
+                        found.add(dk);
+                    }
+                }
+            }
+            found.addAll(texts);
+            known = List.copyOf(found);
             levelDims = known;
         }
         return known;
     }
 
-    /**
-     * The book the main role of a cut goes through when no load has a direct column for it: the one most loads go
-     * through; empty — a load has a direct column, or none goes by a link.
-     */
-    String mainVia(Book book, Spec spec) {
-        Map<String, Integer> through = new HashMap<>();
-        List<String> order = new ArrayList<>();
-        String main = key(book.id(), 0);
-        for (Source source : sources) {
-            Path path = chosenPath(source, main, spec);
-            if (path == null || path.whole()) {
-                continue;
-            }
-            if (path.hops().isEmpty()) {
-                return "";
-            }
-            Book first = books.book(path.hops().getFirst().bookId());
-            String name = first == null ? "?" : first.name();
-            if (through.merge(name, 1, Integer::sum) == 1) {
-                order.add(name);
-            }
-        }
-        String best = "";
-        int most = 0;
-        for (String name : order) {
-            int files = through.getOrDefault(name, 0);
-            if (files > most) {
-                most = files;
-                best = name;
-            }
-        }
-        return best;
+    private static void note(Map<Long, Set<Long>> byBook, Dim dim) {
+        // A sorted set keeps the field named as the book (0) first and the names in the order they were given.
+        byBook.computeIfAbsent(dim.bookId(), id -> new TreeSet<>()).add(dim.roleId());
     }
 
     /**
-     * What a row of a file comes to by a path. An empty key is looked for in the spare column of the load: its
-     * value is searched in the book of the key column, by code or by name, and the links go on from there.
-     *
-     * @param fallback the letters of the spare column set for the cut itself; null — none
+     * What a row of a file comes to by a way, or by the first of the ways after it that gives anything. An empty
+     * key column is looked for in the spare column of the load: its value is searched in the book of the key
+     * column, by code or by name, and the links go on from there.
      */
-    Resolved resolve(FileRow row, Info info, Path path, Book target, @Nullable String fallback) {
+    Resolved resolve(FileRow row, Info info, Path path, Book target) {
+        for (Path at = path; at != null; at = at.next()) {
+            Resolved one = resolveOne(row, info, at, target);
+            if (!one.empty()) {
+                return one;
+            }
+        }
+        return Resolved.EMPTY;
+    }
+
+    private Resolved resolveOne(FileRow row, Info info, Path path, Book target) {
         String code;
         String whole = path.constCode();
         if (whole != null) {
             code = whole;
+        } else if (path.text()) {
+            Integer at = info.columnAt.get(path.letter());
+            String value = at == null ? null : row.raw[at];
+            String shown = value == null ? "" : SbpReportBridge.trim(value);
+            return shown.isEmpty() ? Resolved.EMPTY : Resolved.found(shown);
         } else {
             Integer at = info.keyAt.get(path.letter());
             Key key = at == null ? null : row.keys[at];
-            String spare = fallback;
-            if (spare == null && key != null && key.refId != null && key.empty) {
-                spare = info.fallbacks.get(key.dk);
-            }
             if (key == null || key.empty) {
+                String spare = info.fallbacks.get(path.letter());
                 Integer spareAt = spare == null ? null : info.columnAt.get(spare);
                 String value = spareAt == null ? null : row.raw[spareAt];
                 if (value == null) {
@@ -505,13 +450,42 @@ final class SbpDims {
     }
 
     /**
-     * The links that lead from a row of a book to its row in another book: none for the book itself, else one or
-     * two link columns; null — the books are not tied, or are tied further than two links away.
+     * The links that lead from a row of the book of one field to the row of another field, as the files are tied:
+     * a file that reaches the first field by a column and its links reaches the second one by the same column and
+     * the same links, and then some more. No file ties the two so — the links of the books themselves: one or two
+     * link columns from the first book to the second. Null — the fields are not tied.
      */
-    @Nullable List<Hop> way(Book from, long toBookId) {
-        if (from.id() == toBookId) {
+    @Nullable List<Hop> way(String fromDk, String toDk) {
+        if (fromDk.equals(toDk)) {
             return List.of();
         }
+        if (text(fromDk) || text(toDk)) {
+            return null;
+        }
+        for (Source source : sources) {
+            for (Path from : pathsFor(source, fromDk)) {
+                for (Path to : pathsFor(source, toDk)) {
+                    String letter = from.letter();
+                    boolean further = letter != null
+                            && letter.equals(to.letter())
+                            && to.hops().size() > from.hops().size()
+                            && to.hops().subList(0, from.hops().size()).equals(from.hops());
+                    if (further) {
+                        return List.copyOf(to.hops().subList(from.hops().size(), to.hops().size()));
+                    }
+                }
+            }
+        }
+        Book from = book(fromDk);
+        Book to = book(toDk);
+        if (from == null || to == null || from.id() == to.id()) {
+            return null;
+        }
+        return way(from, to.id());
+    }
+
+    /** One or two link columns that lead from a book to another; null — the books are not tied so near. */
+    private @Nullable List<Hop> way(Book from, long toBookId) {
         for (BookCol link : from.cols()) {
             Long linked = link.target();
             if (link.kind() == Kind.REF && linked != null && linked == toBookId) {

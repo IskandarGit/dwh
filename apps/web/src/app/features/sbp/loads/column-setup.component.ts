@@ -18,12 +18,10 @@ import {
   choiceChange,
   choiceOf,
   exampleText,
-  inConflict,
+  fieldNameOf,
   isLink,
   lettersText,
   ratioText,
-  targetOf,
-  withBookRole,
 } from './sbp-columns';
 
 /** The start of the choice "by a kind of code" in the select "how to look for": the key of the kind follows. */
@@ -87,13 +85,7 @@ export class SbpColumnSetupComponent {
     const column = this.column();
     return view && column ? bookOf(view, column) : null;
   });
-  protected readonly conflict = computed(() => {
-    const view = this.data.view();
-    const column = this.column();
-    return !!view && !!column && inConflict(view, column);
-  });
   protected readonly emptyCells = computed(() => this.data.view()?.empty[this.data.letters()] ?? 0);
-  protected readonly roleId = computed(() => targetOf(this.column()?.role ?? '')?.roleId ?? 0);
   protected readonly choice = computed(() => {
     const column = this.column();
     return column ? choiceOf(column) : '';
@@ -178,12 +170,17 @@ export class SbpColumnSetupComponent {
     return [...options, { id: SBP_SKIP, label: this.i18n.translate('sbp.cols.role.skip') }];
   });
 
-  /** The roles of the book of the link; 0 — the main role. */
-  protected readonly roleOptions = computed<SMTSelectOption<number>[]>(() => {
-    const book = this.book();
-    if (!book) return [];
-    const none = this.i18n.translate('sbp.cols.book_role_none');
-    return [{ id: 0, label: book.mainRole || none }, ...book.roles.map((role) => ({ id: role.id, label: role.name }))];
+  /** The name of the field of reports the link is: the name a person gave, else the name of its book. */
+  protected readonly fieldName = computed(() => {
+    const view = this.data.view();
+    const column = this.column();
+    return view && column ? fieldNameOf(view, column) : '';
+  });
+
+  /** Under the name of the field: the names already given to fields of the book, to write one of them again. */
+  protected readonly fieldHint = computed(() => {
+    const given = (this.book()?.roles ?? []).map((role) => role.name);
+    return given.length ? this.i18n.translate('sbp.cols.setup.field_given', { names: given.join(', ') }) : '';
   });
 
   /** How the values of the link are looked for: by its own code, by each other kind of code, by name. */
@@ -248,9 +245,9 @@ export class SbpColumnSetupComponent {
     if (choice && choice !== choiceOf(column)) this.data.change([choiceChange(column.letters, choice)]);
   }
 
-  protected onBookRole(column: SbpLoadColumn, roleId: number | null): void {
-    if (roleId === null || roleId === this.roleId()) return;
-    this.data.change([{ letters: column.letters, role: withBookRole(column, roleId ? String(roleId) : '') }]);
+  protected onField(column: SbpLoadColumn, event: Event): void {
+    const field = (event.target as HTMLInputElement).value.trim();
+    if (field !== this.fieldName()) this.data.change([{ letters: column.letters, field }]);
   }
 
   protected onBy(column: SbpLoadColumn, choice: string | null): void {

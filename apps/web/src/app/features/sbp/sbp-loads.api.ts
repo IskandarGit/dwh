@@ -266,12 +266,14 @@ export interface SbpCut {
   title: string[];
 }
 
-/** A book a column may point at, with the roles of its family. */
+/** A book a column may point at, with the names already given to its fields of reports. */
 export interface SbpBookOption {
   id: number;
   name: string;
+  /** The name of the field of reports the book is when a person gives it no other. */
   mainRole: string;
   rolesOn: boolean;
+  /** The other names given to fields of the book and of the books of its family. */
   roles: { id: number; name: string }[];
   family: number[];
   /** The other kinds of code of the book; none — the book has its own code only. */
@@ -315,6 +317,59 @@ export interface SbpColumnChange {
   kind?: string;
   /** A measure of the files the column counts in; an empty text — the one its header names. */
   measure?: string;
+  /** A link: the name of the field of reports the column is; an empty text — as its book is named. */
+  field?: string;
+}
+
+/** A link of a file further on from the book of a column: the link columns walked and the name of the field. */
+export interface SbpLinkLine {
+  hops: string[];
+  name: string;
+}
+
+/** A column of a loaded file that points at a book: the field it is and its links further on. */
+export interface SbpLinkColumn {
+  letters: string;
+  name: string;
+  bookId: number;
+  field: string;
+  links: SbpLinkLine[];
+}
+
+/** A book on the page of links: its link columns and the names already given to its fields. */
+export interface SbpLinkBook {
+  id: number;
+  name: string;
+  fieldName: string;
+  names: string[];
+  links: { key: string; name: string; target: number }[];
+}
+
+/** A field of reports a file has, with the ways the file reaches it. */
+export interface SbpLinkField {
+  name: string;
+  book: string;
+  ways: string[];
+}
+
+/** The links of a loaded file to the reference books. */
+export interface SbpLinksView {
+  loadId: number;
+  revision: number;
+  fileName: string;
+  sheet: string;
+  /** How many loaded files of the same form take the links with this one. */
+  forms: number;
+  columns: SbpLinkColumn[];
+  books: SbpLinkBook[];
+  fields: SbpLinkField[];
+}
+
+/** A column as a person left it on the page of links. */
+export interface SbpLinkColumnEdit {
+  letters: string;
+  field: string;
+  links: SbpLinkLine[];
 }
 
 /** Why a row is not loaded. */
@@ -501,6 +556,16 @@ export class SbpLoadsApiService {
 
   changeColumns(id: number, columns: SbpColumnChange[], cut?: number): Observable<SbpColumnsView> {
     return this.api.put<SbpColumnsView>(`${LOADS}/${id}/columns`, { columns, cut }, this.from(id)).pipe(this.seen(id));
+  }
+
+  /** The links of a loaded file to the reference books. */
+  links(id: number): Observable<SbpLinksView> {
+    return this.api.get<SbpLinksView>(`${LOADS}/${id}/links`, undefined, { notifyError: false }).pipe(this.seen(id));
+  }
+
+  /** Keeps the names of the fields and the links further on, for every loaded file of the form. */
+  setLinks(id: number, columns: SbpLinkColumnEdit[]): Observable<SbpLinksView> {
+    return this.api.put<SbpLinksView>(`${LOADS}/${id}/links`, { columns }, this.from(id)).pipe(this.seen(id));
   }
 
   /** Forgets what a person changed: back to the guess of the program. */
