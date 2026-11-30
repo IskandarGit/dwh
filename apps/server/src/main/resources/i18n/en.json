@@ -4977,7 +4977,7 @@
   "error.sbp.load_column_name_too_long": "Column {col}: the name is longer than {len} characters",
   "error.sbp.load_field_name_too_long": "Column {col}: the name of the field is longer than {len} characters",
   "error.sbp.load_link_name_required": "Column {col}: the link {way} has no name of a field — write a name or take the mark away",
-  "error.sbp.load_link_step_repeated": "Column {col}: the link {way} takes a step into the same reference book twice — such a step is taken only once in a way",
+  "error.sbp.load_link_step_repeated": "Column {col}: the link {way} — a step into the same reference book is taken twice; such a step is taken only once in a way",
   "error.sbp.load_cut_invalid": "The sheet has no such cut. Cuts on the sheet: {max}",
   "sbp.cols.reading": "The sheet is being read, the program is working out the columns…",
   "sbp.cols.count.link": "reference book: {n}",

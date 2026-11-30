@@ -124,6 +124,35 @@ describe('the links of a file to the reference books', () => {
     expect(keys(['21'])).toEqual([]);
   });
 
+  it('does not offer a link of a book to itself again later in the way either, yet offers another such link', () => {
+    const books: SbpLinksView['books'] = [
+      {
+        id: 1,
+        name: 'Unit',
+        fieldName: 'Unit',
+        names: ['Unit'],
+        links: [
+          { key: 'parent', name: 'Parent', target: 1 },
+          { key: 'deputy', name: 'Deputy', target: 1 },
+          { key: 'town', name: 'Town', target: 2 },
+        ],
+      },
+      {
+        id: 2,
+        name: 'Town',
+        fieldName: 'Town',
+        names: ['Town'],
+        links: [{ key: 'main', name: 'Main unit', target: 1 }],
+      },
+    ];
+    const keys = (hops: string[]) => linksAfter(books, 1, hops).map((link) => link.key);
+
+    expect(keys(['parent'])).toEqual(['deputy', 'town']);
+    expect(keys(['parent', 'town', 'main'])).toEqual(['deputy', 'town']);
+    expect(keys(['parent', 'deputy'])).toEqual(['town']);
+    expect(keys(['town', 'main'])).toEqual(['parent', 'deputy', 'town']);
+  });
+
   it('offers nothing after the last step a way may have', () => {
     const loop: SbpLinksView['books'] = [
       { id: 1, name: 'A', fieldName: 'A', names: ['A'], links: [{ key: 'ab', name: 'B', target: 2 }] },

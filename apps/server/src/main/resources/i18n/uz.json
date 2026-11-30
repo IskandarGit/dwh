@@ -4977,7 +4977,7 @@
   "error.sbp.load_column_name_too_long": "{col} ustuni: nom {len} belgidan uzun",
   "error.sbp.load_field_name_too_long": "{col} ustuni: maydon nomi {len} belgidan uzun",
   "error.sbp.load_link_name_required": "{col} ustuni: {way} bog'lanishida maydon nomi yo'q — nom yozing yoki belgini olib tashlang",
-  "error.sbp.load_link_step_repeated": "{col} ustuni: {way} bog'lanishida o'sha ma'lumotnomaning o'ziga qadam takrorlangan — bunday qadam bir yo'lda faqat bir marta qo'yiladi",
+  "error.sbp.load_link_step_repeated": "{col} ustuni: {way} bog'lanishi — o'sha ma'lumotnomaning o'ziga qadam takrorlangan; bunday qadam bir yo'lda faqat bir marta qo'yiladi",
   "error.sbp.load_cut_invalid": "Varaqda bunday kesim yo'q. Varaqdagi kesimlar: {max}",
   "sbp.cols.reading": "Varaq o'qilmoqda, dastur ustunlarni aniqlamoqda…",
   "sbp.cols.count.link": "ma'lumotnoma: {n}",

@@ -4977,7 +4977,7 @@
   "error.sbp.load_column_name_too_long": "Колонка {col}: название длиннее {len} знаков",
   "error.sbp.load_field_name_too_long": "Колонка {col}: название поля длиннее {len} знаков",
   "error.sbp.load_link_name_required": "Колонка {col}: у связи {way} нет названия поля — напишите название или снимите галочку",
-  "error.sbp.load_link_step_repeated": "Колонка {col}: в связи {way} шаг в тот же справочник повторён — такой шаг в одном пути делается только один раз",
+  "error.sbp.load_link_step_repeated": "Колонка {col}: связь {way} — шаг в тот же справочник повторён; такой шаг в одном пути делается только один раз",
   "error.sbp.load_cut_invalid": "Такого среза на листе нет. Срезов на листе: {max}",
   "sbp.cols.reading": "Лист читается, программа определяет колонки…",
   "sbp.cols.count.link": "справочник: {n}",
