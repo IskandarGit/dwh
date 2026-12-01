@@ -398,19 +398,21 @@ class SbpReportEngineTest {
                         List.of(
                                 measure(PLAN_MEASURE),
                                 rowsOf(DIM_DISTRICT),
-                                new Value("level", null, "uniq", null, DIM_DISTRICT, null, null, null)),
+                                new Value("level", null, "uniq", null, DIM_DISTRICT, null, null, null),
+                                new Value("ratio", null, null, null, null, 1, 0, false)),
                         List.of()));
 
         assertThat(labels(result)).containsExactly("Итого", "TEST округ Север", "TEST округ Юг", "(пусто)", "(не указано)");
         assertThat(cells(result, "__unset"))
-                .as("the sum of the plan stands, the counts over the districts have nothing to count: empty, not 0")
-                .containsExactly(1000d, null, null);
-        assertThat(cells(result, "R1")).containsExactly(null, 2d, 1d);
-        assertThat(cells(result, "R2")).containsExactly(null, 1d, 1d);
+                .as("the sum of the plan stands, the counts over the districts have nothing to count: empty, not 0;"
+                        + " the ratio of the rows to the plan is empty with them")
+                .containsExactly(1000d, null, null, null);
+        assertThat(cells(result, "R1")).containsExactly(null, 2d, 1d, null);
+        assertThat(cells(result, "R2")).containsExactly(null, 1d, 1d, null);
         assertThat(cells(result, "__empty"))
                 .as("a counted row with an empty district: one row, no district among the different ones")
-                .containsExactly(null, 1d, 0d);
-        assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(1000d, 4d, 2d);
+                .containsExactly(null, 1d, 0d, null);
+        assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(1000d, 4d, 2d, 4d / 1000d);
     }
 
     @Test
