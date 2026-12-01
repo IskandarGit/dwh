@@ -1,5 +1,7 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, Injector, signal } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { CanActivateFn, Router } from '@angular/router';
+import { filter, map, of, take, timeout } from 'rxjs';
 import { MetaCacheState } from './meta-cache';
 
 @Injectable({
@@ -66,6 +68,52 @@ export class PermissionService {
     }
   }
 }
+
+const TASKS_URL = '/tasks';
+
+/** How long the first page waits for the rights of a person who has just signed in. */
+const RIGHTS_WAIT_MS = 5000;
+
+/** The sections a person lands on, in order: the form whose view right opens the section, and its address. */
+const HOME_PAGES: readonly (readonly [string, string])[] = [
+  ['tasks.items', TASKS_URL],
+  ['sbp.refs', '/sbp/refs'],
+  ['sbp.loads', '/sbp/data'],
+  ['sbp.reports', '/sbp/reports'],
+];
+
+/**
+ * The first page of a signed-in person: the tasks for those who may see them, otherwise the first section they may
+ * open. A person with none of these rights keeps the tasks address.
+ */
+export function homeUrl(permissions: Pick<PermissionService, 'canView'>): string {
+  return HOME_PAGES.find(([form]) => permissions.canView(form))?.[1] ?? TASKS_URL;
+}
+
+/**
+ * Sign-in and an empty address lead to the tasks. A person who may not see the tasks would get an error page there,
+ * so the tasks address takes them to the first section they may open instead.
+ */
+export const homeGuard: CanActivateFn = () => {
+  const permissions = inject(PermissionService);
+  const router = inject(Router);
+  const decide = () => {
+    const home = homeUrl(permissions);
+    return home === TASKS_URL ? true : router.parseUrl(home);
+  };
+  // Right after sign-in the rights are still on their way: the session asks for them and navigates at once. The
+  // choice waits for them; a person who really has none goes on to the tasks after the wait.
+  const rights = permissions.permissions;
+  if (!rights || rights().size > 0) {
+    return decide();
+  }
+  return toObservable(rights, { injector: inject(Injector) }).pipe(
+    filter((loaded) => loaded.size > 0),
+    take(1),
+    timeout({ first: RIGHTS_WAIT_MS, with: () => of(null) }),
+    map(decide),
+  );
+};
 
 export function permissionGuard(form: string, action: string = 'view'): CanActivateFn {
   return () => {

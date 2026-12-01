@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
-import { permissionGuard } from './core/services/permission.service';
+import { homeGuard, permissionGuard } from './core/services/permission.service';
 import { projectRecordMatcher, taskRecordMatcher } from './core/services/search-target';
 import { recordNavigationGuard } from './core/guards/record-navigation.guard';
 import { uplFormatMatcher, uplSourceMatcher } from './features/upl/upl-routes';
@@ -38,7 +38,7 @@ export const routes: Routes = [
       },
       {
         matcher: taskRecordMatcher,
-        canActivate: [moduleActiveGuard('tasks')],
+        canActivate: [moduleActiveGuard('tasks'), homeGuard],
         canDeactivate: [recordNavigationGuard],
         loadComponent: () => import('./features/tasks/tasks.component').then((m) => m.TasksComponent),
       },
