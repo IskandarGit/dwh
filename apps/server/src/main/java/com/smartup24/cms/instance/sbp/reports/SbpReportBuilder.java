@@ -661,6 +661,12 @@ final class SbpReportBuilder {
         }
         if (SbpReportSpec.T_LEVEL.equals(value.t())) {
             Acc acc = accs[vi];
+            if (acc.cnt == 0) {
+                // No row of a file is counted here over this cut: the cell holds numbers of files that have no way
+                // to the cut (the row "not set"). The count does not apply to them — the cell is empty, as a
+                // measure with no number is, not 0.
+                return null;
+            }
             if (SbpReportSpec.AGG_COUNT.equals(value.agg())) {
                 return (double) acc.cnt;
             }

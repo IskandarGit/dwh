@@ -386,6 +386,34 @@ class SbpReportEngineTest {
     }
 
     @Test
+    @DisplayName("«строк данных» в строке «(не указано)»: у файла без колонки разреза считать нечего — ячейка пустая, а не 0")
+    void rowsOfDataAreEmptyWhereNoRowIsCounted() {
+        // The plan has no column of districts: its numbers stand in the row "not set", and no row of it is counted
+        // over the districts. The fact has one, its rows are counted where they stand.
+        Result result = build(
+                List.of(fact, plan),
+                spec(
+                        List.of(level(DIM_DISTRICT)),
+                        List.of(),
+                        List.of(
+                                measure(PLAN_MEASURE),
+                                rowsOf(DIM_DISTRICT),
+                                new Value("level", null, "uniq", null, DIM_DISTRICT, null, null, null)),
+                        List.of()));
+
+        assertThat(labels(result)).containsExactly("Итого", "TEST округ Север", "TEST округ Юг", "(пусто)", "(не указано)");
+        assertThat(cells(result, "__unset"))
+                .as("the sum of the plan stands, the counts over the districts have nothing to count: empty, not 0")
+                .containsExactly(1000d, null, null);
+        assertThat(cells(result, "R1")).containsExactly(null, 2d, 1d);
+        assertThat(cells(result, "R2")).containsExactly(null, 1d, 1d);
+        assertThat(cells(result, "__empty"))
+                .as("a counted row with an empty district: one row, no district among the different ones")
+                .containsExactly(null, 1d, 0d);
+        assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(1000d, 4d, 2d);
+    }
+
+    @Test
     @DisplayName("фильтр по разрезу отбрасывает файл без колонки и говорит об этом; фильтр по периоду оставляет месяцы")
     void filters() {
         Spec byDistrict = spec(
