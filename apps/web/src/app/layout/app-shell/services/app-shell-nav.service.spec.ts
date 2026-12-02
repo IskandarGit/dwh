@@ -135,6 +135,23 @@ describe('AppShellNavService', () => {
     expect(nav().canViewProjects()).toBe(true);
   });
 
+  it('offers analytics and the reports catalog only with analytics.dashboard view, the settings to everyone', () => {
+    const shown = (id: string) =>
+      allItems()
+        .find((item) => item.id === id)!
+        .permission();
+
+    canView.mockImplementation((form) => form === 'md.profile');
+    expect(shown('analytics')).toBe(false);
+    expect(shown('reports')).toBe(false);
+    expect(shown('settings')).toBe(true);
+
+    canView.mockImplementation((form) => form === 'md.profile' || form === 'analytics.dashboard');
+    expect(shown('analytics')).toBe(true);
+    expect(shown('reports')).toBe(true);
+    expect(shown('settings')).toBe(true);
+  });
+
   it('declares the workspace, team and administration sections with their items in order', () => {
     expect(
       nav()

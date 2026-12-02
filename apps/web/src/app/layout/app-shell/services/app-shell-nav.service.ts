@@ -89,7 +89,8 @@ export class AppShellNavService {
 
   canViewTasks = () => this.permService.canView('tasks.items') && this.moduleService.isModuleActive('tasks');
   canViewProjects = () => this.permService.canView('tasks.projects') && this.moduleService.isModuleActive('tasks');
-  canViewAnalytics = () => this.permService.canView('analytics.dashboard') || this.permService.canView('md.profile');
+  /** Analytics and the reports catalog show by the analytics right; the profile every person holds does not bring them. */
+  canViewAnalytics = () => this.permService.canView('analytics.dashboard');
   canViewRoles = () => this.permService.canView('md.roles');
   canViewOrgUnits = () => this.permService.canView('md.org_units');
   canViewCustomFields = () => this.permService.canView('md.custom_fields');
