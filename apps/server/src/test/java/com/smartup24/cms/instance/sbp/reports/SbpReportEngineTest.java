@@ -9,6 +9,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
+import com.smartup24.cms.instance.sbp.loads.SbpCheck;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
@@ -35,6 +36,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -604,25 +606,29 @@ class SbpReportEngineTest {
     @DisplayName(
             "колонку с суммой переименовали: месяц по-прежнему из шапки файла — суммы каждого месяца формы на месте, «без периода» нет")
     void renamedColumnKeepsMonthOfHeader() throws Exception {
-        // Two files of one form, each the month on the floor over the sum; a person renamed the sum in both.
-        Loaded september = renamedMonthLoad(20, "Сентябрь", 100, Instant.parse("2026-10-01T10:00:00Z"));
-        Loaded october = renamedMonthLoad(21, "Октябрь", 10, Instant.parse("2026-11-01T10:00:00Z"));
-        assertThat(september.source().columns().get(1).name()).isEqualTo(RENAMED_SUM);
-        assertThat(september.source().columns().get(1).fileName()).isEqualTo("Сентябрь 2026 / Сумма выдачи, тыс.");
+        // As the wizard keeps it ("the months of the header"), and as the program chooses when nothing is kept.
+        for (@Nullable String periodSource : Arrays.asList(SbpCheck.PERIOD_HEADER, null)) {
+            // Two files of one form, each the month on the floor over the sum; a person renamed the sum in both.
+            Loaded september =
+                    renamedMonthLoad(20, "Сентябрь", 100, Instant.parse("2026-10-01T10:00:00Z"), periodSource);
+            Loaded october = renamedMonthLoad(21, "Октябрь", 10, Instant.parse("2026-11-01T10:00:00Z"), periodSource);
+            assertThat(september.source().columns().get(1).name()).isEqualTo(RENAMED_SUM);
+            assertThat(september.source().columns().get(1).fileName()).isEqualTo("Сентябрь 2026 / Сумма выдачи, тыс.");
 
-        Result result = build(
-                List.of(october, september),
-                spec(List.of(period()), List.of(), List.of(measure(RENAMED_SUM)), List.of()));
+            Result result = build(
+                    List.of(october, september),
+                    spec(List.of(period()), List.of(), List.of(measure(RENAMED_SUM)), List.of()));
 
-        assertThat(result.lines())
-                .extracting("key")
-                .as("every month of the form, no line «without a period»")
-                .containsExactly(SbpReportBuilder.TOTAL, "2026-09", "2026-10");
-        assertThat(cells(result, "2026-09"))
-                .as("the older file is not shadowed: its month is not in the newer one")
-                .containsExactly(300d);
-        assertThat(cells(result, "2026-10")).containsExactly(30d);
-        assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(330d);
+            assertThat(result.lines())
+                    .extracting("key")
+                    .as("every month of the form, no line «without a period»; kept source " + periodSource)
+                    .containsExactly(SbpReportBuilder.TOTAL, "2026-09", "2026-10");
+            assertThat(cells(result, "2026-09"))
+                    .as("the older file is not shadowed: its month is not in the newer one")
+                    .containsExactly(300d);
+            assertThat(cells(result, "2026-10")).containsExactly(30d);
+            assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(330d);
+        }
     }
 
     @Test
@@ -1258,8 +1264,11 @@ class SbpReportEngineTest {
     /**
      * A file of the form «loans issued» for one month: the month over the sum in the header, the sum renamed by a
      * person; two rows, {@code base} and twice {@code base}.
+     *
+     * @param periodSource the source of the period the load keeps; null — as the program chooses
      */
-    private static Loaded renamedMonthLoad(long id, String month, int base, Instant when) throws Exception {
+    private static Loaded renamedMonthLoad(long id, String month, int base, Instant when, @Nullable String periodSource)
+            throws Exception {
         String name = "TEST выдача за " + month + ".xlsx";
         Path file = folder.resolve(name);
         write(file, "Выдача", sheet -> {
@@ -1286,7 +1295,7 @@ class SbpReportEngineTest {
                 SbpReportFixtures.read(file, "Выдача", header, left, books),
                 when,
                 RENAMED_FORM,
-                null,
+                periodSource,
                 List.of(),
                 books);
     }
