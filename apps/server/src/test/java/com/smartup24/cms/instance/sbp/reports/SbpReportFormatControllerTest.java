@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
 import com.smartup24.cms.instance.kauth.api.KauthPref;
 import com.smartup24.cms.instance.md.service.MdUserService;
+import com.smartup24.cms.instance.sbp.SbpTestRequests;
 import com.smartup24.cms.instance.support.EmbeddedPostgresTest;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
@@ -248,7 +249,7 @@ class SbpReportFormatControllerTest extends EmbeddedPostgresTest {
     }
 
     private Session login(String login) throws Exception {
-        var response = mvc.perform(post("/api/v1/auth/login")
+        var response = mvc.perform(SbpTestRequests.signIn()
                         .contentType("application/json")
                         .content(json(Map.of("login", login, "password", PASSWORD, "deviceInfo", "test"))))
                 .andReturn()

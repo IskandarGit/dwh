@@ -1,6 +1,7 @@
 package com.smartup24.cms.instance.sbp;
 
 import com.smartup24.cms.instance.common.web.Revisions;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,7 +20,23 @@ public final class SbpTestRequests {
     private static final Pattern ROW = Pattern.compile("/sbp/refs/\\d+/rows/(\\d+)");
     private static final Pattern ROLES = Pattern.compile("/sbp/refs/(\\d+)/roles");
 
+    private static final AtomicInteger ADDRESSES = new AtomicInteger();
+
     private SbpTestRequests() {}
+
+    /**
+     * A sign-in from an address of its own. Anonymous requests share one quota per address and minute; the
+     * tests of the module sign in often, and from one address they would spend the quota of every test of
+     * the run.
+     */
+    public static MockHttpServletRequestBuilder signIn() {
+        int number = ADDRESSES.incrementAndGet();
+        String address = "10.77." + (number / 250 % 250) + "." + (number % 250 + 1);
+        return MockMvcRequestBuilders.post("/api/v1/auth/login").with(request -> {
+            request.setRemoteAddr(address);
+            return request;
+        });
+    }
 
     /** A PUT from the revision the record has now; a book itself names its revision in the body. */
     public static MockHttpServletRequestBuilder put(JdbcClient jdbc, String url) {
