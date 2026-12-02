@@ -1,8 +1,8 @@
 package com.smartup24.cms.instance.sbp.loads;
 
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Above;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import java.nio.charset.StandardCharsets;

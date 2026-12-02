@@ -2,8 +2,8 @@ package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Above;
 import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadForms;
@@ -52,7 +52,7 @@ final class SbpReportData {
             Map<String, List<String>> auto = new HashMap<>();
             Set<String> declined = new HashSet<>();
             for (Key key : keys) {
-                String dk = SbpDims.key(key.bookId(), 0);
+                String dk = SbpDimKeys.key(key.bookId(), 0);
                 String code = key.code();
                 if (code == null) {
                     declined.add(dk);

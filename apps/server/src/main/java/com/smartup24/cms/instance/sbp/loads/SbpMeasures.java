@@ -1,6 +1,6 @@
 package com.smartup24.cms.instance.sbp.loads;
 
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;

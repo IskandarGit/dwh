@@ -27,10 +27,10 @@ class SbpTextTrimTest {
     @Test
     @DisplayName("имя файла: папки отправителя перед именем отбрасываются")
     void baseName() {
-        assertThat(SbpLoadService.baseName("..\\..\\Windows\\TEST.xlsx")).isEqualTo("TEST.xlsx");
-        assertThat(SbpLoadService.baseName("/tmp/папка/TEST файл.xlsx ")).isEqualTo("TEST файл.xlsx");
-        assertThat(SbpLoadService.baseName("TEST.xlsx")).isEqualTo("TEST.xlsx");
-        assertThat(SbpLoadService.baseName("папка/")).isEmpty();
-        assertThat(SbpLoadService.baseName(null)).isEmpty();
+        assertThat(SbpLoadParts.baseName("..\\..\\Windows\\TEST.xlsx")).isEqualTo("TEST.xlsx");
+        assertThat(SbpLoadParts.baseName("/tmp/папка/TEST файл.xlsx ")).isEqualTo("TEST файл.xlsx");
+        assertThat(SbpLoadParts.baseName("TEST.xlsx")).isEqualTo("TEST.xlsx");
+        assertThat(SbpLoadParts.baseName("папка/")).isEmpty();
+        assertThat(SbpLoadParts.baseName(null)).isEmpty();
     }
 }

@@ -1,21 +1,22 @@
 package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.instance.sbp.SbpMemo;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.By;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Hit;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
-import com.smartup24.cms.instance.sbp.reports.SbpLenta.FileRow;
-import com.smartup24.cms.instance.sbp.reports.SbpLenta.Info;
-import com.smartup24.cms.instance.sbp.reports.SbpLenta.Key;
+import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Dim;
+import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Hop;
+import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Path;
+import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Resolved;
+import com.smartup24.cms.instance.sbp.reports.SbpDimParts.RoleOf;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.FileRow;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Info;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Source;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,69 +51,18 @@ final class SbpDims {
     /** The name of a key "book:all" of reports saved earlier. */
     static final long ANY_ROLE = -1;
 
-    private static final String ANY = "all";
-    private static final String TEXT = "t:";
-    private static final int TEXT_KEY_MAX = 198;
+    static final String ANY = "all";
+    static final String TEXT = "t:";
+    static final int TEXT_KEY_MAX = 198;
 
     /** The key of the path "the whole file belongs to". */
     static final String PATH_CONST = "const";
 
-    private static final char ARROW = '→';
-    private static final char QUOTE_OPEN = '«';
-    private static final char QUOTE_CLOSE = '»';
+    static final char ARROW = '→';
+    static final char QUOTE_OPEN = '«';
+    static final char QUOTE_CLOSE = '»';
 
-    /** The book and the name of a field; {@code roleId} 0 — the field is named as the book. */
-    record Dim(long bookId, long roleId) {}
-
-    /** A step from a row of a book to the row its link column points at. */
-    record Hop(long bookId, String colKey) {}
-
-    /**
-     * A way from a load to a field.
-     *
-     * @param key tells the ways of one load to one field apart: the letters of the column and the links after it
-     * @param letter the letters of the column the way starts at; null — the whole file belongs to one row
-     * @param constCode the code of that row; null — the way starts at a column
-     * @param label the column and the links in words; empty for "the whole file"
-     * @param text the way is a text column: its cell is the value itself
-     * @param next the way a row takes when this one gives nothing; null — none
-     */
-    record Path(
-            String key,
-            @Nullable String letter,
-            List<Hop> hops,
-            @Nullable String constCode,
-            String label,
-            boolean text,
-            @Nullable Path next) {
-
-        boolean whole() {
-            return constCode != null;
-        }
-
-        Path before(@Nullable Path after) {
-            return new Path(key, letter, hops, constCode, label, text, after);
-        }
-    }
-
-    /** What a row of a file comes to by a path: a row of the book, a code the book has not, or nothing. */
-    record Resolved(@Nullable String code, @Nullable String missing, boolean empty) {
-
-        static final Resolved EMPTY = new Resolved(null, null, true);
-
-        static Resolved found(String code) {
-            return new Resolved(code, null, false);
-        }
-
-        static Resolved lost(String code) {
-            return new Resolved(null, code, false);
-        }
-    }
-
-    /** A name a person gave to a field of a book, with the book. */
-    record RoleOf(Book book, BookRole role) {}
-
-    private final SbpBooks books;
+    final SbpBooks books;
     private final List<Source> sources;
     private final Map<Long, RoleOf> roles = new HashMap<>();
     private final Map<String, Book> textBooks = new LinkedHashMap<>();
@@ -120,6 +70,8 @@ final class SbpDims {
     // concurrent maps through SbpMemo, and the list set later is volatile.
     private final ConcurrentMap<String, List<Path>> paths = new ConcurrentHashMap<>();
     private volatile @Nullable List<String> levelDims;
+
+    private final SbpDimPaths finder;
 
     SbpDims(SbpBooks books, List<Source> sources) {
         this.books = books;
@@ -132,62 +84,23 @@ final class SbpDims {
         long next = -2;
         for (Source source : sources) {
             for (Column column : source.columns()) {
-                String dk = textKey(column);
+                String dk = SbpDimKeys.textKey(column);
                 if (dk != null && !textBooks.containsKey(dk)) {
                     // A text field has no book: it stands as a book without rows, so a value is signed by itself.
                     textBooks.put(dk, new Book(next--, column.name(), 1, "", false, List.of(), List.of(), List.of()));
                 }
             }
         }
-    }
-
-    static String key(long bookId, long roleId) {
-        if (roleId == ANY_ROLE) {
-            return bookId + ":" + ANY;
-        }
-        return roleId == 0 ? String.valueOf(bookId) : bookId + ":" + roleId;
-    }
-
-    /**
-     * The key of the field a text column is: by its name in reports, whatever the case; null — not a text column a
-     * person marked as a field.
-     */
-    static @Nullable String textKey(Column column) {
-        if (!column.reported()) {
-            return null;
-        }
-        String name = SbpReportBridge.normName(column.name());
-        if (name.isEmpty()) {
-            return null;
-        }
-        return TEXT + (name.length() > TEXT_KEY_MAX ? name.substring(0, TEXT_KEY_MAX) : name);
-    }
-
-    /** The field is a text column of the files. */
-    static boolean text(String dk) {
-        return dk.startsWith(TEXT);
-    }
-
-    /** The book and the name of a field of a book; a text field has neither. */
-    static Dim parse(String dk) {
-        if (text(dk)) {
-            return new Dim(0, 0);
-        }
-        int split = dk.indexOf(':');
-        if (split < 0) {
-            return new Dim(Long.parseLong(dk), 0);
-        }
-        String role = dk.substring(split + 1);
-        return new Dim(Long.parseLong(dk.substring(0, split)), role.equals(ANY) ? ANY_ROLE : Long.parseLong(role));
+        this.finder = new SbpDimPaths(this);
     }
 
     /** The book of a field: a book without rows for a text field; null — the book or the field is gone. */
     @Nullable
     Book book(String dk) {
-        if (text(dk)) {
+        if (SbpDimKeys.text(dk)) {
             return textBooks.get(dk);
         }
-        Dim dim = parse(dk);
+        Dim dim = SbpDimKeys.parse(dk);
         if (dim.roleId() == ANY_ROLE || (dim.roleId() > 0 && !roles.containsKey(dim.roleId()))) {
             return null;
         }
@@ -200,7 +113,9 @@ final class SbpDims {
         if (book == null) {
             return "?";
         }
-        return text(dk) ? book.name() : fieldName(book, parse(dk).roleId());
+        return SbpDimKeys.text(dk)
+                ? book.name()
+                : fieldName(book, SbpDimKeys.parse(dk).roleId());
     }
 
     String fieldName(Book book, long roleId) {
@@ -213,7 +128,7 @@ final class SbpDims {
 
     /** The name of the book of a field; empty for a text field, "?" — the book is gone. */
     String bookName(String dk) {
-        if (text(dk)) {
+        if (SbpDimKeys.text(dk)) {
             return "";
         }
         Book book = book(dk);
@@ -222,76 +137,7 @@ final class SbpDims {
 
     /** The ways from a load to a field, in the order a row tries them: by the columns of the file, the whole file last. */
     List<Path> pathsFor(Source source, String dk) {
-        return SbpMemo.of(paths, source.id() + "|" + dk, () -> findPaths(source, dk));
-    }
-
-    private List<Path> findPaths(Source source, String dk) {
-        List<Path> out = new ArrayList<>();
-        if (text(dk)) {
-            for (Column column : source.columns()) {
-                if (dk.equals(textKey(column))) {
-                    out.add(new Path(column.letters(), column.letters(), List.of(), null, head(column), true, null));
-                }
-            }
-            return List.copyOf(out);
-        }
-        Dim dim = parse(dk);
-        if (book(dk) == null) {
-            return List.of();
-        }
-        for (Column column : source.columns()) {
-            Target target = Target.of(column.role());
-            Book first = target == null ? null : books.book(target.bookId());
-            if (target == null || first == null) {
-                continue;
-            }
-            if (first.id() == dim.bookId() && target.roleId() == dim.roleId()) {
-                out.add(new Path(column.letters(), column.letters(), List.of(), null, head(column), false, null));
-            }
-            for (Link link : column.linksOrNone()) {
-                if (link.bookId() != dim.bookId() || link.roleId() != dim.roleId()) {
-                    continue;
-                }
-                List<Hop> hops = hops(first, link.hops());
-                if (hops != null && !hops.isEmpty() && end(hops) == dim.bookId()) {
-                    out.add(new Path(
-                            column.letters() + ">" + String.join(">", link.hops()),
-                            column.letters(),
-                            hops,
-                            null,
-                            head(column) + linkWords(hops),
-                            false,
-                            null));
-                }
-            }
-        }
-        String whole = dim.roleId() == 0 ? source.constKeys().get(dk) : null;
-        if (whole != null) {
-            out.add(new Path(PATH_CONST, null, List.of(), whole, "", false, null));
-        }
-        return List.copyOf(out);
-    }
-
-    private static String head(Column column) {
-        return column.letters() + " " + QUOTE_OPEN + column.name() + QUOTE_CLOSE;
-    }
-
-    /** The links of a way in words: every book on the way, then the link column the way ends with. */
-    private String linkWords(List<Hop> hops) {
-        StringBuilder words = new StringBuilder();
-        String last = "";
-        for (Hop hop : hops) {
-            Book book = books.book(hop.bookId());
-            words.append(' ')
-                    .append(ARROW)
-                    .append(' ')
-                    .append(QUOTE_OPEN)
-                    .append(book == null ? "?" : book.name())
-                    .append(QUOTE_CLOSE);
-            BookCol col = book == null ? null : col(book, hop.colKey());
-            last = col == null ? "?" : col.name();
-        }
-        return words.append(' ').append(ARROW).append(' ').append(last).toString();
+        return SbpMemo.of(paths, source.id() + "|" + dk, () -> finder.findPaths(source, dk));
     }
 
     /** The steps of a way from a book by the keys of link columns; null — a column of the way is gone. */
@@ -300,7 +146,7 @@ final class SbpDims {
         List<Hop> hops = new ArrayList<>();
         Book at = from;
         for (String colKey : colKeys) {
-            BookCol col = col(at, colKey);
+            BookCol col = SbpDimPaths.col(at, colKey);
             Long target = col == null ? null : col.target();
             Book next = col == null || col.kind() != Kind.REF || target == null ? null : books.book(target);
             if (next == null) {
@@ -310,24 +156,6 @@ final class SbpDims {
             at = next;
         }
         return hops;
-    }
-
-    /** The book a way of at least one step ends at. */
-    private long end(List<Hop> hops) {
-        Hop last = hops.getLast();
-        Book book = books.book(last.bookId());
-        BookCol col = book == null ? null : col(book, last.colKey());
-        Long target = col == null ? null : col.target();
-        return target == null ? 0 : target;
-    }
-
-    private static @Nullable BookCol col(Book book, String colKey) {
-        for (BookCol col : book.cols()) {
-            if (col.key().equals(colKey)) {
-                return col;
-            }
-        }
-        return null;
     }
 
     /**
@@ -354,9 +182,9 @@ final class SbpDims {
             Map<Long, Set<Long>> byBook = new HashMap<>();
             Set<String> texts = new LinkedHashSet<>();
             for (Source source : sources) {
-                source.constKeys().keySet().forEach(dk -> note(byBook, parse(dk)));
+                source.constKeys().keySet().forEach(dk -> note(byBook, SbpDimKeys.parse(dk)));
                 for (Column column : source.columns()) {
-                    String text = textKey(column);
+                    String text = SbpDimKeys.textKey(column);
                     if (text != null) {
                         texts.add(text);
                     }
@@ -371,7 +199,7 @@ final class SbpDims {
             List<String> found = new ArrayList<>();
             for (Book book : books.all()) {
                 for (long roleId : byBook.getOrDefault(book.id(), Set.of())) {
-                    String dk = key(book.id(), roleId);
+                    String dk = SbpDimKeys.key(book.id(), roleId);
                     if (sources.stream()
                             .anyMatch(source -> !pathsFor(source, dk).isEmpty())) {
                         found.add(dk);
@@ -397,62 +225,12 @@ final class SbpDims {
      */
     Resolved resolve(FileRow row, Info info, Path path, Book target) {
         for (Path at = path; at != null; at = at.next()) {
-            Resolved one = resolveOne(row, info, at, target);
+            Resolved one = finder.resolveOne(row, info, at, target);
             if (!one.empty()) {
                 return one;
             }
         }
         return Resolved.EMPTY;
-    }
-
-    private Resolved resolveOne(FileRow row, Info info, Path path, Book target) {
-        String code;
-        String whole = path.constCode();
-        if (whole != null) {
-            code = whole;
-        } else if (path.text()) {
-            Integer at = info.columnAt.get(path.letter());
-            String value = at == null ? null : row.raw[at];
-            String shown = value == null ? "" : SbpReportBridge.trim(value);
-            return shown.isEmpty() ? Resolved.EMPTY : Resolved.found(shown);
-        } else {
-            Integer at = info.keyAt.get(path.letter());
-            Key key = at == null ? null : row.keys[at];
-            if (key == null || key.empty) {
-                String spare = info.fallbacks.get(path.letter());
-                Integer spareAt = spare == null ? null : info.columnAt.get(spare);
-                String value = spareAt == null ? null : row.raw[spareAt];
-                if (value == null) {
-                    return Resolved.EMPTY;
-                }
-                Book from = key != null && key.refId != null ? books.book(key.refId) : null;
-                Book searched = from == null ? target : from;
-                Hit hit = SbpReportBridge.lookup(books, searched, value, By.ANY);
-                if (hit == null) {
-                    return Resolved.lost(value);
-                }
-                code = hit.code();
-            } else {
-                String kept = key.code == null ? "" : key.code;
-                if (!key.found) {
-                    return Resolved.lost(kept);
-                }
-                code = kept;
-            }
-        }
-        for (Hop hop : path.hops()) {
-            Book book = books.book(hop.bookId());
-            BookRow bookRow = book == null ? null : SbpReportBridge.row(books, book, code);
-            if (bookRow == null) {
-                return Resolved.lost(code);
-            }
-            String next = bookRow.vals().get(hop.colKey());
-            if (next == null || SbpReportBridge.trim(next).isEmpty()) {
-                return Resolved.EMPTY;
-            }
-            code = next;
-        }
-        return SbpReportBridge.row(books, target, code) == null ? Resolved.lost(code) : Resolved.found(code);
     }
 
     /**
@@ -466,7 +244,7 @@ final class SbpDims {
         if (fromDk.equals(toDk)) {
             return List.of();
         }
-        if (text(fromDk) || text(toDk)) {
+        if (SbpDimKeys.text(fromDk) || SbpDimKeys.text(toDk)) {
             return null;
         }
         for (Source source : sources) {

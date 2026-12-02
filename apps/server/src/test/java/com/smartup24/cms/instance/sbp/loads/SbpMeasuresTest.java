@@ -3,8 +3,8 @@ package com.smartup24.cms.instance.sbp.loads;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Col;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Col;
 import com.smartup24.cms.instance.sbp.loads.SbpMeasures.Known;
 import com.smartup24.cms.instance.sbp.loads.SbpMeasures.MeasureLine;
 import java.util.List;
@@ -77,29 +77,29 @@ class SbpMeasuresTest {
         List<Known> offered =
                 List.of(new Known("Режа", false), new Known("хажм", false), new Known("TEST битим", true));
 
-        SbpLoadColumnsService.setMeasure(cols.get(0), " режа ", cols, offered);
+        SbpColumnEdits.setMeasure(cols.get(0), " режа ", cols, offered);
         assertThat(cols).extracting(col -> col.measure).containsExactly("Режа", "Режа", null, null, null);
 
-        SbpLoadColumnsService.setMeasure(cols.get(1), "", cols, offered);
+        SbpColumnEdits.setMeasure(cols.get(1), "", cols, offered);
         assertThat(cols).extracting(col -> col.measure).containsOnlyNulls();
 
-        SbpLoadColumnsService.setMeasure(cols.get(0), "хажм", cols, offered);
-        SbpLoadColumnsService.setMeasure(cols.get(2), "хажм", cols, offered);
+        SbpColumnEdits.setMeasure(cols.get(0), "хажм", cols, offered);
+        SbpColumnEdits.setMeasure(cols.get(2), "хажм", cols, offered);
         assertThat(cols)
                 .as("a measure chosen for the column whose header names it is the measure of the header")
                 .extracting(col -> col.measure)
                 .containsExactly("хажм", "хажм", null, null, null);
 
-        assertThatThrownBy(() -> SbpLoadColumnsService.setMeasure(cols.get(0), "нет такого", cols, offered))
+        assertThatThrownBy(() -> SbpColumnEdits.setMeasure(cols.get(0), "нет такого", cols, offered))
                 .as("a measure no file has")
                 .isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> SbpLoadColumnsService.setMeasure(cols.get(0), "TEST битим", cols, offered))
+        assertThatThrownBy(() -> SbpColumnEdits.setMeasure(cols.get(0), "TEST битим", cols, offered))
                 .as("a count of documents is not a measure of a column of numbers")
                 .isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> SbpLoadColumnsService.setMeasure(cols.get(4), "Режа", cols, offered))
+        assertThatThrownBy(() -> SbpColumnEdits.setMeasure(cols.get(4), "Режа", cols, offered))
                 .as("a text column counts in no measure")
                 .isInstanceOf(RuntimeException.class);
-        SbpLoadColumnsService.setMeasure(cols.get(3), "TEST битим", cols, offered);
+        SbpColumnEdits.setMeasure(cols.get(3), "TEST битим", cols, offered);
         assertThat(cols.get(3).measure).isEqualTo("TEST битим");
     }
 

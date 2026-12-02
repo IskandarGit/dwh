@@ -2,26 +2,31 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
-import com.smartup24.cms.instance.common.web.Revisioned;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.BookRef;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.CardView;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.ColumnLine;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.Hint;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.Item;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.KeyOption;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.KeyOptions;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.KeyView;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.Origin;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Above;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnsViews.MeasuresView;
 import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.MeasuresView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.StoredCounts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
-import com.smartup24.cms.instance.sbp.loads.SbpMeasures.Known;
-import com.smartup24.cms.instance.sbp.loads.SbpMeasures.MeasureLine;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -74,90 +79,6 @@ public class SbpLoadCardService {
         this.apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /**
-     * What the whole file belongs to in one book.
-     *
-     * @param name the full name of the row; empty — the book has no row with this code any more
-     * @param auto where the program found the key; null — a person set it
-     */
-    public record KeyView(
-            long bookId,
-            String bookName,
-            String code,
-            String name,
-            @Nullable List<String> auto) {}
-
-    /** The load a file is brought for. */
-    public record Origin(
-            long id, String kind, String fileName, @Nullable String sheet) {}
-
-    /**
-     * A load in the list.
-     *
-     * @param counts the counts of its rows; null — the rows are not loaded yet
-     * @param periodName the name of the date column the period comes from; null — it comes from elsewhere
-     * @param formLoads how many loads its form has
-     */
-    public record Item(
-            Load load,
-            @Nullable Counts counts,
-            List<KeyView> keys,
-            @Nullable Origin origin,
-            @Nullable String periodName,
-            int formLoads) {}
-
-    /** A loaded column on the card: the book and the role of a link in words. */
-    public record ColumnLine(
-            String letters,
-            String name,
-            String role,
-            @Nullable String bookName,
-            @Nullable String roleName) {}
-
-    /** The rows of a book that fit the load, while it has no key in that book. */
-    public record Hint(long bookId, String bookName, List<Candidate> candidates) {}
-
-    public record BookRef(long id, String name) {}
-
-    /** A row of a book to choose as a key. */
-    public record KeyOption(String code, String name) {}
-
-    /**
-     * The rows of a book to choose a key from.
-     *
-     * @param more the book has more rows than are offered here
-     */
-    public record KeyOptions(List<KeyOption> rows, boolean more) {}
-
-    /**
-     * The card of a loaded load.
-     *
-     * @param revision the revision of the load: a change of a key names it
-     * @param hints the books a row of which fits the load: one row — the program will set it itself once a report
-     *     asks for the book; two and more — a person chooses
-     * @param books the books a key may be set in
-     * @param measures the measures of the load, in the order of its columns
-     * @param measureOptions the measures a column may count in: the ones the other loaded files have and the
-     *     ones the header of this load names
-     */
-    public record CardView(
-            long loadId,
-            long revision,
-            String fileName,
-            @Nullable String sheet,
-            @Nullable Instant loadedAt,
-            @Nullable String headerFirstCell,
-            @Nullable Integer headerLastRow,
-            List<ColumnLine> columns,
-            List<KeyView> keys,
-            List<Hint> hints,
-            List<BookRef> books,
-            @Nullable Origin origin,
-            int formLoads,
-            List<MeasureLine> measures,
-            List<Known> measureOptions)
-            implements Revisioned {}
-
     public KeysetPage<Item> page(@Nullable Integer limit, @Nullable String cursor) {
         KeysetPage<Load> page = files.page(limit, cursor);
         List<Long> ids = new ArrayList<>();
@@ -190,7 +111,7 @@ public class SbpLoadCardService {
     }
 
     /** The load the file of this load is brought for; null — for none, or it is gone. */
-    public @Nullable Origin origin(SbpLoadService.LoadView view) {
+    public @Nullable Origin origin(SbpLoadParts.LoadView view) {
         return origin(view.load());
     }
 
@@ -277,7 +198,7 @@ public class SbpLoadCardService {
             if (options.size() == KEY_OPTIONS) {
                 break;
             }
-            options.add(new KeyOption(row.code(), SbpBooks.fullName(book, row)));
+            options.add(new KeyOption(row.code(), SbpBookNames.fullName(book, row)));
         }
         return new KeyOptions(options, book.rows().size() > options.size());
     }
@@ -360,7 +281,7 @@ public class SbpLoadCardService {
             }
             BookRow row = books.row(book, code);
             views.add(new KeyView(
-                    book.id(), book.name(), code, row == null ? "" : SbpBooks.fullName(book, row), key.auto()));
+                    book.id(), book.name(), code, row == null ? "" : SbpBookNames.fullName(book, row), key.auto()));
         }
         return views;
     }

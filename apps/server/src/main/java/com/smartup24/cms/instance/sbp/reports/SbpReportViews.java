@@ -1,8 +1,8 @@
 package com.smartup24.cms.instance.sbp.reports;
 
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Col;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainPart;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Line;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Col;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.ExplainPart;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Line;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;

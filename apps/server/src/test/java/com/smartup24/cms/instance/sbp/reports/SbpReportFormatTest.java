@@ -3,15 +3,15 @@ package com.smartup24.cms.instance.sbp.reports;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Col;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Paint;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Paint;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFormats.Preset;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadCell;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadType;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.Row;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLookTest.Form;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Col;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Value;
 import com.smartup24.cms.instance.sbp.reports.SbpXlsxSheet.Cell;
@@ -263,7 +263,7 @@ class SbpReportFormatTest {
                 Map.of(keys.getFirst(), fill("#333333")),
                 Map.of(firstCut, fill("#444444")),
                 Map.of());
-        SbpReportLook look = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, format);
+        SbpReportLook look = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS, format);
         Row grand = look.rows().getFirst();
         Row plain = look.rows().get(1);
         int sub = firstWhere(look.cols(), Col::sub);
@@ -282,7 +282,7 @@ class SbpReportFormatTest {
         assertThat(look.cellPaint(grand, total, 0).bold()).isTrue();
         // The row itself stands over everything; a fill that says "none" takes the fill away.
         Format own = with(parts, format.kinds(), format.measures(), format.groups(), Map.of(plain.key(), fill("")));
-        SbpReportLook owned = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, own);
+        SbpReportLook owned = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS, own);
         assertThat(owned.cellPaint(owned.rows().get(1), sub, 0).fillHex()).isNull();
         assertThat(owned.cellPaint(owned.rows().get(2), sub, 0).fill()).isEqualTo("#555555");
         assertThat(owned.labelPaint(owned.rows().get(1)).fillHex()).isNull();
@@ -295,7 +295,7 @@ class SbpReportFormatTest {
     void theRowsOfWhatIsNotInABookStandOverSubtotals() {
         Form form = form("miss");
         Result result = SbpReportLookTest.build(form);
-        SbpReportLook std = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS);
+        SbpReportLook std = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS);
         Row missGroup = std.rows().stream()
                 .filter(row -> row.miss() && row.kind().equals(SbpReportLook.ROW_GROUP))
                 .findFirst()
@@ -314,7 +314,7 @@ class SbpReportFormatTest {
                 Map.of(),
                 Map.of(),
                 Map.of(missGroup.key(), new Paint("#FFF2CC", "#1F4E79", false, false, null, null)));
-        SbpReportLook owned = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, own);
+        SbpReportLook owned = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS, own);
         Row same = owned.rows().get(std.rows().indexOf(missGroup));
         assertThat(owned.cellPaint(same, 0, 0)).isEqualTo(new Paint("#FFF2CC", "#1F4E79", false, false, null, null));
         assertThat(owned.labelPaint(same)).isEqualTo(new Paint("#FFF2CC", "#1F4E79", false, false, null, null));
@@ -326,7 +326,7 @@ class SbpReportFormatTest {
         Form form = form("aggs");
         Result result = SbpReportLookTest.build(form);
         List<String> keys = SbpReportFormat.valueKeys(form.spec().values());
-        SbpReportLook std = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS);
+        SbpReportLook std = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS);
         int number = firstKind(std, "num");
         int count = firstKind(std, "cnt");
         int percent = firstKind(std, "pct");
@@ -342,7 +342,7 @@ class SbpReportFormatTest {
                         Map.of(),
                         Map.of()),
                 "1");
-        SbpReportLook look = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, format);
+        SbpReportLook look = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS, format);
         assertThat(look.decimals(number)).as("the value itself").isEqualTo(2);
         assertThat(look.decimals(percent)).as("the value over its kind").isEqualTo(2);
         assertThat(look.decimals(count)).as("the kind").isEqualTo(1);
@@ -355,13 +355,14 @@ class SbpReportFormatTest {
                 .as("a number: the setting of the whole report")
                 .isEqualTo(1);
 
-        SbpReportLook asIs = SbpReportService.look(
+        SbpReportLook asIs = SbpSavedReportViews.look(
                 result, form.spec(), SbpReportLookTest.TEXTS, scalar(SbpReportFormats.standard(), "asis"));
         assertThat(asIs.decimals(number)).isEqualTo(SbpReportLook.AS_IS);
         assertThat(asIs.decimals(count)).isZero();
-        assertThat(SbpReportLook.numberText(12.5, "num", SbpReportLook.AS_IS)).isEqualTo("12.5");
-        assertThat(SbpReportLook.numberText(1234.0, "num", SbpReportLook.AS_IS)).isEqualTo("1 234");
-        assertThat(SbpReportLook.numberText(7.129, "pct", SbpReportLook.AS_IS)).isEqualTo("7.13 %");
+        assertThat(SbpReportSizes.numberText(12.5, "num", SbpReportLook.AS_IS)).isEqualTo("12.5");
+        assertThat(SbpReportSizes.numberText(1234.0, "num", SbpReportLook.AS_IS))
+                .isEqualTo("1 234");
+        assertThat(SbpReportSizes.numberText(7.129, "pct", SbpReportLook.AS_IS)).isEqualTo("7.13 %");
         assertThat(SbpReportExcel.numberFormat(false, SbpReportLook.AS_IS, true))
                 .isEqualTo("#,##0.##;[Red]-#,##0.##");
         assertThat(SbpReportExcel.numberFormat(true, SbpReportLook.AS_IS, true)).isEqualTo("0.##%");
@@ -477,10 +478,10 @@ class SbpReportFormatTest {
         for (Form form : SbpReportLookTest.forms()) {
             Result result = SbpReportLookTest.build(form);
             byte[] plain = SbpReportExcel.write(
-                    result, SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS), "TEST", "TEST");
+                    result, SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS), "TEST", "TEST");
             byte[] same = SbpReportExcel.write(
                     result,
-                    SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, handed),
+                    SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS, handed),
                     "TEST",
                     "TEST");
             Path one = folder.resolve("plain-" + form.id() + ".xlsx");
@@ -593,7 +594,9 @@ class SbpReportFormatTest {
             }
 
             // The rows.
-            assertThat(xlsx.frozenCols()).as(what + "labels in place").isEqualTo(look.frozenLabels());
+            assertThat(xlsx.frozenCols())
+                    .as(what + "labels in place")
+                    .isEqualTo(look.sizes().frozenLabels());
             int kept = bodyTop() + (Boolean.FALSE.equals(format.stickyTotal()) ? 0 : 1);
             assertThat(xlsx.frozenRows()).as(what + "head in place").isEqualTo(kept);
             boolean wrapLabels = Boolean.TRUE.equals(format.wrapLabels());
@@ -958,7 +961,7 @@ class SbpReportFormatTest {
      */
     private static Format changed(Form form) {
         Result result = SbpReportLookTest.build(form);
-        SbpReportLook std = SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS);
+        SbpReportLook std = SbpSavedReportViews.look(result, form.spec(), SbpReportLookTest.TEXTS);
         List<String> keys = SbpReportFormat.valueKeys(form.spec().values());
         Map<String, Paint> parts = new LinkedHashMap<>();
         parts.put("title", new Paint(null, "#1F4E79", true, true, null, null));
@@ -1039,13 +1042,13 @@ class SbpReportFormatTest {
     private static Sheet write(Form form, String name, Format format) throws Exception {
         Result result = SbpReportLookTest.build(form);
         Spec spec = form.spec();
-        SbpReportLook look = SbpReportService.look(result, spec, SbpReportLookTest.TEXTS, format);
+        SbpReportLook look = SbpSavedReportViews.look(result, spec, SbpReportLookTest.TEXTS, format);
         String out = System.getProperty("sbp.format.out");
         Path dir = out == null ? folder : Files.createDirectories(Path.of(out));
         Path file = dir.resolve("TEST-" + name + "-" + form.id() + ".xlsx");
         Files.write(file, SbpReportExcel.write(result, look, "TEST " + form.id(), "TEST"));
         if (out != null) {
-            int[] widths = look.columnWidths();
+            int[] widths = look.sizes().columnWidths();
             Map<String, Object> described = new LinkedHashMap<>();
             described.put("title", "TEST " + form.id());
             described.put("sub", result.periodLine());
@@ -1061,11 +1064,13 @@ class SbpReportFormatTest {
             described.put("lines", result.lines());
             described.put("tableCols", result.cols());
             described.put("widths", widths);
-            described.put("headHeights", look.headHeights(widths));
+            described.put("headHeights", look.sizes().headHeights(widths));
             described.put(
                     "rowHeights",
-                    look.rows().stream().map(row -> look.rowHeight(row, widths)).toList());
-            described.put("frozen", look.frozenLabels());
+                    look.rows().stream()
+                            .map(row -> look.sizes().rowHeight(row, widths))
+                            .toList());
+            described.put("frozen", look.sizes().frozenLabels());
             Files.writeString(
                     dir.resolve("TEST-" + name + "-" + form.id() + ".json"),
                     JsonMapper.shared().writeValueAsString(described));

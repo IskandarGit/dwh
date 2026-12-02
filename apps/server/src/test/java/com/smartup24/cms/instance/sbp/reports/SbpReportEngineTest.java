@@ -3,23 +3,23 @@ package com.smartup24.cms.instance.sbp.reports;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainPart;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Line;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Use;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Snapshot;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Left;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Loaded;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.ExplainPart;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Line;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Use;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Filter;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Level;
@@ -929,7 +929,7 @@ class SbpReportEngineTest {
                 read.rows());
         Loaded texted = SbpReportFixtures.load(
                 FACT, "TEST факт.xlsx", "Факт", header, marked, when, FACT, "B", List.of(), books);
-        String dim = SbpDims.textKey(texted.source().columns().stream()
+        String dim = SbpDimKeys.textKey(texted.source().columns().stream()
                 .filter(column -> column.letters().equals("D"))
                 .findFirst()
                 .orElseThrow());
@@ -978,7 +978,7 @@ class SbpReportEngineTest {
     void excel() throws Exception {
         Spec spec = spec(List.of(level(DIM_BRANCH)), List.of(period()), List.of(measure(PLAN_MEASURE)), List.of());
         Result result = build(List.of(plan), spec);
-        SbpReportLook look = SbpReportService.look(result, SbpReportSpec.clean(spec), TEXTS);
+        SbpReportLook look = SbpSavedReportViews.look(result, SbpReportSpec.clean(spec), TEXTS);
         byte[] file = SbpReportExcel.write(result, look, "TEST свод", "Свод");
 
         Path saved = folder.resolve("TEST свод.xlsx");

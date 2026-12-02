@@ -1,8 +1,8 @@
 package com.smartup24.cms.instance.sbp.loads;
 
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Col;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Formula;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Col;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Formula;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -134,7 +133,7 @@ final class SbpCalc {
     private record Base(List<Col> group, int minPrefix, boolean strict) {}
 
     /** The groups a column may be the sum of, in the order they are tried. */
-    private final class Groups {
+    final class Groups {
         final List<List<Col>> list = new ArrayList<>();
         final Set<String> seen = new HashSet<>();
         final Set<String> strict = new HashSet<>();
@@ -186,7 +185,7 @@ final class SbpCalc {
         Groups groups = new Groups();
 
         // The same lowest floor under another top floor: "Total / Plan" = ".. / January / Plan" + ...
-        groupBy(others, col -> {
+        SbpCalcGroups.groupBy(others, col -> {
                     String colTop = top(col);
                     boolean fits =
                             colTop != null && !colTop.equals(targetTop) && Objects.equals(last(col), targetBottom);
@@ -194,24 +193,24 @@ final class SbpCalc {
                 })
                 .forEach(group -> groups.pushBase(group, 2, false));
         // The whole block under another top floor.
-        groupBy(others, col -> {
+        SbpCalcGroups.groupBy(others, col -> {
                     String colTop = top(col);
                     return colTop != null && !colTop.equals(targetTop) ? colTop : null;
                 })
                 .forEach(group -> groups.pushBase(group, 2, false));
         // An unbroken run of columns with one parent path.
-        for (List<Col> group : groupBy(
+        for (List<Col> group : SbpCalcGroups.groupBy(
                 others, col -> floors(col).size() >= 2 && !parent(col).equals(targetParent) ? parent(col) : null)) {
-            groups.pushEach(runs(group));
+            groups.pushEach(SbpCalcGroups.runs(group));
         }
         // Every column with the same lowest floor.
-        groups.pushEach(groupBy(others, col -> {
+        groups.pushEach(SbpCalcGroups.groupBy(others, col -> {
             boolean same = Objects.equals(last(col), targetBottom)
                     && !String.join(FLOOR_GLUE, floors(col)).equals(targetName);
             return same ? "" : null;
         }));
         // Unbroken runs of number columns: a header of one row.
-        List<List<Col>> runs = runs(others);
+        List<List<Col>> runs = SbpCalcGroups.runs(others);
         groups.pushEach(runs);
         // A run next to the column: on the right its beginnings (a quarter is three months), on the left its ends.
         for (List<Col> run : runs) {
@@ -379,34 +378,5 @@ final class SbpCalc {
             return new Formula("ratio", List.of(), a.letters, b.letters, true, okPercent, rows);
         }
         return null;
-    }
-
-    /** Groups in the order their first column is met; a column whose key is null goes nowhere. */
-    private static List<List<Col>> groupBy(List<Col> cols, Function<Col, @Nullable String> key) {
-        Map<String, List<Col>> groups = new LinkedHashMap<>();
-        for (Col col : cols) {
-            String group = key.apply(col);
-            if (group != null) {
-                groups.computeIfAbsent(group, name -> new ArrayList<>()).add(col);
-            }
-        }
-        return new ArrayList<>(groups.values());
-    }
-
-    /** The columns split into unbroken runs, left to right. */
-    private static List<List<Col>> runs(List<Col> cols) {
-        List<Col> sorted = new ArrayList<>(cols);
-        sorted.sort(Comparator.comparingInt(col -> col.j));
-        List<List<Col>> runs = new ArrayList<>();
-        for (Col col : sorted) {
-            if (!runs.isEmpty() && runs.getLast().getLast().j == col.j - 1) {
-                runs.getLast().add(col);
-            } else {
-                List<Col> run = new ArrayList<>();
-                run.add(col);
-                runs.add(run);
-            }
-        }
-        return runs;
     }
 }

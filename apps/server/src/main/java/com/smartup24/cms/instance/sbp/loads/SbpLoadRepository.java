@@ -1,8 +1,8 @@
 package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Above;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Cut;
 import java.sql.ResultSet;

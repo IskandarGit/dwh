@@ -2,13 +2,13 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Period;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.PeriodOption;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Reject;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Result;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Row;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Why;

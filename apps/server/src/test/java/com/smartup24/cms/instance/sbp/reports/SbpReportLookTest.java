@@ -3,23 +3,23 @@ package com.smartup24.cms.instance.sbp.reports;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Col;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Line;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Left;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Loaded;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadCell;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadType;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.Row;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Col;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Line;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Filter;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Level;
@@ -614,7 +614,7 @@ class SbpReportLookTest {
         assertThat(SbpReportBuilder.kindOf(new Value("measure", "Шартнома", "uniq", 1, null, null, null, null)))
                 .as("a count of different values is a count")
                 .isEqualTo("cnt");
-        SbpReportBuilder.Span span = new SbpReportBuilder.Span();
+        SbpReportParts.Span span = new SbpReportParts.Span();
         assertThat(span.first()).isNull();
         span.take(new SbpLenta.Period(2026, 0, 0));
         span.take(new SbpLenta.Period(2025, 0, 0));
@@ -732,23 +732,23 @@ class SbpReportLookTest {
             decimals.add(aggs.decimals(vi));
         }
         assertThat(decimals).containsExactly(0, 0, 2, 2, 0, 2, 2, 2, 0, 1, 2);
-        assertThat(SbpReportLook.numberText(49.525, "num", 2))
+        assertThat(SbpReportSizes.numberText(49.525, "num", 2))
                 .as("a half goes up, as Excel shows it")
                 .isEqualTo("49.53");
-        assertThat(SbpReportLook.numberText(-49.525, "num", 2)).isEqualTo("-49.53");
-        assertThat(SbpReportLook.numberText(1234567.4, "num", 0)).isEqualTo("1 234 567");
-        assertThat(SbpReportLook.numberText(97.25, "pct", 1)).isEqualTo("97.3 %");
-        assertThat(SbpReportLook.numberText(null, "num", 2)).isEmpty();
+        assertThat(SbpReportSizes.numberText(-49.525, "num", 2)).isEqualTo("-49.53");
+        assertThat(SbpReportSizes.numberText(1234567.4, "num", 0)).isEqualTo("1 234 567");
+        assertThat(SbpReportSizes.numberText(97.25, "pct", 1)).isEqualTo("97.3 %");
+        assertThat(SbpReportSizes.numberText(null, "num", 2)).isEmpty();
 
         SbpReportLook twenty = look("twenty");
-        int[] widths = twenty.columnWidths();
+        int[] widths = twenty.sizes().columnWidths();
         assertThat(widths).hasSize(21);
         for (int vi = 0; vi < twenty.valueCount(); vi++) {
             double longest = 0;
             for (Row row : twenty.rows()) {
                 String text =
-                        SbpReportLook.numberText(row.cells().getFirst().get(vi), twenty.kind(vi), twenty.decimals(vi));
-                longest = Math.max(longest, SbpReportLook.textWidth(text, true));
+                        SbpReportSizes.numberText(row.cells().getFirst().get(vi), twenty.kind(vi), twenty.decimals(vi));
+                longest = Math.max(longest, SbpReportSizes.textWidth(text, true));
             }
             assertThat((double) widths[1 + vi])
                     .as("no number of a column is cut")
@@ -763,7 +763,7 @@ class SbpReportLookTest {
         String out = System.getProperty("sbp.look.out");
         for (Form form : forms()) {
             Result result = build(form);
-            SbpReportLook look = SbpReportService.look(result, form.spec(), TEXTS);
+            SbpReportLook look = SbpSavedReportViews.look(result, form.spec(), TEXTS);
             Path file = (out == null ? folder : Files.createDirectories(Path.of(out)))
                     .resolve("TEST-" + form.id() + ".xlsx");
             Files.write(file, SbpReportExcel.write(result, look, "TEST " + form.id(), "Свод"));
@@ -777,7 +777,7 @@ class SbpReportLookTest {
                     .contains(result.periodLine());
             assertThat(sheet)
                     .as(form.id() + ": the head, the total and the labels stay in place")
-                    .contains("xSplit=\"" + look.frozenLabels() + "\"")
+                    .contains("xSplit=\"" + look.sizes().frozenLabels() + "\"")
                     .contains("ySplit=\"" + (bodyTop + 1) + "\"");
             assertThat(sheet).as(form.id()).contains("showGridLines=\"false\"");
             assertThat(sheet)
@@ -1025,7 +1025,7 @@ class SbpReportLookTest {
     private static SbpReportLook look(String id) {
         Form form =
                 forms().stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
-        return SbpReportService.look(build(form), form.spec(), TEXTS);
+        return SbpSavedReportViews.look(build(form), form.spec(), TEXTS);
     }
 
     private static String pad(int month) {

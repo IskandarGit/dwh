@@ -9,22 +9,20 @@ import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.md.service.MdI18nService;
 import com.smartup24.cms.instance.md.service.MdRoleService;
 import com.smartup24.cms.instance.md.service.MdUserService;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainPart;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Snapshot;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.ExplainPart;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
 import com.smartup24.cms.instance.sbp.reports.SbpReportRepository.Stored;
-import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.ExplainView;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.ScreenView;
+import com.smartup24.cms.instance.sbp.reports.SbpSavedReportViews.Download;
+import com.smartup24.cms.instance.sbp.reports.SbpSavedReportViews.ReportItem;
+import com.smartup24.cms.instance.sbp.reports.SbpSavedReportViews.ReportView;
+import com.smartup24.cms.instance.sbp.reports.SbpSavedReportViews.Sharing;
 import com.smartup24.cms.platform.api.actor.AuditActor;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,7 +52,7 @@ public class SbpReportService {
 
     private static final int KEPT_RESULTS = 32;
     private static final int KEPT_FORMATS = 64;
-    private static final int TOKEN_CHARS = 32;
+    static final int TOKEN_CHARS = 32;
     private static final String XLSX_TAIL = ".xlsx";
 
     private final SbpReportDataService data;
@@ -118,36 +116,6 @@ public class SbpReportService {
             SbpReportBuilder builder,
             Result result) {}
 
-    /**
-     * A saved report in a list.
-     *
-     * @param mine the reader owns it
-     * @param shared it is shared with at least one role
-     */
-    public record ReportItem(
-            long id, String name, boolean mine, boolean shared, String ownerName, Instant modifiedAt) {}
-
-    /**
-     * A saved report with its layout.
-     *
-     * @param format what the report changes over the format of the organization; empty — nothing
-     */
-    public record ReportView(
-            long id,
-            String name,
-            Spec spec,
-            Format format,
-            boolean mine,
-            boolean shared,
-            String ownerName,
-            long revision) {}
-
-    /** The roles a report is shared with, at a revision of the report. */
-    public record Sharing(long revision, List<Long> roleIds) {}
-
-    /** A file to hand to the browser. */
-    public record Download(String fileName, byte[] content) {}
-
     /** Everything the screen shows for a report as it is laid out. */
     public ScreenView screen(@Nullable Spec spec, @Nullable String lang) {
         Counted report = count(spec, lang);
@@ -200,10 +168,10 @@ public class SbpReportService {
         String named = name == null ? "" : name.strip();
         byte[] content = SbpReportExcel.write(
                 report.result(),
-                look(report.result(), report.spec(), texts, inForce),
+                SbpSavedReportViews.look(report.result(), report.spec(), texts, inForce),
                 named.isEmpty() ? texts.of("ui.untitled") : named,
                 texts.of("excel.sheet"));
-        String title = fileName(named);
+        String title = SbpSavedReportViews.fileName(named);
         return new Download((title.isEmpty() ? texts.of("excel.file") : title) + XLSX_TAIL, content);
     }
 
@@ -213,45 +181,19 @@ public class SbpReportService {
      */
     public String keepFormat(@Nullable Format format) {
         Format whole = SbpReportFormats.whole(SbpReportFormat.clean(format));
-        String token = token(mapper.writeValueAsString(whole));
+        String token = SbpSavedReportViews.token(mapper.writeValueAsString(whole));
         synchronized (handed) {
             handed.put(token, whole);
         }
         return token;
     }
 
-    /** A counted report laid out in the standard format. */
-    static SbpReportLook look(Result result, Spec spec, SbpReportTexts texts) {
-        return look(result, spec, texts, SbpReportFormats.standard());
-    }
-
-    /**
-     * A counted report laid out in a format.
-     *
-     * @param format the format in force, whole
-     */
-    static SbpReportLook look(Result result, Spec spec, SbpReportTexts texts, Format format) {
-        List<Field> rows = spec.rows();
-        List<Field> cols = spec.cols();
-        return SbpReportLook.of(
-                result,
-                rows == null ? 0 : rows.size(),
-                cols == null ? 0 : cols.size(),
-                !Boolean.FALSE.equals(spec.subRows()),
-                texts.of("total"),
-                format,
-                SbpReportFormat.valueKeys(spec.values()));
-    }
-
-    private static String fileName(String name) {
-        return name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").strip();
-    }
-
     private Counted count(@Nullable Spec asked, @Nullable String lang) {
         Spec spec = SbpReportSpec.clean(asked);
         Snapshot snapshot = data.snapshot();
         String language = lang == null ? "" : lang;
-        String token = token(snapshot.stamp() + "|" + language + "|" + mapper.writeValueAsString(spec));
+        String token =
+                SbpSavedReportViews.token(snapshot.stamp() + "|" + language + "|" + mapper.writeValueAsString(spec));
         synchronized (counted) {
             Counted known = counted.get(token);
             if (known != null) {
@@ -267,17 +209,6 @@ public class SbpReportService {
         return fresh;
     }
 
-    private static String token(String key) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of()
-                    .formatHex(digest.digest(key.getBytes(StandardCharsets.UTF_8)))
-                    .substring(0, TOKEN_CHARS);
-        } catch (NoSuchAlgorithmException missing) {
-            throw new IllegalStateException("SHA-256 is not available", missing);
-        }
-    }
-
     /** The reports a person may open, the newest first: own and shared, or only one of the two. */
     public KeysetPage<ReportItem> page(
             long userId, @Nullable String owner, @Nullable Integer limit, @Nullable String cursor) {
@@ -291,16 +222,17 @@ public class SbpReportService {
             throw SbpReportErrors.ownerInvalid();
         }
         List<Long> held = rolesOf(userId);
-        List<Stored> found = reports.page(userId, held, owner, before(cursor), size + 1);
+        List<Stored> found = reports.page(userId, held, owner, SbpSavedReportViews.before(cursor), size + 1);
         boolean hasMore = found.size() > size;
         List<Stored> items = hasMore ? found.subList(0, size) : found;
         String next = hasMore ? Long.toString(items.getLast().id()) : null;
         return KeysetPage.of(items, next, hasMore, reports.count(userId, held, owner))
-                .map(report -> item(report, userId));
+                .map(report -> SbpSavedReportViews.item(report, userId));
     }
 
     public ReportView get(long id, long userId) {
-        return view(reports.find(id, userId, rolesOf(userId)).orElseThrow(SbpReportErrors::notFound), userId);
+        return SbpSavedReportViews.view(
+                reports.find(id, userId, rolesOf(userId)).orElseThrow(SbpReportErrors::notFound), userId);
     }
 
     /**
@@ -397,41 +329,6 @@ public class SbpReportService {
             throw SbpReportErrors.notOwner();
         }
         return report;
-    }
-
-    private static ReportItem item(Stored report, long userId) {
-        return new ReportItem(
-                report.id(),
-                report.name(),
-                report.ownerId() == userId,
-                report.shared(),
-                report.ownerName(),
-                report.modifiedAt());
-    }
-
-    private static ReportView view(Stored report, long userId) {
-        return new ReportView(
-                report.id(),
-                report.name(),
-                report.spec(),
-                report.format(),
-                report.ownerId() == userId,
-                report.shared(),
-                report.ownerName(),
-                report.revision());
-    }
-
-    private static @Nullable Long before(@Nullable String cursor) {
-        if (cursor == null || cursor.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(cursor.strip());
-        } catch (NumberFormatException notNumber) {
-            RuntimeException error = SbpReportErrors.cursorInvalid();
-            error.addSuppressed(notNumber);
-            throw error;
-        }
     }
 
     private interface Write<T> {

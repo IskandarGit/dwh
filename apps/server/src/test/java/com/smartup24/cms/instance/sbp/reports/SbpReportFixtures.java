@@ -2,10 +2,10 @@ package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.instance.common.xlsx.XlsxLimits;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;

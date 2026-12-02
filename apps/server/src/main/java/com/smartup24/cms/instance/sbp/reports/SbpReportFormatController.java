@@ -5,7 +5,7 @@ import com.smartup24.cms.instance.common.security.SecurityContext;
 import com.smartup24.cms.instance.common.web.AnswersRevision;
 import com.smartup24.cms.instance.common.web.Revisions;
 import com.smartup24.cms.instance.sbp.SbpPref;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFormatService.FormatsView;
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.Objects;

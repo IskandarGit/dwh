@@ -2,15 +2,15 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.By;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Hit;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Formula;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.By;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Hit;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Formula;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.FormulaStat;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Full;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
@@ -177,7 +177,7 @@ class SbpColumnsGuessTest {
     void lookup() {
         SbpBooks books = new SbpBooks(List.of(BANK, BRANCH));
 
-        assertThat(SbpBooks.fullName(BRANCH, BRANCH.rows().getFirst())).isEqualTo("TEST Чилонзор филиали");
+        assertThat(SbpBookNames.fullName(BRANCH, BRANCH.rows().getFirst())).isEqualTo("TEST Чилонзор филиали");
         assertThat(books.lookup(BRANCH, "10", By.CODE)).isEqualTo(new Hit("10", false, false));
         assertThat(books.lookup(BRANCH, "0010", By.CODE)).isEqualTo(new Hit("10", false, false));
         assertThat(books.lookup(BRANCH, "78", By.CODE))
@@ -208,7 +208,7 @@ class SbpColumnsGuessTest {
                 List.of());
         SbpBooks books = new SbpBooks(List.of(BANK, district));
 
-        assertThat(SbpBooks.kinds(district)).extracting(BookCol::key).containsExactly("k");
+        assertThat(SbpBookNames.kinds(district)).extracting(BookCol::key).containsExactly("k");
         assertThat(books.lookup(district, "0302", By.CODE))
                 .as("the own code of the book knows nothing of another kind")
                 .isNull();

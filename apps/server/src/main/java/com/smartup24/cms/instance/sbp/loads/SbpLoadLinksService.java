@@ -1,14 +1,22 @@
 package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
-import com.smartup24.cms.instance.common.web.Revisioned;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.BookLink;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.BookNode;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.ColumnEdit;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.ColumnLine;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.FieldLine;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.LinkEdit;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.LinkLine;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.LinksView;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews.TextLine;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.platform.api.actor.AuditActor;
 import java.util.ArrayList;
@@ -65,82 +73,6 @@ public class SbpLoadLinksService {
         this.actors = actors;
         this.tx = tx;
     }
-
-    /**
-     * A link further on, as the page shows it.
-     *
-     * @param hops the keys of the link columns walked, from the book of the column of the file on
-     * @param name the name of the field the way ends with
-     */
-    public record LinkLine(List<String> hops, String name) {}
-
-    /**
-     * A column of the file that points at a book.
-     *
-     * @param name the name of the column in the file
-     * @param field the name of the field of reports the column is
-     */
-    public record ColumnLine(String letters, String name, long bookId, String field, List<LinkLine> links) {}
-
-    /** A link column of a book: the book it points at. */
-    public record BookLink(String key, String name, long target) {}
-
-    /**
-     * A book the file is tied to, or may be tied to.
-     *
-     * @param fieldName the name of the field the book is when a person gives it no other
-     * @param names the names already given to fields of the book, the one above first
-     * @param links the link columns of the book
-     */
-    public record BookNode(long id, String name, String fieldName, List<String> names, List<BookLink> links) {}
-
-    /**
-     * A text column of the file: a person marks the ones that are fields of reports.
-     *
-     * @param name the name of the column in reports
-     */
-    public record TextLine(String letters, String name, boolean inReports) {}
-
-    /**
-     * A field of reports the file has.
-     *
-     * @param book the name of its book; empty — a text column of the file, a field as it is
-     * @param ways how the file reaches it, in words, in the order a row tries them
-     */
-    public record FieldLine(String name, String book, List<String> ways) {}
-
-    /**
-     * @param revision the revision of the load: a change of the links names it
-     * @param forms how many loaded files of the same form take the links with this one
-     */
-    public record LinksView(
-            long loadId,
-            long revision,
-            String fileName,
-            String sheet,
-            int forms,
-            List<ColumnLine> columns,
-            List<TextLine> texts,
-            List<BookNode> books,
-            List<FieldLine> fields)
-            implements Revisioned {}
-
-    /** A link further on as a person left it. */
-    public record LinkEdit(
-            @Nullable List<String> hops, @Nullable String name) {}
-
-    /**
-     * A column of the file as a person left it on the page.
-     *
-     * @param field the name of the field the column is; null — as it was, empty — as the book is named
-     * @param links the links further on, all of them; null — as they were
-     * @param inReports a text column: whether it is a field of reports; null — as it was
-     */
-    public record ColumnEdit(
-            @Nullable String letters,
-            @Nullable String field,
-            @Nullable List<LinkEdit> links,
-            @Nullable Boolean inReports) {}
 
     public LinksView get(long id) {
         Load load = loaded(id);
@@ -292,118 +224,24 @@ public class SbpLoadLinksService {
                 }
                 hops.add(hop);
             }
-            Book end = end(first, hops, books);
+            Book end = SbpLinkSteps.end(first, hops, books);
             if (end == null || hops.size() > HOPS_MAX || !ways.add(hops)) {
                 throw SbpLoadErrors.columnSettingInvalid(column.letters());
             }
-            if (repeatsOwnStep(first, hops, books)) {
-                throw SbpLoadErrors.linkStepRepeated(column.letters(), wayWords(first, hops, books));
+            if (SbpLinkSteps.repeatsOwnStep(first, hops, books)) {
+                throw SbpLoadErrors.linkStepRepeated(column.letters(), SbpLinkSteps.wayWords(first, hops, books));
             }
             String name = link.name() == null ? "" : SbpSheet.clean(link.name());
             if (name.isEmpty()) {
-                throw SbpLoadErrors.linkNameRequired(column.letters(), wayWords(first, hops, books));
+                throw SbpLoadErrors.linkNameRequired(column.letters(), SbpLinkSteps.wayWords(first, hops, books));
             }
             links.add(new Link(List.copyOf(hops), end.id(), names.id(end.id(), name, column.letters(), actor)));
         }
         // The links stand as the page draws them — by the order of the link columns of the books, a way before the
         // ways that go on from it: of two ways under one name a row takes the upper one first.
-        links.sort((one, other) -> compare(places(first, one.hops(), books), places(first, other.hops(), books)));
+        links.sort((one, other) -> SbpLinkSteps.compare(
+                SbpLinkSteps.places(first, one.hops(), books), SbpLinkSteps.places(first, other.hops(), books)));
         return column.linked(role, links);
-    }
-
-    /** The book a way from a book ends at; null — the way has no step, or a step is no link column of its book. */
-    static @Nullable Book end(Book from, List<String> hops, SbpBooks books) {
-        Book at = from;
-        for (String key : hops) {
-            BookCol col = col(at, key);
-            Long target = col == null || col.kind() != Kind.REF ? null : col.target();
-            Book next = target == null ? null : books.book(target);
-            if (next == null) {
-                return null;
-            }
-            at = next;
-        }
-        return hops.isEmpty() ? null : at;
-    }
-
-    /**
-     * Whether a way walks a link column that leads into its own book more than once. Such a step is taken once in
-     * a way: taken again it only puts the same book under itself, on and on, and a person cannot tell the ways
-     * apart.
-     */
-    static boolean repeatsOwnStep(Book from, List<String> hops, SbpBooks books) {
-        Set<String> own = new HashSet<>();
-        Book at = from;
-        for (String key : hops) {
-            BookCol col = col(at, key);
-            Long target = col == null ? null : col.target();
-            Book next = target == null ? null : books.book(target);
-            if (next == null) {
-                return false;
-            }
-            if (next.id() == at.id() && !own.add(key)) {
-                return true;
-            }
-            at = next;
-        }
-        return false;
-    }
-
-    /** The place of every step of a way among the link columns of its book. */
-    private static List<Integer> places(Book from, List<String> hops, SbpBooks books) {
-        List<Integer> places = new ArrayList<>();
-        Book at = from;
-        for (String key : hops) {
-            BookCol col = col(at, key);
-            places.add(col == null ? Integer.MAX_VALUE : at.cols().indexOf(col));
-            Long target = col == null ? null : col.target();
-            Book next = target == null ? null : books.book(target);
-            if (next == null) {
-                break;
-            }
-            at = next;
-        }
-        return places;
-    }
-
-    private static int compare(List<Integer> one, List<Integer> other) {
-        for (int at = 0; at < Math.min(one.size(), other.size()); at++) {
-            int byPlace = Integer.compare(one.get(at), other.get(at));
-            if (byPlace != 0) {
-                return byPlace;
-            }
-        }
-        return Integer.compare(one.size(), other.size());
-    }
-
-    private static @Nullable BookCol col(Book book, @Nullable String key) {
-        for (BookCol col : book.cols()) {
-            if (col.key().equals(key)) {
-                return col;
-            }
-        }
-        return null;
-    }
-
-    /** A way in words: every book on it and the link column it leaves the book by. */
-    private static String wayWords(Book from, List<String> hops, SbpBooks books) {
-        StringBuilder words = new StringBuilder();
-        Book at = from;
-        for (String key : hops) {
-            BookCol col = col(at, key);
-            words.append(words.isEmpty() ? "" : " → ")
-                    .append('«')
-                    .append(at.name())
-                    .append("» → ")
-                    .append(col == null ? "?" : col.name());
-            Long target = col == null ? null : col.target();
-            Book next = target == null ? null : books.book(target);
-            if (next == null) {
-                break;
-            }
-            at = next;
-        }
-        return words.toString();
     }
 
     private LinksView view(Load load, List<Column> stored, SbpBooks books) {
@@ -424,27 +262,27 @@ public class SbpLoadLinksService {
                 if (text(column) && !column.name().isBlank()) {
                     texts.add(new TextLine(column.letters(), column.name(), column.reported()));
                     if (column.reported()) {
-                        way(fields, "t:" + SbpText.normName(column.name()), column.name(), "", head);
+                        SbpLinkSteps.way(fields, "t:" + SbpText.normName(column.name()), column.name(), "", head);
                     }
                 }
                 continue;
             }
-            String field = name(first, target.roleId(), roleNames);
-            way(fields, first.id() + ":" + target.roleId(), field, first.name(), head);
+            String field = SbpLinkSteps.name(first, target.roleId(), roleNames);
+            SbpLinkSteps.way(fields, first.id() + ":" + target.roleId(), field, first.name(), head);
             List<LinkLine> links = new ArrayList<>();
             for (Link link : column.linksOrNone()) {
-                Book end = end(first, link.hops(), books);
+                Book end = SbpLinkSteps.end(first, link.hops(), books);
                 if (end == null || end.id() != link.bookId()) {
                     continue;
                 }
-                String name = name(end, link.roleId(), roleNames);
+                String name = SbpLinkSteps.name(end, link.roleId(), roleNames);
                 links.add(new LinkLine(link.hops(), name));
-                way(
+                SbpLinkSteps.way(
                         fields,
                         end.id() + ":" + link.roleId(),
                         name,
                         end.name(),
-                        head + " → " + wayWords(first, link.hops(), books));
+                        head + " → " + SbpLinkSteps.wayWords(first, link.hops(), books));
             }
             lines.add(new ColumnLine(column.letters(), column.name(), first.id(), field, links));
         }
@@ -472,14 +310,5 @@ public class SbpLoadLinksService {
                 texts,
                 nodes,
                 List.copyOf(fields.values()));
-    }
-
-    private static String name(Book book, long roleId, Map<Long, String> roleNames) {
-        return roleId == 0 ? SbpBooks.fieldName(book) : roleNames.getOrDefault(roleId, "?");
-    }
-
-    private static void way(Map<String, FieldLine> fields, String key, String name, String book, String way) {
-        FieldLine line = fields.computeIfAbsent(key, id -> new FieldLine(name, book, new ArrayList<>()));
-        line.ways().add(way);
     }
 }

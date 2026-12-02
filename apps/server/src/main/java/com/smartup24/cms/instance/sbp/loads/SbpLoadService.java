@@ -5,10 +5,11 @@ import com.smartup24.cms.instance.common.actor.AuditActorContext;
 import com.smartup24.cms.instance.mf.api.StoredFile;
 import com.smartup24.cms.instance.mf.service.MfFileService;
 import com.smartup24.cms.instance.sbp.SbpPref;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadParts.LoadView;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadParts.Upload;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.NewLoad;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Scan;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.SheetView;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.platform.api.actor.AuditActor;
 import com.smartup24.cms.spi.storage.FileDownloadStream;
@@ -18,12 +19,10 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -46,8 +45,8 @@ public class SbpLoadService {
 
     private static final String XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final String XLSX_TAIL = ".xlsx";
-    private static final Pattern CELL = Pattern.compile("([A-Z]{1,3})\\s*(\\d{1,7})");
-    private static final Map<Character, Character> LOOK_ALIKE = lookAlike();
+    static final Pattern CELL = Pattern.compile("([A-Z]{1,3})\\s*(\\d{1,7})");
+    static final Map<Character, Character> LOOK_ALIKE = SbpLoadParts.lookAlike();
 
     private final SbpLoadRepository loads;
     private final SbpLoadSheetReader reader;
@@ -71,32 +70,12 @@ public class SbpLoadService {
         this.apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
-    /**
-     * A file as it came from the form.
-     *
-     * @param replaceOf the loaded load the file takes the place of; null — of none
-     * @param periodOf the loaded load the file is a new period of; null — of none
-     */
-    public record Upload(
-            boolean present,
-            @Nullable String fileName,
-            InputStreamSource content,
-            @Nullable Long replaceOf,
-            @Nullable Long periodOf) {}
-
-    /**
-     * A load as its screen shows it.
-     *
-     * @param sheetView the chosen sheet; null — no sheet is chosen yet
-     */
-    public record LoadView(Load load, @Nullable SheetView sheetView) {}
-
     public KeysetPage<Load> page(@Nullable Integer limit, @Nullable String cursor) {
         int size = limit == null ? SbpPref.ROWS_DEFAULT_LIMIT : limit;
         if (size < 1 || size > SbpPref.ROWS_MAX_LIMIT) {
             throw SbpLoadErrors.limitRange(SbpPref.ROWS_MAX_LIMIT);
         }
-        List<Load> found = loads.page(before(cursor), size + 1);
+        List<Load> found = loads.page(SbpLoadParts.before(cursor), size + 1);
         boolean hasMore = found.size() > size;
         List<Load> items = hasMore ? found.subList(0, size) : found;
         String next = hasMore ? Long.toString(items.getLast().id()) : null;
@@ -113,21 +92,8 @@ public class SbpLoadService {
         }
     }
 
-    /**
-     * Takes the file: it must be a readable xlsx workbook. The first sheet is chosen at once when it holds
-     * anything, and the header is looked for on it.
-     */
-    /** The name of a file without the folders a sender may put before it. */
-    static String baseName(@Nullable String sent) {
-        if (sent == null) {
-            return "";
-        }
-        int slash = Math.max(sent.lastIndexOf('/'), sent.lastIndexOf((char) 0x5c));
-        return sent.substring(slash + 1).strip();
-    }
-
     public LoadView create(Upload upload, long userId) {
-        String name = baseName(upload.fileName());
+        String name = SbpLoadParts.baseName(upload.fileName());
         if (!upload.present() || name.isEmpty()) {
             throw SbpLoadErrors.fileRequired();
         }
@@ -210,7 +176,7 @@ public class SbpLoadService {
             throw SbpLoadErrors.sheetRequired();
         }
         String typed = firstCell == null ? "" : firstCell.strip();
-        Header header = header(typed, lastRow);
+        Header header = SbpLoadParts.header(typed, lastRow);
         try (Spooled file = stored(load)) {
             Scan scan = scan(file.path(), sheet, null);
             if (header.top() >= scan.lastRow() || header.left() >= scan.width()) {
@@ -323,43 +289,9 @@ public class SbpLoadService {
         }
     }
 
-    private static RuntimeException withCause(RuntimeException error, Throwable cause) {
+    static RuntimeException withCause(RuntimeException error, Throwable cause) {
         error.addSuppressed(cause);
         return error;
-    }
-
-    /** "B3" and a last row as the place of a header; the letters may be typed in another keyboard layout. */
-    private static Header header(String firstCell, @Nullable Integer lastRow) {
-        StringBuilder latin = new StringBuilder();
-        for (char letter : firstCell.toUpperCase(Locale.ROOT).toCharArray()) {
-            latin.append(LOOK_ALIKE.getOrDefault(letter, letter));
-        }
-        Matcher cell = CELL.matcher(latin.toString().strip());
-        if (!cell.matches() || Integer.parseInt(cell.group(2)) < 1) {
-            throw SbpLoadErrors.headerCellInvalid(firstCell);
-        }
-        int top = Integer.parseInt(cell.group(2));
-        if (lastRow == null || lastRow < top) {
-            throw SbpLoadErrors.headerLastRowInvalid(top);
-        }
-        if (lastRow - top + 1 > SbpPref.HEADER_MAX_ROWS) {
-            throw SbpLoadErrors.headerTooTall(SbpPref.HEADER_MAX_ROWS);
-        }
-        if (lastRow > SbpPref.HEADER_WINDOW_ROWS) {
-            throw SbpLoadErrors.headerTooLow(SbpPref.HEADER_WINDOW_ROWS);
-        }
-        return new Header(top - 1, lastRow - 1, SbpSheet.columnIndex(cell.group(1)));
-    }
-
-    private static @Nullable Long before(@Nullable String cursor) {
-        if (cursor == null || cursor.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(cursor.strip());
-        } catch (NumberFormatException notNumber) {
-            throw withCause(SbpLoadErrors.cursorInvalid(), notNumber);
-        }
     }
 
     private interface Write<T> {
@@ -426,17 +358,5 @@ public class SbpLoadService {
                 log.warn("sbp_load_spool_not_deleted path={}", path, leftBehind);
             }
         }
-    }
-
-    private static Map<Character, Character> lookAlike() {
-        Map<Character, Character> pairs = new HashMap<>();
-        for (String line : SbpSheet.resourceLines("/sbp/cell-letters.txt")) {
-            String[] pair = line.split("=");
-            if (pair.length != 2 || pair[0].length() != 1 || pair[1].length() != 1) {
-                throw new IllegalStateException("A line of cell-letters.txt is not <letter>=<letter>: " + line);
-            }
-            pairs.put(pair[0].charAt(0), pair[1].charAt(0));
-        }
-        return Map.copyOf(pairs);
     }
 }

@@ -1,6 +1,6 @@
 package com.smartup24.cms.instance.sbp.reports;
 
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

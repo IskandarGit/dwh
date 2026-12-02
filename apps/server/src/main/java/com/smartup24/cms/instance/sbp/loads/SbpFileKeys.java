@@ -1,10 +1,10 @@
 package com.smartup24.cms.instance.sbp.loads;
 
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Above;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -104,7 +104,7 @@ public final class SbpFileKeys {
         Map<String, Candidate> found = new LinkedHashMap<>();
         for (Book book : books.all()) {
             for (BookRow row : book.rows()) {
-                String fullName = SbpBooks.fullName(book, row);
+                String fullName = SbpBookNames.fullName(book, row);
                 List<String> code = SbpText.nameWords(row.code());
                 List<String> name = new ArrayList<>();
                 for (String word : SbpText.nameWords(fullName)) {

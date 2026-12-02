@@ -4,16 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.smartup24.cms.instance.common.xlsx.XlsxLimits;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRole;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Above;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
@@ -21,13 +21,13 @@ import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Row;
-import com.smartup24.cms.instance.sbp.reports.SbpLenta.Info;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainPart;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.ExplainRow;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Use;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Info;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Snapshot;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Source;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.ExplainPart;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.ExplainRow;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Use;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Filter;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Level;
@@ -145,7 +145,7 @@ class SbpReportReplayProbeTest {
         List<Object> dims = new ArrayList<>();
         for (Book book : snapshot.books().all()) {
             List<String> options = snapshot.dims().levelDims().stream()
-                    .filter(dk -> !SbpDims.text(dk) && SbpDims.parse(dk).bookId() == book.id())
+                    .filter(dk -> !SbpDimKeys.text(dk) && SbpDimKeys.parse(dk).bookId() == book.id())
                     .toList();
             if (!options.isEmpty()) {
                 Map<String, Object> line = new LinkedHashMap<>();

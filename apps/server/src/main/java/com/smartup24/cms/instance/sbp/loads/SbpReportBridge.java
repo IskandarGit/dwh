@@ -1,9 +1,9 @@
 package com.smartup24.cms.instance.sbp.loads;
 
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookRow;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.By;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Hit;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.By;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Hit;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Row;
 import java.util.List;
@@ -42,7 +42,7 @@ public final class SbpReportBridge {
 
     /** The name of a row as reports and lists show it. */
     public static String fullName(Book book, BookRow row) {
-        return SbpBooks.fullName(book, row);
+        return SbpBookNames.fullName(book, row);
     }
 
     /** A cell that holds a number. */

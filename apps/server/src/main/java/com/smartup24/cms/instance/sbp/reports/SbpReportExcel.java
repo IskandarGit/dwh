@@ -1,11 +1,11 @@
 package com.smartup24.cms.instance.sbp.reports;
 
-import com.smartup24.cms.instance.sbp.reports.SbpReportBuilder.Result;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Paint;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Paint;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadCell;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.HeadType;
 import com.smartup24.cms.instance.sbp.reports.SbpReportLook.Row;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -100,7 +100,7 @@ final class SbpReportExcel {
 
     private void sheet(Result result, String title) {
         int width = look.width();
-        int[] widths = look.columnWidths();
+        int[] widths = look.sizes().columnWidths();
         for (int at = 0; at < width; at++) {
             sheet.width(at, Math.max(COLUMN_MIN, (widths[at] - COLUMN_PAD_PX) / CHAR_PX));
         }
@@ -119,11 +119,11 @@ final class SbpReportExcel {
         head(row, widths);
         row += look.headRows();
         // The head stays in place as on the screen, and the total with it when the format keeps it there.
-        sheet.freezePane(look.frozenLabels(), row + (Boolean.FALSE.equals(format.stickyTotal()) ? 0 : 1));
+        sheet.freezePane(look.sizes().frozenLabels(), row + (Boolean.FALSE.equals(format.stickyTotal()) ? 0 : 1));
         for (Row line : look.rows()) {
             labels(line, row);
             values(line, row);
-            sheet.rowHeight(row, look.rowHeight(line, widths) * PT_IN_PX);
+            sheet.rowHeight(row, look.sizes().rowHeight(line, widths) * PT_IN_PX);
             row++;
         }
         sheet.hideGridLines();
@@ -160,7 +160,7 @@ final class SbpReportExcel {
     }
 
     private void head(int top, int[] widths) {
-        double[] heights = look.headHeights(widths);
+        double[] heights = look.sizes().headHeights(widths);
         for (int at = 0; at < heights.length; at++) {
             sheet.rowHeight(top + at, heights[at] * PT_IN_PX);
         }
@@ -174,7 +174,7 @@ final class SbpReportExcel {
                     : cell.type() == HeadType.GROUP ? groupAlign : numberAlign;
             int bottom = top + cell.row() + cell.rowSpan() - 1;
             int right = cell.col() + cell.colSpan() - 1;
-            sheet.value(top + cell.row(), cell.col(), look.headText(cell.text()));
+            sheet.value(top + cell.row(), cell.col(), look.sizes().headText(cell.text()));
             StyleSetter style = painted(
                     sheet.range(top + cell.row(), cell.col(), bottom, right).style(), look.headPaint(cell));
             style.horizontalAlignment(align)
@@ -227,7 +227,7 @@ final class SbpReportExcel {
                     sheet.value(
                             row,
                             at,
-                            SbpReportLook.exact(percent ? value / PERCENT : value)
+                            SbpReportSizes.exact(percent ? value / PERCENT : value)
                                     .doubleValue());
                     // A zero is paler than a number, unless its part has a colour of its own.
                     if (value == 0 && paint.color() == null && zero != null) {

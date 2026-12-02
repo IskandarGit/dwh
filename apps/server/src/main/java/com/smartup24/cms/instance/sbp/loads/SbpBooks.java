@@ -1,6 +1,13 @@
 package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.sbp.SbpMemo;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.By;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Hit;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Keys;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -10,7 +17,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -22,74 +28,20 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SbpBooks {
 
-    private static final Pattern SUFFIX = SbpText.pattern("book.suffix", true);
-    private static final Pattern JOIN = SbpText.pattern("book.join", true);
-    private static final Pattern PURPOSE = SbpText.pattern("book.purpose", true);
-    private static final Pattern TYPE = SbpText.pattern("book.type", true);
-    private static final Pattern NOTE = SbpText.pattern("book.note", true);
-    private static final String JOIN_TIGHT = SbpText.word("join.tight");
-    private static final String JOIN_HYPHEN = SbpText.word("join.hyphen");
-    private static final Pattern ALT_SPLIT = Pattern.compile("[;,\\s\\u00a0]+");
+    static final Pattern SUFFIX = SbpText.pattern("book.suffix", true);
+    static final Pattern JOIN = SbpText.pattern("book.join", true);
+    static final Pattern PURPOSE = SbpText.pattern("book.purpose", true);
+    static final Pattern TYPE = SbpText.pattern("book.type", true);
+    static final Pattern NOTE = SbpText.pattern("book.note", true);
+    static final String JOIN_TIGHT = SbpText.word("join.tight");
+    static final String JOIN_HYPHEN = SbpText.word("join.hyphen");
+    static final Pattern ALT_SPLIT = Pattern.compile("[;,\\s\\u00a0]+");
     private static final Pattern ZERO_LED = Pattern.compile("0+\\d+");
     private static final Pattern LEADING_ZEROS = Pattern.compile("^0+");
-    private static final Pattern DIGITS = Pattern.compile("\\d+");
-    private static final Pattern PARENTHESES = Pattern.compile("\\([^)]*\\)");
-    private static final Set<String> GENERIC = SbpText.wordSet("generic");
-    private static final Set<String> FAMILY_GENERIC = SbpText.wordSet("family.generic");
-
-    /**
-     * How a value is looked for: by the code of the kind the column of the file names (the own code of the book
-     * when it names none), by a code of any kind, by name, or by anything.
-     */
-    public enum By {
-        CODE,
-        CODES,
-        NAME,
-        ANY
-    }
-
-    /** What a column of a book holds, as far as a load cares; CODE — another kind of code of the row. */
-    public enum Kind {
-        TEXT,
-        REF,
-        CODE,
-        OTHER
-    }
-
-    /**
-     * @param key the key of the column's value in a row
-     * @param target the book a REF column points at
-     */
-    public record BookCol(
-            String key, String name, Kind kind, @Nullable Long target) {}
-
-    /** A row of a book; {@code vals} holds the values of its columns as texts. */
-    public record BookRow(String code, String name, Map<String, String> vals) {}
-
-    /** A role a person added to a book. */
-    public record BookRole(long id, String name) {}
-
-    public record Book(
-            long id,
-            String name,
-            int codeLen,
-            String mainRole,
-            boolean rolesOn,
-            List<BookCol> cols,
-            List<BookRow> rows,
-            List<BookRole> roles) {}
-
-    /**
-     * A row found for a value.
-     *
-     * @param code the code of the row the value counts in
-     * @param alt found by another code of the row, not by its own
-     * @param byName found by name
-     */
-    public record Hit(String code, boolean alt, boolean byName) {}
-
-    /** The words of the name of a book a header is matched with: the main ones and the ones in parentheses. */
-    record Keys(Book book, List<String> main, List<String> extra) {}
+    static final Pattern DIGITS = Pattern.compile("\\d+");
+    static final Pattern PARENTHESES = Pattern.compile("\\([^)]*\\)");
+    static final Set<String> GENERIC = SbpText.wordSet("generic");
+    static final Set<String> FAMILY_GENERIC = SbpText.wordSet("family.generic");
 
     private final List<Book> books;
     private final Map<Long, Book> byId = new HashMap<>();
@@ -146,7 +98,7 @@ public final class SbpBooks {
     List<Keys> keys() {
         List<Keys> known = keys;
         if (known == null) {
-            known = books.stream().map(SbpBooks::keysOf).toList();
+            known = books.stream().map(SbpBookNames::keysOf).toList();
             keys = known;
         }
         return known;
@@ -158,7 +110,7 @@ public final class SbpBooks {
      */
     public List<Book> siblings(Book book) {
         return SbpMemo.of(siblings, book.id(), () -> {
-            List<String> mine = familyWords(book.name());
+            List<String> mine = SbpBookNames.familyWords(book.name());
             if (mine.isEmpty()) {
                 return List.of();
             }
@@ -167,8 +119,8 @@ public final class SbpBooks {
                 if (other.id() == book.id()) {
                     continue;
                 }
-                List<String> theirs = familyWords(other.name());
-                if (subset(mine, theirs) || subset(theirs, mine)) {
+                List<String> theirs = SbpBookNames.familyWords(other.name());
+                if (SbpBookNames.subset(mine, theirs) || SbpBookNames.subset(theirs, mine)) {
                     found.add(other);
                 }
             }
@@ -186,13 +138,13 @@ public final class SbpBooks {
 
     /** The books one or two links away from this one. */
     Set<Long> linkedFrom(Book book) {
-        Set<Long> out = new LinkedHashSet<>(targets(book));
+        Set<Long> out = new LinkedHashSet<>(SbpBookNames.targets(book));
         for (Long id : List.copyOf(out)) {
             Book next = byId.get(id);
             if (next == null) {
                 continue;
             }
-            for (Long far : targets(next)) {
+            for (Long far : SbpBookNames.targets(next)) {
                 if (far != book.id()) {
                     out.add(far);
                 }
@@ -228,25 +180,6 @@ public final class SbpBooks {
         return index.lookup(value, by, kind);
     }
 
-    /** The columns of the book that hold other kinds of code, in the order of the book. */
-    public static List<BookCol> kinds(Book book) {
-        return book.cols().stream().filter(col -> col.kind() == Kind.CODE).toList();
-    }
-
-    /** The codes a cell of a kind of code holds: one, or several through a semicolon, a comma or a space. */
-    public static List<String> kindCodes(@Nullable String cell) {
-        List<String> codes = new ArrayList<>();
-        if (cell == null) {
-            return codes;
-        }
-        for (String code : ALT_SPLIT.split(cell)) {
-            if (!code.isEmpty() && !codes.contains(code)) {
-                codes.add(code);
-            }
-        }
-        return codes;
-    }
-
     /** The value is a code written without the zeros in front that the book has it with ("394" for "00394"). */
     boolean lostZero(Book book, String value) {
         if (!DIGITS.matcher(value).matches()) {
@@ -255,121 +188,13 @@ public final class SbpBooks {
         return SbpMemo.of(indexes, book.id(), () -> new Index(book)).lostZero(value);
     }
 
-    /**
-     * The name of a row as reports and lists show it: its own name, the suffix (joined as the column "join" says),
-     * the purpose, the type and the note in parentheses.
-     */
-    static String fullName(Book book, BookRow row) {
-        String name = SbpText.trim(row.name());
-        String suffix = value(book, row, SUFFIX);
-        if (!suffix.isEmpty()) {
-            String join = value(book, row, JOIN);
-            if (name.isEmpty()) {
-                name = suffix;
-            } else if (join.equals(JOIN_TIGHT)) {
-                name = name + suffix;
-            } else if (join.equals(JOIN_HYPHEN)) {
-                name = name + "-" + suffix;
-            } else {
-                name = name + " " + suffix;
-            }
-        }
-        for (Pattern part : List.of(PURPOSE, TYPE)) {
-            String value = value(book, row, part);
-            if (!value.isEmpty()) {
-                name = name.isEmpty() ? value : name + " " + value;
-            }
-        }
-        String note = value(book, row, NOTE);
-        if (!note.isEmpty()) {
-            name = name.isEmpty() ? note : name + " (" + note + ")";
-        }
-        if (!name.isEmpty() && Character.isLowerCase(name.codePointAt(0))) {
-            int first = name.offsetByCodePoints(0, 1);
-            return name.substring(0, first).toUpperCase(java.util.Locale.ROOT) + name.substring(first);
-        }
-        return name;
-    }
-
-    /**
-     * The names of the columns the full name of a row is built from — the suffix, the purpose, the type and the
-     * note. Of several columns named alike the full name takes the first one.
-     */
-    public static List<Pattern> nameParts() {
-        return List.of(SUFFIX, PURPOSE, TYPE, NOTE);
-    }
-
-    private static String value(Book book, BookRow row, Pattern colName) {
+    static String value(Book book, BookRow row, Pattern colName) {
         for (BookCol col : book.cols()) {
             if (colName.matcher(col.name()).find()) {
                 return SbpText.trim(row.vals().getOrDefault(col.key(), ""));
             }
         }
         return "";
-    }
-
-    private static List<Long> targets(Book book) {
-        List<Long> targets = new ArrayList<>();
-        for (BookCol col : book.cols()) {
-            Long target = col.target();
-            if (col.kind() == Kind.REF && target != null && target != book.id() && !targets.contains(target)) {
-                targets.add(target);
-            }
-        }
-        return targets;
-    }
-
-    private static List<String> familyWords(String name) {
-        List<String> words = new ArrayList<>();
-        for (String word : SbpText.nameWords(name)) {
-            if (!FAMILY_GENERIC.contains(word) && !DIGITS.matcher(word).matches()) {
-                words.add(word);
-            }
-        }
-        return words;
-    }
-
-    private static boolean subset(List<String> part, List<String> whole) {
-        if (part.isEmpty()) {
-            return false;
-        }
-        for (String word : part) {
-            if (whole.stream().noneMatch(other -> SbpText.wordEq(word, other))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static Keys keysOf(Book book) {
-        List<String> main = new ArrayList<>();
-        List<String> extra = new ArrayList<>();
-        Matcher inside = PARENTHESES.matcher(book.name());
-        int from = 0;
-        while (inside.find()) {
-            take(book.name().substring(from, inside.start()), false, main, extra);
-            take(inside.group(), true, main, extra);
-            from = inside.end();
-        }
-        take(book.name().substring(from), false, main, extra);
-        return new Keys(book, main, extra);
-    }
-
-    private static void take(String part, boolean inParentheses, List<String> main, List<String> extra) {
-        for (String word : SbpText.tokens(part)) {
-            if (GENERIC.contains(word) || main.contains(word) || extra.contains(word)) {
-                continue;
-            }
-            if (DIGITS.matcher(word).matches()) {
-                if (word.length() >= 2) {
-                    extra.add(word);
-                }
-            } else if (inParentheses) {
-                extra.add(word);
-            } else {
-                main.add(word);
-            }
-        }
     }
 
     /** One book ready for the search of values. */
@@ -416,7 +241,7 @@ public final class SbpBooks {
                 }
                 Map<String, String> byCode = new HashMap<>();
                 for (BookRow row : book.rows()) {
-                    for (String other : kindCodes(row.vals().get(col.key()))) {
+                    for (String other : SbpBookNames.kindCodes(row.vals().get(col.key()))) {
                         byCode.putIfAbsent(other, row.code());
                     }
                 }
@@ -429,7 +254,7 @@ public final class SbpBooks {
          * links point at ("Bank" + "Region branch" — so files sign a branch).
          */
         private List<String> aliases(Book book, BookRow row, List<BookCol> parents) {
-            String full = fullName(book, row);
+            String full = SbpBookNames.fullName(book, row);
             List<String> own = new ArrayList<>();
             if (!full.isEmpty()) {
                 own.add(full);
@@ -449,7 +274,7 @@ public final class SbpBooks {
                 if (parentRow == null) {
                     continue;
                 }
-                String parentName = fullName(parent, parentRow);
+                String parentName = SbpBookNames.fullName(parent, parentRow);
                 for (String name : own) {
                     out.add(parentName + " " + name);
                 }

@@ -1,15 +1,15 @@
 package com.smartup24.cms.instance.sbp.api;
 
 import com.smartup24.cms.instance.common.web.Revisioned;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Item;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.KeyView;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Origin;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnEdit;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.Edit;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.Item;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.KeyView;
+import com.smartup24.cms.instance.sbp.loads.SbpCardViews.Origin;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnsViews.ColumnEdit;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnsViews.Edit;
+import com.smartup24.cms.instance.sbp.loads.SbpLinksViews;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadLinksService;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadParts.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.Grid;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.SheetView;
@@ -139,7 +139,7 @@ public final class SbpLoadDtos {
      * @param columns the columns of the file that point at a book: the name of the field each is and its links
      *     further on
      */
-    public record LinksRequest(@Nullable List<SbpLoadLinksService.ColumnEdit> columns) {}
+    public record LinksRequest(@Nullable List<SbpLinksViews.ColumnEdit> columns) {}
 
     /**
      * What a person changed on the step "what every column holds".

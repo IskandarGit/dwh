@@ -2,7 +2,7 @@ package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.core.error.FieldErrorItem;
 import com.smartup24.cms.instance.sbp.SbpPref;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks;
+import com.smartup24.cms.instance.sbp.loads.SbpBookNames;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
@@ -99,7 +99,7 @@ public class SbpRefRowValidator {
      * first one counts, as in the full name itself; a tick is not a name.
      */
     private static boolean namedByColumns(List<Column> columns, Map<String, Object> vals) {
-        for (Pattern part : SbpBooks.nameParts()) {
+        for (Pattern part : SbpBookNames.nameParts()) {
             for (Column c : columns) {
                 if (part.matcher(c.name()).find()) {
                     Object value = vals.get(c.key());
@@ -160,7 +160,7 @@ public class SbpRefRowValidator {
      */
     private Object checkKindCodes(
             Ref ref, Column c, String text, String field, long rowId, List<FieldErrorItem> errors) {
-        List<String> codes = SbpBooks.kindCodes(text);
+        List<String> codes = SbpBookNames.kindCodes(text);
         for (String code : codes) {
             if (code.length() > SbpPref.CODE_LEN_MAX) {
                 errors.add(SbpRefErrors.field(

@@ -1,7 +1,7 @@
 package com.smartup24.cms.instance.sbp.reports;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import java.sql.ResultSet;
 import java.sql.SQLException;

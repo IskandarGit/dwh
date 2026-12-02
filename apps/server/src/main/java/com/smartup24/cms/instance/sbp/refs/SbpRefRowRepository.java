@@ -1,7 +1,7 @@
 package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks;
+import com.smartup24.cms.instance.sbp.loads.SbpBookNames;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
 import java.sql.ResultSet;
@@ -96,7 +96,7 @@ public class SbpRefRowRepository {
                 .query(this::mapRow)
                 .list()
                 .stream()
-                .filter(row -> SbpBooks.kindCodes(String.valueOf(row.vals().get(colKey)))
+                .filter(row -> SbpBookNames.kindCodes(String.valueOf(row.vals().get(colKey)))
                         .contains(code))
                 .findFirst();
     }

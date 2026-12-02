@@ -3,7 +3,7 @@ package com.smartup24.cms.instance.sbp.reports;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
 import com.smartup24.cms.instance.common.security.SecurityContext;
 import com.smartup24.cms.instance.common.web.Revisions;
-import com.smartup24.cms.instance.sbp.reports.SbpReportFormat.Format;
+import com.smartup24.cms.instance.sbp.reports.SbpFormatParts.Format;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFormatRepository.Active;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFormatRepository.Stored;
 import java.util.List;

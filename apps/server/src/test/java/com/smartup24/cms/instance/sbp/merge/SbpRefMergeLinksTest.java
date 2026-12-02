@@ -2,9 +2,9 @@ package com.smartup24.cms.instance.sbp.merge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Link;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,8 +65,7 @@ class SbpRefMergeLinksTest {
                 link("C", KEEP, new Link(List.of("79"), ABSORB, 17), new Link(List.of("72"), DISTRICT, 0)),
                 link("D", OFFICE, new Link(List.of("33"), DISTRICT, 0)));
 
-        List<Column> turned =
-                SbpRefMergeService.turned(columns, KEEP, ABSORB, "90", Map.of(16L, 26L), columnKeys, goneHops);
+        List<Column> turned = SbpMergeLinks.turned(columns, KEEP, ABSORB, "90", Map.of(16L, 26L), columnKeys, goneHops);
 
         assertThat(turned).isNotNull();
         assertThat(turned.get(0).role()).isEqualTo("ref:" + KEEP);
@@ -82,8 +81,7 @@ class SbpRefMergeLinksTest {
         assertThat(turned.get(3))
                 .as("a column the merge does not touch stays the very same")
                 .isSameAs(columns.get(3));
-        assertThat(SbpRefMergeService.turned(
-                        List.of(columns.get(3)), KEEP, ABSORB, "90", Map.of(), columnKeys, goneHops))
+        assertThat(SbpMergeLinks.turned(List.of(columns.get(3)), KEEP, ABSORB, "90", Map.of(), columnKeys, goneHops))
                 .as("nothing names the two books: nothing to write")
                 .isNull();
     }

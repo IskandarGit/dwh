@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.smartup24.cms.instance.common.xlsx.XlsxLimits;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Scan;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;

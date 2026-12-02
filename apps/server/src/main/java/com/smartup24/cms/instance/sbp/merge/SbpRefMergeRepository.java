@@ -1,7 +1,7 @@
 package com.smartup24.cms.instance.sbp.merge;
 
 import com.smartup24.cms.instance.common.json.JsonColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import java.util.List;
 import java.util.Map;

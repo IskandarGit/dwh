@@ -1,6 +1,6 @@
 package com.smartup24.cms.instance.sbp.reports;
 
-import com.smartup24.cms.instance.sbp.reports.SbpDims.Dim;
+import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Dim;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Filter;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Level;
@@ -62,7 +62,7 @@ public final class SbpReportRepoint {
                 continue;
             }
             String moved = dim(dim, change);
-            boolean ofBook = SbpDims.parse(dim).bookId() == change.fromBook();
+            boolean ofBook = SbpDimKeys.parse(dim).bookId() == change.fromBook();
             touched[0] |= !dim.equals(moved);
             if (seen.contains(moved)) {
                 continue;
@@ -81,7 +81,7 @@ public final class SbpReportRepoint {
         if (clean.levels() != null) {
             clean.levels().forEach((dim, level) -> {
                 String moved = dim(dim, change);
-                boolean ofBook = SbpDims.parse(dim).bookId() == change.fromBook();
+                boolean ofBook = SbpDimKeys.parse(dim).bookId() == change.fromBook();
                 touched[0] |= !dim.equals(moved);
                 levels.putIfAbsent(moved, ofBook ? level(level, change) : level);
             });
@@ -122,13 +122,13 @@ public final class SbpReportRepoint {
     }
 
     private static String dim(String dk, Change change) {
-        if (SbpDims.text(dk)) {
+        if (SbpDimKeys.text(dk)) {
             return dk;
         }
-        Dim dim = SbpDims.parse(dk);
+        Dim dim = SbpDimKeys.parse(dk);
         long book = dim.bookId() == change.fromBook() ? change.toBook() : dim.bookId();
         long role = change.roles().getOrDefault(dim.roleId(), dim.roleId());
-        return SbpDims.key(book, role);
+        return SbpDimKeys.key(book, role);
     }
 
     /** The signs by columns of the book go to its columns in the book that stays; the chosen paths lose the gone links. */

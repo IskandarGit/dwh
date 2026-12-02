@@ -1,37 +1,37 @@
 package com.smartup24.cms.instance.sbp.reports;
 
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.By;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Hit;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.By;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Hit;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Refused;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Result;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.TotalCheck;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpMeasures;
 import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
 import com.smartup24.cms.instance.sbp.loads.SbpTotals.Row;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.DateCol;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Entry;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.FileRow;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Info;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Key;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Source;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -49,15 +49,15 @@ final class SbpLenta {
     /** The period source "the day the rows were loaded": such a load is a snapshot and shadows older ones whole. */
     static final String NONE_KEY = "__none";
 
-    private static final Pattern YEAR = Pattern.compile("(^|\\D)(20\\d\\d)(?!\\d)");
-    private static final Pattern DAY = Pattern.compile("(\\d{2})\\.(\\d{2})\\.(\\d{4})");
-    private static final Pattern DAY_TEXT = Pattern.compile("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})");
-    private static final Pattern MONTH_TEXT = Pattern.compile("^(\\d{4})-(\\d{2})");
-    private static final double EXCEL_EPOCH_DAY = 25569;
-    private static final double LAST_EXCEL_DAY = 2958466;
-    private static final double MILLIS_IN_DAY = 86_400_000d;
+    static final Pattern YEAR = Pattern.compile("(^|\\D)(20\\d\\d)(?!\\d)");
+    static final Pattern DAY = Pattern.compile("(\\d{2})\\.(\\d{2})\\.(\\d{4})");
+    static final Pattern DAY_TEXT = Pattern.compile("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})");
+    static final Pattern MONTH_TEXT = Pattern.compile("^(\\d{4})-(\\d{2})");
+    static final double EXCEL_EPOCH_DAY = 25569;
+    static final double LAST_EXCEL_DAY = 2958466;
+    static final double MILLIS_IN_DAY = 86_400_000d;
     private static final double ROUND = 1e6;
-    private static final int MONTHS_IN_YEAR = 12;
+    static final int MONTHS_IN_YEAR = 12;
 
     /** A month ({@code m} from 1), else a quarter ({@code q} from 1), else the year alone. */
     record Period(int y, int m, int q) {
@@ -65,128 +65,9 @@ final class SbpLenta {
         /** The key the periods of one form are compared by. */
         String key() {
             if (m > 0) {
-                return y + "-" + pad2(m);
+                return y + "-" + SbpPeriods.pad2(m);
             }
             return q > 0 ? y + "-Q" + q : String.valueOf(y);
-        }
-    }
-
-    /** What a link column of a row points at: nothing (an empty cell), a row of the book, or a value not in it. */
-    static final class Key {
-        final @Nullable Long refId;
-        final String dk;
-        final boolean empty;
-        final boolean found;
-        final @Nullable String code;
-
-        Key(@Nullable Long refId, String dk, boolean empty, boolean found, @Nullable String code) {
-            this.refId = refId;
-            this.dk = dk;
-            this.empty = empty;
-            this.found = found;
-            this.code = code;
-        }
-    }
-
-    /** What the entries of one row of a file share. */
-    static final class FileRow {
-        final int n;
-        final Key[] keys;
-        final @Nullable Period[] dates;
-        final @Nullable String[] raw;
-
-        FileRow(int n, Key[] keys, @Nullable Period[] dates, @Nullable String[] raw) {
-            this.n = n;
-            this.keys = keys;
-            this.dates = dates;
-            this.raw = raw;
-        }
-    }
-
-    /** One number of the ribbon. */
-    static final class Entry {
-        final Info info;
-        final FileRow k;
-        final @Nullable Period period;
-        final String name;
-        final String letter;
-        final double value;
-        final @Nullable String idv;
-        boolean shadow;
-
-        Entry(
-                Info info,
-                FileRow k,
-                @Nullable Period period,
-                String name,
-                String letter,
-                double value,
-                @Nullable String idv) {
-            this.info = info;
-            this.k = k;
-            this.period = period;
-            this.name = name;
-            this.letter = letter;
-            this.value = value;
-            this.idv = idv;
-        }
-    }
-
-    /** A date column of a load. */
-    record DateCol(String letter, String name) {}
-
-    /** What the ribbon knows of one load. */
-    static final class Info {
-        final Source load;
-        final int year;
-        final List<Column> columns;
-        final Map<String, Integer> columnAt = new HashMap<>();
-        final Map<String, Integer> keyAt = new HashMap<>();
-        final Map<String, Integer> dateAt = new HashMap<>();
-        final List<DateCol> dateCols = new ArrayList<>();
-        final Map<String, Integer> measures = new LinkedHashMap<>();
-        final Map<String, List<String>> measureCols = new LinkedHashMap<>();
-        final Set<String> idNames = new HashSet<>();
-        final Map<String, String> fallbacks = new HashMap<>();
-        final List<Entry> entries = new ArrayList<>();
-        boolean hasHeaderPeriod;
-        int rows;
-        int rowCount;
-        Map<String, @Nullable Period> periods = new LinkedHashMap<>();
-        int shadowed;
-        int rejected;
-        boolean hasTotal;
-        int totalCols;
-        int totalBad;
-        final Set<String> shadowedKeys = new LinkedHashSet<>();
-        final Set<Long> shadowedBy = new LinkedHashSet<>();
-        boolean snapshot;
-
-        Info(Source load, int year, List<Column> columns) {
-            this.load = load;
-            this.year = year;
-            this.columns = columns;
-        }
-
-        /** Where the period of the rows comes from: as the load keeps it, else as the program chooses. */
-        String periodSource() {
-            String kept = load.load().periodSource();
-            if (kept != null) {
-                return kept;
-            }
-            if (hasHeaderPeriod) {
-                return SbpCheck.PERIOD_HEADER;
-            }
-            return dateCols.isEmpty()
-                    ? SbpCheck.PERIOD_LOAD
-                    : dateCols.getFirst().letter();
-        }
-
-        /** The entries of the load that are in the reports: not shadowed by a newer file. */
-        List<Entry> live() {
-            return shadowed == 0
-                    ? entries
-                    : entries.stream().filter(entry -> !entry.shadow).toList();
         }
     }
 
@@ -219,7 +100,7 @@ final class SbpLenta {
         Map<Long, Info> byLoad = new LinkedHashMap<>();
         Map<String, String> canon = new HashMap<>();
         for (Source source : sources) {
-            Info info = new Info(source, yearOf(source, zone), source.columns());
+            Info info = new Info(source, SbpPeriods.yearOf(source, zone), source.columns());
             fill(info, rowsOf.getOrDefault(source.id(), List.of()), books, canon);
             all.addAll(info.entries);
             byLoad.put(source.load().id(), info);
@@ -276,7 +157,7 @@ final class SbpLenta {
             if (column.link()) {
                 Target target = Target.of(role);
                 Book book = target == null ? null : books.book(target.bookId());
-                String dk = target == null ? "" : SbpDims.key(target.bookId(), target.roleId());
+                String dk = target == null ? "" : SbpDimKeys.key(target.bookId(), target.roleId());
                 info.keyAt.put(column.letters(), refCols.size());
                 refCols.add(new RefCol(column, at, book, dk));
                 if (!column.fb().isEmpty()) {
@@ -287,10 +168,10 @@ final class SbpLenta {
                 dateCols.add(at);
                 info.dateCols.add(new DateCol(column.letters(), column.name()));
             } else if (role.equals(SbpColumns.ROLE_NUM)) {
-                String name = canonName(canon, SbpMeasures.name(column));
-                numCols.add(new NumCol(column, at, headerPeriod(column.name(), info.year), name));
+                String name = SbpPeriods.canonName(canon, SbpMeasures.name(column));
+                numCols.add(new NumCol(column, at, SbpPeriods.headerPeriod(column.name(), info.year), name));
             } else if (role.equals(SbpColumns.ROLE_ID)) {
-                idCols.add(new NumCol(column, at, null, canonName(canon, SbpMeasures.name(column))));
+                idCols.add(new NumCol(column, at, null, SbpPeriods.canonName(canon, SbpMeasures.name(column))));
             }
         }
         for (NumCol col : numCols) {
@@ -381,7 +262,7 @@ final class SbpLenta {
         @Nullable Period[] dates = new Period[dateCols.size()];
         for (int index = 0; index < dates.length; index++) {
             Cell cell = cells[dateCols.get(index)];
-            dates[index] = cell == null ? null : toPeriod(cell, year);
+            dates[index] = cell == null ? null : SbpPeriods.toPeriod(cell, year);
         }
         @Nullable String[] raw = new String[columns.size()];
         for (int at = 0; at < raw.length; at++) {
@@ -449,111 +330,8 @@ final class SbpLenta {
         }
     }
 
-    /** The year of a plan: from the name of the file, else from the cells above the header, else of the loading. */
-    private static int yearOf(Source source, ZoneId zone) {
-        Integer named = yearOf(source.load().fileName());
-        if (named != null) {
-            return named;
-        }
-        List<Above> above = source.load().above();
-        if (above != null) {
-            named = yearOf(above.stream().map(Above::text).collect(Collectors.joining(" ")));
-            if (named != null) {
-                return named;
-            }
-        }
-        return when(source).atZone(zone).getYear();
-    }
-
-    static @Nullable Integer yearOf(String text) {
-        Matcher year = YEAR.matcher(text);
-        return year.find() ? Integer.valueOf(year.group(2)) : null;
-    }
-
-    /** The month a floor names, from 1; null — none, or two at once ("January–June"). */
-    static @Nullable Integer monthOf(String floor) {
-        return SbpMeasures.monthOf(floor);
-    }
-
-    static @Nullable Integer quarterOf(String floor) {
-        return SbpMeasures.quarterOf(floor);
-    }
-
-    /**
-     * The period a column is of by the floors of its header: a month or a quarter; the year — from the header, else
-     * the year of the load. Two different months in one header name no period.
-     */
-    static @Nullable Period headerPeriod(String columnName, int year) {
-        Integer named = null;
-        Integer month = null;
-        Integer quarter = null;
-        for (String floor : SbpReportBridge.floors(columnName)) {
-            String text = SbpReportBridge.lower(floor);
-            Integer floorYear = yearOf(text);
-            if (floorYear != null) {
-                named = floorYear;
-            }
-            Integer floorMonth = monthOf(text);
-            Integer floorQuarter = quarterOf(text);
-            if (floorMonth != null) {
-                if (month != null && !month.equals(floorMonth)) {
-                    return null;
-                }
-                month = floorMonth;
-            } else if (floorQuarter != null) {
-                quarter = floorQuarter;
-            }
-        }
-        if (month == null && quarter == null) {
-            return null;
-        }
-        int of = named == null ? year : named;
-        return month != null ? new Period(of, month, 0) : new Period(of, 0, quarter);
-    }
-
-    /** "Number of loans" and "number of loans" of two files are one measure: the first spelling met names it. */
-    private static String canonName(Map<String, String> canon, String name) {
-        return canon.computeIfAbsent(SbpMeasures.key(name), missing -> name);
-    }
-
-    /** The month of a value of a date column: a date, a day number of Excel, a text date, a month number. */
-    static @Nullable Period toPeriod(Cell cell, int year) {
-        String text = cell.text();
-        if (cell.number()) {
-            Matcher day = DAY.matcher(text);
-            if (day.matches()) {
-                return month(Integer.parseInt(day.group(3)), Integer.parseInt(day.group(2)));
-            }
-            double number = Double.parseDouble(text);
-            if (number == Math.rint(number) && number >= 1 && number <= MONTHS_IN_YEAR) {
-                return new Period(year, (int) number, 0);
-            }
-            if (number > MONTHS_IN_YEAR && number < LAST_EXCEL_DAY) {
-                long millis = Math.round((number - EXCEL_EPOCH_DAY) * MILLIS_IN_DAY);
-                ZonedDateTime date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC);
-                return new Period(date.getYear(), date.getMonthValue(), 0);
-            }
-            return null;
-        }
-        String stripped = text.strip();
-        Matcher day = DAY_TEXT.matcher(stripped);
-        if (day.find()) {
-            return month(Integer.parseInt(day.group(3)), Integer.parseInt(day.group(2)));
-        }
-        Matcher month = MONTH_TEXT.matcher(stripped);
-        return month.find() ? month(Integer.parseInt(month.group(1)), Integer.parseInt(month.group(2))) : null;
-    }
-
-    private static @Nullable Period month(int year, int month) {
-        return month >= 1 && month <= MONTHS_IN_YEAR ? new Period(year, month, 0) : null;
-    }
-
     /** Numbers of the ribbon keep six decimals: the tails of binary fractions of Excel are cut, fair parts stay. */
     private static double round(double value) {
         return Math.round(value * ROUND) / ROUND;
-    }
-
-    static String pad2(int number) {
-        return number < 10 ? "0" + number : String.valueOf(number);
     }
 }

@@ -2,9 +2,9 @@ package com.smartup24.cms.instance.sbp.loads;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
-import com.smartup24.cms.instance.sbp.loads.SbpBooks.Kind;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class SbpLoadLinksStepTest {
     }
 
     private static boolean repeats(String... hops) {
-        return SbpLoadLinksService.repeatsOwnStep(UNIT_BOOK, List.of(hops), BOOKS);
+        return SbpLinkSteps.repeatsOwnStep(UNIT_BOOK, List.of(hops), BOOKS);
     }
 
     @Test
