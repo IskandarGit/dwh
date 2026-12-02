@@ -145,11 +145,35 @@ class SbpCheckTest {
         assertThat(SbpCheck.period(List.of(halfYear), null).selected()).isEqualTo(SbpCheck.PERIOD_LOAD);
     }
 
+    @Test
+    @DisplayName("источник периода «месяцы шапки» остаётся, когда колонку переименовали: месяц читается из шапки файла")
+    void periodOfHeaderSurvivesRename() {
+        Column renamed = column(2, "Сентябрь 2026 / Сумма выдачи, тыс.", "Сумма выдачи", SbpColumns.ROLE_NUM);
+        Column monthOnlyInName = column(2, "Сумма выдачи, тыс.", "Сентябрь / Сумма", SbpColumns.ROLE_NUM);
+        Column day = column(3, "Сана", SbpColumns.ROLE_DATE, null, "");
+
+        Period period = SbpCheck.period(List.of(renamed, day), null);
+        assertThat(period.options().stream().map(PeriodOption::source).toList())
+                .containsExactly(SbpCheck.PERIOD_HEADER, "D", SbpCheck.PERIOD_LOAD);
+        assertThat(period.selected()).isEqualTo(SbpCheck.PERIOD_HEADER);
+        assertThat(SbpCheck.period(List.of(monthOnlyInName, day), null).selected())
+                .as("a month a person wrote into the name is not a month of the file")
+                .isEqualTo("D");
+    }
+
     private static Column column(int index, String name, String role, @Nullable String by, String fb) {
+        return column(index, name, name, role, by, fb);
+    }
+
+    private static Column column(int index, String fileName, String name, String role) {
+        return column(index, fileName, name, role, null, "");
+    }
+
+    private static Column column(int index, String fileName, String name, String role, @Nullable String by, String fb) {
         return new Column(
                 index,
                 SbpSheet.columnLetters(index),
-                name,
+                fileName,
                 name,
                 List.of(),
                 role,

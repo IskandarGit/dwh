@@ -133,14 +133,15 @@ public final class SbpCheck {
     }
 
     /**
-     * The ways to tell the period of the columns that are loaded: the months of the header when a number column names
-     * one, every date column, the day of loading.
+     * The ways to tell the period of the columns that are loaded: the months of the header when the header of the
+     * file names one over a number column (the name a person gave the column does not count), every date column, the
+     * day of loading.
      */
     public static Period period(List<Column> loaded, @Nullable String chosen) {
         List<PeriodOption> options = new ArrayList<>();
         boolean byHeader = false;
         for (Column column : loaded) {
-            byHeader |= column.role().equals(SbpColumns.ROLE_NUM) && headerNamesPeriod(column.name());
+            byHeader |= column.role().equals(SbpColumns.ROLE_NUM) && headerNamesPeriod(column.fileName());
         }
         if (byHeader) {
             options.add(new PeriodOption(PERIOD_HEADER, null));

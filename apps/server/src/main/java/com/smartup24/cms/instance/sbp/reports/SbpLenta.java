@@ -206,7 +206,9 @@ final class SbpLenta {
                 info.dateCols.add(new DateCol(column.letters(), column.name()));
             } else if (role.equals(SbpColumns.ROLE_NUM)) {
                 String name = SbpPeriods.canonName(canon, SbpMeasures.name(column));
-                numCols.add(new NumCol(column, at, SbpPeriods.headerPeriod(column.name(), info.year), name));
+                // The period is read from the header of the file, not from the name a person may give the column:
+                // a column renamed "Sum issued" is still of the month its header names.
+                numCols.add(new NumCol(column, at, SbpPeriods.headerPeriod(column.fileName(), info.year), name));
             } else if (role.equals(SbpColumns.ROLE_ID)) {
                 idCols.add(new NumCol(column, at, null, SbpPeriods.canonName(canon, SbpMeasures.name(column))));
             }

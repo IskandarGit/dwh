@@ -77,6 +77,10 @@ class SbpReportEngineTest {
     private static final String CONTRACT = "Шартнома рақами";
     private static final long PLAN_YEAR = 13;
     private static final String PLAN_YEAR_FILE = "TEST план на год.xlsx";
+    /** The form of the files whose sum a person renamed. */
+    private static final long RENAMED_FORM = 20;
+
+    private static final String RENAMED_SUM = "Сумма выдачи";
     private static final List<String> MONTH_NAMES = List.of(
             "Январь",
             "Февраль",
@@ -594,6 +598,31 @@ class SbpReportEngineTest {
         SourceView older = screen.sources().list().get(1);
         assertThat(older.shadow()).contains("Февраль 2026").contains("TEST факт (новый).xlsx");
         assertThat(screen.sources().list().get(0).shadow()).isNull();
+    }
+
+    @Test
+    @DisplayName(
+            "колонку с суммой переименовали: месяц по-прежнему из шапки файла — суммы каждого месяца формы на месте, «без периода» нет")
+    void renamedColumnKeepsMonthOfHeader() throws Exception {
+        // Two files of one form, each the month on the floor over the sum; a person renamed the sum in both.
+        Loaded september = renamedMonthLoad(20, "Сентябрь", 100, Instant.parse("2026-10-01T10:00:00Z"));
+        Loaded october = renamedMonthLoad(21, "Октябрь", 10, Instant.parse("2026-11-01T10:00:00Z"));
+        assertThat(september.source().columns().get(1).name()).isEqualTo(RENAMED_SUM);
+        assertThat(september.source().columns().get(1).fileName()).isEqualTo("Сентябрь 2026 / Сумма выдачи, тыс.");
+
+        Result result = build(
+                List.of(october, september),
+                spec(List.of(period()), List.of(), List.of(measure(RENAMED_SUM)), List.of()));
+
+        assertThat(result.lines())
+                .extracting("key")
+                .as("every month of the form, no line «without a period»")
+                .containsExactly(SbpReportBuilder.TOTAL, "2026-09", "2026-10");
+        assertThat(cells(result, "2026-09"))
+                .as("the older file is not shadowed: its month is not in the newer one")
+                .containsExactly(300d);
+        assertThat(cells(result, "2026-10")).containsExactly(30d);
+        assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(330d);
     }
 
     @Test
@@ -1224,6 +1253,42 @@ class SbpReportEngineTest {
                         .toList())
                 .as("with the period on the rows no row is added: a row no file holds has no period")
                 .doesNotContain("TEST отделение 3");
+    }
+
+    /**
+     * A file of the form «loans issued» for one month: the month over the sum in the header, the sum renamed by a
+     * person; two rows, {@code base} and twice {@code base}.
+     */
+    private static Loaded renamedMonthLoad(long id, String month, int base, Instant when) throws Exception {
+        String name = "TEST выдача за " + month + ".xlsx";
+        Path file = folder.resolve(name);
+        write(file, "Выдача", sheet -> {
+            sheet.value(0, 0, "Отделение");
+            sheet.value(0, 1, month + " 2026");
+            sheet.value(1, 1, "Сумма выдачи, тыс.");
+            sheet.range(0, 0, 1, 0).merge();
+            sheet.value(2, 0, "F1");
+            sheet.value(2, 1, base);
+            sheet.value(3, 0, "F2");
+            sheet.value(3, 1, 2 * base);
+        });
+        Header header = new Header(0, 1, 0);
+        Map<String, Left> left = Map.of(
+                "A",
+                Left.link(BRANCH, SbpColumns.BY_CODE, true),
+                "B",
+                new Left(SbpColumns.ROLE_NUM, RENAMED_SUM, SbpColumns.BY_CODE, true, "", 1));
+        return SbpReportFixtures.load(
+                id,
+                name,
+                "Выдача",
+                header,
+                SbpReportFixtures.read(file, "Выдача", header, left, books),
+                when,
+                RENAMED_FORM,
+                null,
+                List.of(),
+                books);
     }
 
     private static Loaded factLoad(long id, Path file, String name, Instant when) {
