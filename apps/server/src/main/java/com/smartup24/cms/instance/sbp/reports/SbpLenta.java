@@ -144,7 +144,44 @@ final class SbpLenta {
     /** A number column of a load: the period its header names and the name of its measure. */
     private record NumCol(Column column, int at, @Nullable Period period, String name) {}
 
+    /** The columns of a load by what they give the ribbon: links, dates, numbers and numbers of documents. */
+    private record Cols(List<RefCol> refs, List<Integer> dates, List<NumCol> nums, List<NumCol> ids) {}
+
     private static void fill(Info info, List<Row> data, SbpBooks books, Map<String, String> canon) {
+        List<Column> columns = info.columns;
+        Cols cols = columnsByRole(info, books, canon);
+        Source source = info.load;
+        int cut = source.load().cut() == null ? 0 : source.load().cut();
+        Set<Integer> refused = refusedRows(info, data, cut, books);
+        for (Row row : data) {
+            if ((cut != 0 && row.cut() != cut) || row.total() || refused.contains(row.rowNo())) {
+                continue;
+            }
+            info.rowCount++;
+            @Nullable Cell[] cells = SbpReportBridge.cells(row);
+            FileRow k = fileRow(row.rowNo(), cells, columns, cols.refs(), cols.dates(), info.year, books);
+            for (NumCol col : cols.nums()) {
+                Cell cell = cells[col.at()];
+                if (cell == null || !SbpReportBridge.isNum(cell)) {
+                    continue;
+                }
+                double value = round(SbpReportBridge.toNum(cell) * col.column().unit());
+                add(
+                        info,
+                        new Entry(
+                                info, k, col.period(), col.name(), col.column().letters(), value, null));
+            }
+            for (NumCol col : cols.ids()) {
+                Cell cell = cells[col.at()];
+                if (cell != null) {
+                    add(info, new Entry(info, k, null, col.name(), col.column().letters(), 1, cell.text()));
+                }
+            }
+        }
+    }
+
+    /** Sorts the columns of a load by their roles and writes down what the load is known by. */
+    private static Cols columnsByRole(Info info, SbpBooks books, Map<String, String> canon) {
         List<Column> columns = info.columns;
         List<RefCol> refCols = new ArrayList<>();
         List<Integer> dateCols = new ArrayList<>();
@@ -186,11 +223,13 @@ final class SbpLenta {
                     .add(col.column().letters());
             info.idNames.add(col.name());
         }
+        return new Cols(refCols, dateCols, numCols, idCols);
+    }
 
-        Source source = info.load;
-        int cut = source.load().cut() == null ? 0 : source.load().cut();
+    /** The rows the check of the load turns down; what the check says of the total of the file is written down. */
+    private static Set<Integer> refusedRows(Info info, List<Row> data, int cut, SbpBooks books) {
         Set<Integer> refused = new HashSet<>();
-        Result check = SbpCheck.check(columns, data, cut, source.load().periodSource(), books);
+        Result check = SbpCheck.check(info.columns, data, cut, info.load.load().periodSource(), books);
         for (Refused row : check.refused()) {
             refused.add(row.row().rowNo());
         }
@@ -199,31 +238,7 @@ final class SbpLenta {
         info.hasTotal = total != null;
         info.totalCols = total == null ? 0 : total.cols().size();
         info.totalBad = total == null ? 0 : total.bad();
-        for (Row row : data) {
-            if ((cut != 0 && row.cut() != cut) || row.total() || refused.contains(row.rowNo())) {
-                continue;
-            }
-            info.rowCount++;
-            @Nullable Cell[] cells = SbpReportBridge.cells(row);
-            FileRow k = fileRow(row.rowNo(), cells, columns, refCols, dateCols, info.year, books);
-            for (NumCol col : numCols) {
-                Cell cell = cells[col.at()];
-                if (cell == null || !SbpReportBridge.isNum(cell)) {
-                    continue;
-                }
-                double value = round(SbpReportBridge.toNum(cell) * col.column().unit());
-                add(
-                        info,
-                        new Entry(
-                                info, k, col.period(), col.name(), col.column().letters(), value, null));
-            }
-            for (NumCol col : idCols) {
-                Cell cell = cells[col.at()];
-                if (cell != null) {
-                    add(info, new Entry(info, k, null, col.name(), col.column().letters(), 1, cell.text()));
-                }
-            }
-        }
+        return refused;
     }
 
     private static void add(Info info, Entry entry) {

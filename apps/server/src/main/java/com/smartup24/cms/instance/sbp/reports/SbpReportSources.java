@@ -37,13 +37,7 @@ final class SbpReportSources {
         Set<String> levelIds = owner.builder.levelIds();
         boolean periodUsed =
                 owner.shelvesOfPeriod().stream().anyMatch(shelf -> !shelf.equals(SbpReportScreen.SHELF_VALUES));
-        Set<String> measures = new LinkedHashSet<>();
-        for (Value value : SbpReportScreen.list(owner.spec.values())) {
-            String name = value.name();
-            if (SbpReportSpec.T_MEASURE.equals(value.t()) && name != null) {
-                measures.add(name);
-            }
-        }
+        Set<String> measures = measures();
         Instant newest = null;
         List<SourceView> views = new ArrayList<>();
         for (Source source : owner.data.sources()) {
@@ -53,24 +47,12 @@ final class SbpReportSources {
             }
             Instant when = SbpLenta.when(source);
             newest = newest == null || when.isAfter(newest) ? when : newest;
-            Use use = null;
-            for (Use candidate : result.sources()) {
-                if (candidate.source.id() == source.id()) {
-                    use = candidate;
-                }
-            }
+            Use use = useOf(result, source);
             List<DimLine> lines = new ArrayList<>();
             for (String dk : levelIds) {
                 lines.add(dimLine(source, info, dk));
             }
-            List<String> held = new ArrayList<>();
-            for (String name : measures) {
-                List<String> letters = info.measureCols.get(name);
-                if (letters != null) {
-                    String key = letters.size() == 1 ? "source.measure_one" : "source.measure_many";
-                    held.add(owner.texts.fill(key, Map.of("name", name, "cols", owner.items.lettersText(letters))));
-                }
-            }
+            List<String> held = held(info, measures);
             String totalState =
                     !info.hasTotal ? "none" : info.totalCols == 0 ? "empty" : info.totalBad > 0 ? "bad" : "ok";
             views.add(new SourceView(
@@ -95,6 +77,42 @@ final class SbpReportSources {
                     info.rejected));
         }
         return new SourcesView(views.size(), newest, views);
+    }
+
+    /** The measures the values of the report are counted from. */
+    private Set<String> measures() {
+        Set<String> measures = new LinkedHashSet<>();
+        for (Value value : SbpReportScreen.list(owner.spec.values())) {
+            String name = value.name();
+            if (SbpReportSpec.T_MEASURE.equals(value.t()) && name != null) {
+                measures.add(name);
+            }
+        }
+        return measures;
+    }
+
+    /** How the report used a load; null — the load took no part in it. */
+    private static @Nullable Use useOf(Result result, Source source) {
+        Use use = null;
+        for (Use candidate : result.sources()) {
+            if (candidate.source.id() == source.id()) {
+                use = candidate;
+            }
+        }
+        return use;
+    }
+
+    /** The columns of a load that hold the measures of the report, in words. */
+    private List<String> held(Info info, Set<String> measures) {
+        List<String> held = new ArrayList<>();
+        for (String name : measures) {
+            List<String> letters = info.measureCols.get(name);
+            if (letters != null) {
+                String key = letters.size() == 1 ? "source.measure_one" : "source.measure_many";
+                held.add(owner.texts.fill(key, Map.of("name", name, "cols", owner.items.lettersText(letters))));
+            }
+        }
+        return held;
     }
 
     /**

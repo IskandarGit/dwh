@@ -178,11 +178,40 @@ final class SbpCalc {
 
     private @Nullable Formula sum(Col target) {
         List<Col> others = members.stream().filter(col -> col != target).toList();
+        Groups groups = new Groups();
+        pushByFloors(groups, target, others);
+        // Unbroken runs of number columns: a header of one row.
+        List<List<Col>> runs = SbpCalcGroups.runs(others);
+        groups.pushEach(runs);
+        pushBesideTarget(groups, target, runs);
+        pushEvenSteps(groups, others);
+        for (Base base : List.copyOf(groups.bases)) {
+            for (int size = base.group().size() - 1; size >= base.minPrefix(); size--) {
+                groups.push(base.group().subList(0, size), base.strict());
+            }
+        }
+        for (List<Col> group : groups.list) {
+            Fit fit = sumFit(target, group);
+            if (fit != null && (!groups.strict.contains(Groups.key(group)) || fit.nonZero() * 2 >= fit.rows())) {
+                return new Formula(
+                        "sum",
+                        group.stream().map(col -> col.letters).toList(),
+                        null,
+                        null,
+                        false,
+                        fit.ok(),
+                        fit.rows());
+            }
+        }
+        return null;
+    }
+
+    /** The groups the floors of the header name: columns under another top floor, with one parent, with one name. */
+    private void pushByFloors(Groups groups, Col target, List<Col> others) {
         String targetTop = top(target);
         String targetBottom = last(target);
         String targetParent = parent(target);
         String targetName = String.join(FLOOR_GLUE, floors(target));
-        Groups groups = new Groups();
 
         // The same lowest floor under another top floor: "Total / Plan" = ".. / January / Plan" + ...
         SbpCalcGroups.groupBy(others, col -> {
@@ -209,10 +238,10 @@ final class SbpCalc {
                     && !String.join(FLOOR_GLUE, floors(col)).equals(targetName);
             return same ? "" : null;
         }));
-        // Unbroken runs of number columns: a header of one row.
-        List<List<Col>> runs = SbpCalcGroups.runs(others);
-        groups.pushEach(runs);
-        // A run next to the column: on the right its beginnings (a quarter is three months), on the left its ends.
+    }
+
+    /** A run next to the column: on the right its beginnings (a quarter is three months), on the left its ends. */
+    private static void pushBesideTarget(Groups groups, Col target, List<List<Col>> runs) {
         for (List<Col> run : runs) {
             if (run.getFirst().j == target.j + 1) {
                 for (int size = run.size() - 1; size >= 2; size--) {
@@ -225,7 +254,10 @@ final class SbpCalc {
                 }
             }
         }
-        // Columns at an even step: the plan of every quarter is every fourth column.
+    }
+
+    /** Columns at an even step: the plan of every quarter is every fourth column. */
+    private void pushEvenSteps(Groups groups, List<Col> others) {
         Map<Integer, Col> byIndex = new HashMap<>();
         for (Col col : others) {
             byIndex.put(col.j, col);
@@ -250,25 +282,6 @@ final class SbpCalc {
                 }
             }
         }
-        for (Base base : List.copyOf(groups.bases)) {
-            for (int size = base.group().size() - 1; size >= base.minPrefix(); size--) {
-                groups.push(base.group().subList(0, size), base.strict());
-            }
-        }
-        for (List<Col> group : groups.list) {
-            Fit fit = sumFit(target, group);
-            if (fit != null && (!groups.strict.contains(Groups.key(group)) || fit.nonZero() * 2 >= fit.rows())) {
-                return new Formula(
-                        "sum",
-                        group.stream().map(col -> col.letters).toList(),
-                        null,
-                        null,
-                        false,
-                        fit.ok(),
-                        fit.rows());
-            }
-        }
-        return null;
     }
 
     private @Nullable Fit sumFit(Col target, List<Col> group) {

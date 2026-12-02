@@ -13,11 +13,9 @@ import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Preview;
 import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Request;
 import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Result;
 import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Usage;
-import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.ColumnPlan;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.Side;
 import com.smartup24.cms.instance.sbp.refs.SbpRefErrors;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
-import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRepository;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRoleRepository;
@@ -27,7 +25,6 @@ import com.smartup24.cms.platform.api.actor.AuditActor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -189,49 +186,11 @@ public class SbpRefMergeService {
         long keepId = kept.ref().id();
         long absorbId = absorbed.ref().id();
 
-        // The columns of the kept book: its links to the absorbed one give way to the new kind of code.
-        int ordinal = 0;
-        int hidden = 0;
-        for (var column : kept.columns()) {
-            ordinal = Math.max(ordinal, column.ordinal());
-            Long target = column.targetRefId();
-            if (!column.hidden() && column.type() == ColType.REF && target != null && target == absorbId) {
-                refs.hideColumn(column.id(), column.ordinal(), actor);
-                hidden++;
-            }
-        }
-        String kindKey = Long.toString(refs.insertColumn(
-                keepId,
-                ++ordinal,
-                new ColumnData(null, kindName, ColType.CODE, null, null, List.of(), false, false),
-                actor));
-        Map<String, String> columnKeys = new LinkedHashMap<>();
-        int added = 0;
-        Map<String, com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column> theirs = new HashMap<>();
-        absorbed.columns().forEach(column -> theirs.put(column.key(), column));
-        for (ColumnPlan column : plan.columns()) {
-            String target = column.targetKey();
-            if (target == null) {
-                var source = Objects.requireNonNull(theirs.get(column.sourceKey()));
-                ColumnData data = new ColumnData(
-                        null,
-                        column.name(),
-                        source.type(),
-                        source.textLen(),
-                        source.targetRefId(),
-                        source.choices(),
-                        false,
-                        false);
-                target = Long.toString(refs.insertColumn(keepId, ++ordinal, data, actor));
-                added++;
-            }
-            columnKeys.put(column.sourceKey(), target);
-        }
-
-        writer.writeRows(plan, kindKey, columnKeys, actor);
+        SbpRefMergeWriter.Columns columns = writer.writeColumns(plan, kindName, actor);
+        writer.writeRows(plan, columns.kindKey(), columns.keys(), actor);
         Map<Long, Long> roleIds = writer.moveRoles(plan, actor);
-        hidden += writer.turnLinks(plan, actor);
-        Usage usage = usages.usage(plan, kindKey, true, roleIds, columnKeys, actor);
+        int hidden = columns.hidden() + writer.turnLinks(plan, actor);
+        Usage usage = usages.usage(plan, columns.kindKey(), true, roleIds, columns.keys(), actor);
 
         refs.setArchived(absorbId, true, actor);
         if (name != null) {
@@ -245,7 +204,7 @@ public class SbpRefMergeService {
                 books.get(keepId),
                 plan.pairs().size(),
                 plan.carried().size(),
-                added,
+                columns.added(),
                 hidden,
                 plan.roles().size() - merged,
                 merged,

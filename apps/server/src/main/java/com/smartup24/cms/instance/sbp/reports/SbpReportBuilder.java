@@ -16,7 +16,6 @@ import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Line;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.LineHead;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Part;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
-import com.smartup24.cms.instance.sbp.reports.SbpReportParts.RowKey;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Use;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Field;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Filter;
@@ -152,65 +151,9 @@ final class SbpReportBuilder {
             table.addBookRows(counting.rowKeys);
         }
 
-        List<RowKey> rowList = SbpReportTable.sorted(counting.rowKeys);
-        List<RowKey> colList = SbpReportTable.sorted(counting.colKeys);
-        boolean subRows = !Boolean.FALSE.equals(spec.subRows());
-        boolean subCols = !Boolean.FALSE.equals(spec.subCols());
-
-        List<LineHead> heads = new ArrayList<>();
-        List<String> totalLabels = new ArrayList<>();
-        for (int at = 0; at < rows.size(); at++) {
-            totalLabels.add(at == 0 ? texts.of("total") : "");
-        }
-        heads.add(new LineHead(TOTAL, KIND_TOTAL, totalLabels, false));
-        for (int index = 0; index < rowList.size(); index++) {
-            RowKey row = rowList.get(index);
-            heads.add(new LineHead(row.key(), KIND_ROW, SbpReportTable.labels(row), row.miss()));
-            if (subRows && rows.size() > 1) {
-                RowKey next = index + 1 < rowList.size() ? rowList.get(index + 1) : null;
-                Part first = row.parts().getFirst();
-                if (next == null || !next.parts().getFirst().key().equals(first.key())) {
-                    List<String> subLabels = new ArrayList<>();
-                    for (int at = 0; at < row.parts().size(); at++) {
-                        subLabels.add(at == 0 ? texts.fill("total_of", Map.of("name", first.label())) : "");
-                    }
-                    heads.add(new LineHead(first.key() + SEP + SUB, KIND_SUB, subLabels, false));
-                }
-            }
-        }
-        List<Col> colsOut = new ArrayList<>();
-        for (int index = 0; index < colList.size(); index++) {
-            RowKey col = colList.get(index);
-            List<String> colLabels = SbpReportTable.labels(col);
-            colsOut.add(new Col(col.key(), String.join(" · ", colLabels), colLabels, false));
-            if (subCols && cols.size() > 1) {
-                RowKey next = index + 1 < colList.size() ? colList.get(index + 1) : null;
-                Part first = col.parts().getFirst();
-                if (next == null || !next.parts().getFirst().key().equals(first.key())) {
-                    colsOut.add(new Col(
-                            first.key() + SEP + SUB,
-                            texts.fill("total_of", Map.of("name", first.label())),
-                            List.of(first.label()),
-                            true));
-                }
-            }
-        }
-        colsOut.add(new Col(TOTAL, cols.isEmpty() ? "" : texts.of("total"), List.of(), false));
-
-        List<Line> lines = new ArrayList<>();
-        for (LineHead head : heads) {
-            Map<String, Acc[]> byCol = counting.cells.get(head.key());
-            List<List<@Nullable Double>> cells = new ArrayList<>();
-            for (Col col : colsOut) {
-                Acc[] accs = byCol == null ? null : byCol.get(col.key());
-                List<@Nullable Double> cell = new ArrayList<>();
-                for (int vi = 0; vi < values.size(); vi++) {
-                    cell.add(accs == null ? null : table.cellValue(values.get(vi), accs, vi));
-                }
-                cells.add(cell);
-            }
-            lines.add(new Line(head.key(), head.kind(), head.labels(), head.miss(), cells));
-        }
+        List<LineHead> heads = table.rowHeads(SbpReportTable.sorted(counting.rowKeys));
+        List<Col> colsOut = table.columns(SbpReportTable.sorted(counting.colKeys));
+        List<Line> lines = table.lines(heads, colsOut, counting.cells);
 
         int used = 0;
         int usedFileRows = 0;

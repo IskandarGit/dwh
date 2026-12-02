@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /** Second thoughts of the guess: a column taken for a link or a number that its values show to be a text. */
 public final class SbpColumnDemotions {
@@ -100,8 +101,43 @@ public final class SbpColumnDemotions {
      * or two links away from it — another column that points at the book by name is a text by default.
      */
     static void demoteNameWhenCode(List<Col> cols, Sheet sheet, SbpBooks books) {
-        List<Integer> rows = sheet.dataRows();
         List<Col> links = cols.stream().filter(col -> !col.hidden && col.link()).toList();
+        Map<Col, Found> found = foundByCodeAndName(links, sheet, books);
+        for (Col col : links) {
+            Found mine = found.get(col);
+            Book book = SbpColumns.bookOf(col, books);
+            if (mine == null
+                    || book == null
+                    || mine.codeKey()
+                    || (mine.byCode() > 0 && mine.byCode() >= mine.byName())) {
+                continue;
+            }
+            Col key = codeColumnFor(col, book, links, found, books);
+            Book keyBook = key == null ? null : SbpColumns.bookOf(key, books);
+            if (key == null || keyBook == null) {
+                continue;
+            }
+            Map<String, Object> args = new HashMap<>();
+            args.put("book", book.name());
+            args.put("keyLetters", key.letters);
+            args.put("keyName", key.name);
+            args.put("keyBook", keyBook.id() == book.id() ? "" : keyBook.name());
+            col.role = SbpColumns.ROLE_TEXT;
+            col.by = null;
+            col.kind = null;
+            col.req = null;
+            col.sibling = null;
+            if (col.fbAuto) {
+                col.fb = "";
+                col.fbAuto = false;
+            }
+            col.note = new Note(SbpColumns.NOTE_KEY_EXISTS, Map.copyOf(args));
+        }
+    }
+
+    /** How many of the different values of every link column are found in its book by code and by name. */
+    private static Map<Col, Found> foundByCodeAndName(List<Col> links, Sheet sheet, SbpBooks books) {
+        List<Integer> rows = sheet.dataRows();
         Map<Col, Found> found = new HashMap<>();
         for (Col col : links) {
             Book book = SbpColumns.bookOf(col, books);
@@ -129,47 +165,23 @@ public final class SbpColumnDemotions {
             }
             found.put(col, new Found(distinct.size(), byCode, byName));
         }
-        for (Col col : links) {
-            Found mine = found.get(col);
-            Book book = SbpColumns.bookOf(col, books);
-            if (mine == null
-                    || book == null
-                    || mine.codeKey()
-                    || (mine.byCode() > 0 && mine.byCode() >= mine.byName())) {
+        return found;
+    }
+
+    /** The first other column that holds the codes of the book of the column, or of a book linked to it. */
+    private static @Nullable Col codeColumnFor(
+            Col col, Book book, List<Col> links, Map<Col, Found> found, SbpBooks books) {
+        for (Col other : links) {
+            Found theirs = found.get(other);
+            Book otherBook = SbpColumns.bookOf(other, books);
+            if (other == col || theirs == null || !theirs.codeKey() || otherBook == null) {
                 continue;
             }
-            Col key = null;
-            for (Col other : links) {
-                Found theirs = found.get(other);
-                Book otherBook = SbpColumns.bookOf(other, books);
-                if (other == col || theirs == null || !theirs.codeKey() || otherBook == null) {
-                    continue;
-                }
-                if (other.role.equals(col.role) || books.linkedFrom(otherBook).contains(book.id())) {
-                    key = other;
-                    break;
-                }
+            if (other.role.equals(col.role) || books.linkedFrom(otherBook).contains(book.id())) {
+                return other;
             }
-            Book keyBook = key == null ? null : SbpColumns.bookOf(key, books);
-            if (key == null || keyBook == null) {
-                continue;
-            }
-            Map<String, Object> args = new HashMap<>();
-            args.put("book", book.name());
-            args.put("keyLetters", key.letters);
-            args.put("keyName", key.name);
-            args.put("keyBook", keyBook.id() == book.id() ? "" : keyBook.name());
-            col.role = SbpColumns.ROLE_TEXT;
-            col.by = null;
-            col.kind = null;
-            col.req = null;
-            col.sibling = null;
-            if (col.fbAuto) {
-                col.fb = "";
-                col.fbAuto = false;
-            }
-            col.note = new Note(SbpColumns.NOTE_KEY_EXISTS, Map.copyOf(args));
         }
+        return null;
     }
 
     /**

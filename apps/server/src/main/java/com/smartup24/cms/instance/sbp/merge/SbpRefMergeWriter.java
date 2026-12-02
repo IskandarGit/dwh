@@ -1,7 +1,10 @@
 package com.smartup24.cms.instance.sbp.merge;
 
+import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.ColumnPlan;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.RolePlan;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergeRepository.LinkColumn;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRepository;
@@ -28,6 +31,60 @@ final class SbpRefMergeWriter {
         this.rows = rows;
         this.roles = roles;
         this.store = store;
+    }
+
+    /**
+     * The columns of the book that stays after a merge.
+     *
+     * @param kindKey the key of the column of the new kind of code
+     * @param keys the key of every column of the book taken away — the key of the column that holds it now
+     * @param added how many columns were added
+     * @param hidden how many links to the book taken away were hidden
+     */
+    record Columns(String kindKey, Map<String, String> keys, int added, int hidden) {}
+
+    /** The columns of the kept book: its links to the absorbed one give way to the new kind of code. */
+    Columns writeColumns(SbpRefMergePlan plan, String kindName, String actor) {
+        long keepId = plan.kept().ref().id();
+        long absorbId = plan.absorbed().ref().id();
+        int ordinal = 0;
+        int hidden = 0;
+        for (var column : plan.kept().columns()) {
+            ordinal = Math.max(ordinal, column.ordinal());
+            Long target = column.targetRefId();
+            if (!column.hidden() && column.type() == ColType.REF && target != null && target == absorbId) {
+                refs.hideColumn(column.id(), column.ordinal(), actor);
+                hidden++;
+            }
+        }
+        String kindKey = Long.toString(refs.insertColumn(
+                keepId,
+                ++ordinal,
+                new ColumnData(null, kindName, ColType.CODE, null, null, List.of(), false, false),
+                actor));
+        Map<String, String> columnKeys = new LinkedHashMap<>();
+        int added = 0;
+        Map<String, com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column> theirs = new HashMap<>();
+        plan.absorbed().columns().forEach(column -> theirs.put(column.key(), column));
+        for (ColumnPlan column : plan.columns()) {
+            String target = column.targetKey();
+            if (target == null) {
+                var source = Objects.requireNonNull(theirs.get(column.sourceKey()));
+                ColumnData data = new ColumnData(
+                        null,
+                        column.name(),
+                        source.type(),
+                        source.textLen(),
+                        source.targetRefId(),
+                        source.choices(),
+                        false,
+                        false);
+                target = Long.toString(refs.insertColumn(keepId, ++ordinal, data, actor));
+                added++;
+            }
+            columnKeys.put(column.sourceKey(), target);
+        }
+        return new Columns(kindKey, columnKeys, added, hidden);
     }
 
     /** The rows of the kept book get the codes of the new kind and what the absorbed rows hold; the rest is carried. */

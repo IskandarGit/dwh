@@ -92,15 +92,7 @@ public class SbpLoadLinksService {
             SbpBooks books = columns.books();
             Map<String, Column> changed = new HashMap<>();
             List<Column> after = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            Map<String, ColumnEdit> byLetters = new HashMap<>();
-            for (ColumnEdit edit : wanted) {
-                String letters = edit.letters() == null ? "" : edit.letters().strip();
-                if (!seen.add(letters)) {
-                    throw SbpLoadErrors.columnSettingInvalid(letters);
-                }
-                byLetters.put(letters, edit);
-            }
+            Map<String, ColumnEdit> byLetters = byLetters(wanted);
             for (Column column : stored(load)) {
                 ColumnEdit edit = byLetters.remove(column.letters());
                 if (edit == null) {
@@ -122,32 +114,51 @@ public class SbpLoadLinksService {
             held.stream().sorted().forEach(loads::lock);
             SbpLoadErrors.saved(loads.remark(id, after, revision, actor.name()));
             forms.remember(after, actor.name());
-            for (Load other : sameForm(load)) {
-                List<Column> theirs = stored(other);
-                List<Column> turned = new ArrayList<>();
-                boolean any = false;
-                for (Column column : theirs) {
-                    Column tied = changed.get(column.letters());
-                    Target mine = Target.of(column.role());
-                    Target same = tied == null ? null : Target.of(tied.role());
-                    boolean fits = tied != null
-                            && !column.hidden()
-                            && mine != null
-                            && same != null
-                            && mine.bookId() == same.bookId();
-                    boolean text = tied != null && !column.hidden() && text(column) && text(tied);
-                    turned.add(
-                            fits
-                                    ? column.linked(tied.role(), tied.linksOrNone())
-                                    : text ? column.reporting(tied.reported()) : column);
-                    any |= fits || text;
-                }
-                if (any) {
-                    SbpLoadErrors.saved(loads.remark(other.id(), turned, other.revision(), actor.name()));
-                }
-            }
+            spread(load, changed, actor.name());
         });
         return get(id);
+    }
+
+    /** The edits by the letters of their columns; two edits of one column are refused. */
+    private static Map<String, ColumnEdit> byLetters(List<ColumnEdit> wanted) {
+        Set<String> seen = new HashSet<>();
+        Map<String, ColumnEdit> byLetters = new HashMap<>();
+        for (ColumnEdit edit : wanted) {
+            String letters = edit.letters() == null ? "" : edit.letters().strip();
+            if (!seen.add(letters)) {
+                throw SbpLoadErrors.columnSettingInvalid(letters);
+            }
+            byLetters.put(letters, edit);
+        }
+        return byLetters;
+    }
+
+    /** The other loaded files of the form take the links and the marks of the columns that were changed. */
+    private void spread(Load load, Map<String, Column> changed, String actor) {
+        for (Load other : sameForm(load)) {
+            List<Column> theirs = stored(other);
+            List<Column> turned = new ArrayList<>();
+            boolean any = false;
+            for (Column column : theirs) {
+                Column tied = changed.get(column.letters());
+                Target mine = Target.of(column.role());
+                Target same = tied == null ? null : Target.of(tied.role());
+                boolean fits = tied != null
+                        && !column.hidden()
+                        && mine != null
+                        && same != null
+                        && mine.bookId() == same.bookId();
+                boolean text = tied != null && !column.hidden() && text(column) && text(tied);
+                turned.add(
+                        fits
+                                ? column.linked(tied.role(), tied.linksOrNone())
+                                : text ? column.reporting(tied.reported()) : column);
+                any |= fits || text;
+            }
+            if (any) {
+                SbpLoadErrors.saved(loads.remark(other.id(), turned, other.revision(), actor));
+            }
+        }
     }
 
     private Load loaded(long id) {
@@ -245,12 +256,7 @@ public class SbpLoadLinksService {
     }
 
     private LinksView view(Load load, List<Column> stored, SbpBooks books) {
-        Map<Long, String> roleNames = new HashMap<>();
-        for (Book book : books.all()) {
-            for (BookRole role : book.roles()) {
-                roleNames.put(role.id(), role.name());
-            }
-        }
+        Map<Long, String> roleNames = roleNames(books);
         List<ColumnLine> lines = new ArrayList<>();
         List<TextLine> texts = new ArrayList<>();
         Map<String, FieldLine> fields = new java.util.LinkedHashMap<>();
@@ -286,6 +292,31 @@ public class SbpLoadLinksService {
             }
             lines.add(new ColumnLine(column.letters(), column.name(), first.id(), field, links));
         }
+        return new LinksView(
+                load.id(),
+                load.revision(),
+                load.fileName(),
+                Objects.requireNonNullElse(load.sheet(), ""),
+                sameForm(load).size() + 1,
+                lines,
+                texts,
+                nodes(books),
+                List.copyOf(fields.values()));
+    }
+
+    /** The names of the roles of every book by their ids. */
+    private static Map<Long, String> roleNames(SbpBooks books) {
+        Map<Long, String> roleNames = new HashMap<>();
+        for (Book book : books.all()) {
+            for (BookRole role : book.roles()) {
+                roleNames.put(role.id(), role.name());
+            }
+        }
+        return roleNames;
+    }
+
+    /** Every book with the names it is given and the links that lead from it to other books. */
+    private static List<BookNode> nodes(SbpBooks books) {
         List<BookNode> nodes = new ArrayList<>();
         for (Book book : books.all()) {
             List<String> given = new ArrayList<>();
@@ -300,15 +331,6 @@ public class SbpLoadLinksService {
             }
             nodes.add(new BookNode(book.id(), book.name(), given.getFirst(), given, links));
         }
-        return new LinksView(
-                load.id(),
-                load.revision(),
-                load.fileName(),
-                Objects.requireNonNullElse(load.sheet(), ""),
-                sameForm(load).size() + 1,
-                lines,
-                texts,
-                nodes,
-                List.copyOf(fields.values()));
+        return nodes;
     }
 }

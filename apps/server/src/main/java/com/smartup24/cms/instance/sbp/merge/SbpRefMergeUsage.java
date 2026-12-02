@@ -85,18 +85,7 @@ final class SbpRefMergeUsage {
         }
         List<FileKey> keys = store.keys(absorbId);
         if (write) {
-            for (FileKey key : keys) {
-                // Only a key a person set at the kept book stands in the way: one the program once found there
-                // is read by nobody and gives its place up.
-                if (store.hasKey(key.loadId(), keepId)) {
-                    store.dropKey(key.loadId(), absorbId);
-                    continue;
-                }
-                store.dropFoundKey(key.loadId(), keepId);
-                String code = key.code();
-                String after = code == null ? null : plan.codeAfter(code);
-                store.moveKey(key.loadId(), absorbId, keepId, after == null ? code : after);
-            }
+            moveKeys(plan, keys);
         }
         SbpReportRepoint.Change change = new SbpReportRepoint.Change(
                 absorbId, keepId, roleIds, code -> code == null ? null : plan.codeAfter(code), columnKeys, goneHops);
@@ -110,12 +99,35 @@ final class SbpRefMergeUsage {
                 }
             }
         }
+        return new Usage(loads, memos, keys.size(), reports, bookColumns(keepId, absorbId));
+    }
+
+    /** The keys of whole files move from the absorbed book to the kept one. */
+    private void moveKeys(SbpRefMergePlan plan, List<FileKey> keys) {
+        long keepId = plan.kept().ref().id();
+        long absorbId = plan.absorbed().ref().id();
+        for (FileKey key : keys) {
+            // Only a key a person set at the kept book stands in the way: one the program once found there
+            // is read by nobody and gives its place up.
+            if (store.hasKey(key.loadId(), keepId)) {
+                store.dropKey(key.loadId(), absorbId);
+                continue;
+            }
+            store.dropFoundKey(key.loadId(), keepId);
+            String code = key.code();
+            String after = code == null ? null : plan.codeAfter(code);
+            store.moveKey(key.loadId(), absorbId, keepId, after == null ? code : after);
+        }
+    }
+
+    /** The columns of other books that point at the absorbed book. */
+    private List<String> bookColumns(long keepId, long absorbId) {
         List<String> bookColumns = new ArrayList<>();
         for (LinkColumn link : store.linksTo(absorbId)) {
             if (!link.hidden() && !link.archived() && link.refId() != keepId && link.refId() != absorbId) {
                 bookColumns.add("«" + link.refName() + "» · «" + link.name() + "»");
             }
         }
-        return new Usage(loads, memos, keys.size(), reports, bookColumns);
+        return bookColumns;
     }
 }

@@ -4,6 +4,9 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
 import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Hop;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Acc;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Col;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Line;
+import com.smartup24.cms.instance.sbp.reports.SbpReportParts.LineHead;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Part;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.RowKey;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Span;
@@ -251,5 +254,80 @@ final class SbpReportTable {
             key.append(parts.get(at).key());
         }
         return key.toString();
+    }
+
+    /** The heads of the lines of the table: the total first, then every row with the subtotal after its group. */
+    List<LineHead> rowHeads(List<RowKey> rowList) {
+        boolean subRows = !Boolean.FALSE.equals(owner.spec.subRows());
+        List<LineHead> heads = new ArrayList<>();
+        List<String> totalLabels = new ArrayList<>();
+        for (int at = 0; at < owner.rows.size(); at++) {
+            totalLabels.add(at == 0 ? owner.texts.of("total") : "");
+        }
+        heads.add(new LineHead(SbpReportBuilder.TOTAL, SbpReportBuilder.KIND_TOTAL, totalLabels, false));
+        for (int index = 0; index < rowList.size(); index++) {
+            RowKey row = rowList.get(index);
+            heads.add(new LineHead(row.key(), SbpReportBuilder.KIND_ROW, labels(row), row.miss()));
+            if (subRows && owner.rows.size() > 1) {
+                RowKey next = index + 1 < rowList.size() ? rowList.get(index + 1) : null;
+                Part first = row.parts().getFirst();
+                if (next == null || !next.parts().getFirst().key().equals(first.key())) {
+                    List<String> subLabels = new ArrayList<>();
+                    for (int at = 0; at < row.parts().size(); at++) {
+                        subLabels.add(at == 0 ? owner.texts.fill("total_of", Map.of("name", first.label())) : "");
+                    }
+                    heads.add(new LineHead(
+                            first.key() + SbpReportBuilder.SEP + SbpReportBuilder.SUB,
+                            SbpReportBuilder.KIND_SUB,
+                            subLabels,
+                            false));
+                }
+            }
+        }
+        return heads;
+    }
+
+    /** The columns of the table: every column with the subtotal after its group, the total last. */
+    List<Col> columns(List<RowKey> colList) {
+        boolean subCols = !Boolean.FALSE.equals(owner.spec.subCols());
+        List<Col> colsOut = new ArrayList<>();
+        for (int index = 0; index < colList.size(); index++) {
+            RowKey col = colList.get(index);
+            List<String> colLabels = labels(col);
+            colsOut.add(new Col(col.key(), String.join(" · ", colLabels), colLabels, false));
+            if (subCols && owner.cols.size() > 1) {
+                RowKey next = index + 1 < colList.size() ? colList.get(index + 1) : null;
+                Part first = col.parts().getFirst();
+                if (next == null || !next.parts().getFirst().key().equals(first.key())) {
+                    colsOut.add(new Col(
+                            first.key() + SbpReportBuilder.SEP + SbpReportBuilder.SUB,
+                            owner.texts.fill("total_of", Map.of("name", first.label())),
+                            List.of(first.label()),
+                            true));
+                }
+            }
+        }
+        colsOut.add(
+                new Col(SbpReportBuilder.TOTAL, owner.cols.isEmpty() ? "" : owner.texts.of("total"), List.of(), false));
+        return colsOut;
+    }
+
+    /** The lines of the table: the value of every cell of every line under every column. */
+    List<Line> lines(List<LineHead> heads, List<Col> colsOut, Map<String, Map<String, Acc[]>> counted) {
+        List<Line> lines = new ArrayList<>();
+        for (LineHead head : heads) {
+            Map<String, Acc[]> byCol = counted.get(head.key());
+            List<List<@Nullable Double>> cells = new ArrayList<>();
+            for (Col col : colsOut) {
+                Acc[] accs = byCol == null ? null : byCol.get(col.key());
+                List<@Nullable Double> cell = new ArrayList<>();
+                for (int vi = 0; vi < owner.values.size(); vi++) {
+                    cell.add(accs == null ? null : cellValue(owner.values.get(vi), accs, vi));
+                }
+                cells.add(cell);
+            }
+            lines.add(new Line(head.key(), head.kind(), head.labels(), head.miss(), cells));
+        }
+        return lines;
     }
 }

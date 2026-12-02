@@ -141,60 +141,7 @@ final class SbpReportLookPlan {
             owner.head.add(new HeadCell(0, at, 1, headRows, owner.heads.get(at), HeadType.LABEL, at, -1, false));
         }
         for (int cut = 0; cut < owner.colCuts; cut++) {
-            int at = 0;
-            while (at < owner.cols.size()) {
-                Col col = owner.cols.get(at);
-                int column = from + at * owner.valueCount;
-                if (col.key().equals(SbpReportBuilder.TOTAL)) {
-                    if (cut == 0) {
-                        owner.head.add(new HeadCell(
-                                0,
-                                column,
-                                owner.valueCount,
-                                owner.colCuts,
-                                owner.totalWord,
-                                HeadType.GROUP,
-                                at,
-                                -1,
-                                false));
-                    }
-                    at++;
-                    continue;
-                }
-                if (col.sub()) {
-                    if (cut == 1) {
-                        owner.head.add(new HeadCell(
-                                1,
-                                column,
-                                owner.valueCount,
-                                owner.colCuts - 1,
-                                owner.totalWord,
-                                HeadType.GROUP,
-                                at,
-                                -1,
-                                false));
-                    }
-                    at++;
-                    continue;
-                }
-                List<String> prefix = owner.colParts.get(at).subList(0, cut + 1);
-                int next = at + 1;
-                while (next < owner.cols.size() && under(next, cut, prefix)) {
-                    next++;
-                }
-                String text = cut < col.labels().size() ? col.labels().get(cut) : "";
-                owner.head.add(new HeadCell(
-                        cut,
-                        column,
-                        (next - at) * owner.valueCount,
-                        1,
-                        text,
-                        HeadType.GROUP,
-                        at,
-                        -1,
-                        cut < owner.colCuts - 1));
-                at = next;
-            }
+            planCut(cut, from);
         }
         for (int at = 0; at < owner.cols.size(); at++) {
             for (int vi = 0; vi < owner.valueCount; vi++) {
@@ -209,6 +156,64 @@ final class SbpReportLookPlan {
                         vi,
                         false));
             }
+        }
+    }
+
+    /** One row of the head over the columns: the cells of one cut, each joining the columns under it. */
+    private void planCut(int cut, int from) {
+        int at = 0;
+        while (at < owner.cols.size()) {
+            Col col = owner.cols.get(at);
+            int column = from + at * owner.valueCount;
+            if (col.key().equals(SbpReportBuilder.TOTAL)) {
+                if (cut == 0) {
+                    owner.head.add(new HeadCell(
+                            0,
+                            column,
+                            owner.valueCount,
+                            owner.colCuts,
+                            owner.totalWord,
+                            HeadType.GROUP,
+                            at,
+                            -1,
+                            false));
+                }
+                at++;
+                continue;
+            }
+            if (col.sub()) {
+                if (cut == 1) {
+                    owner.head.add(new HeadCell(
+                            1,
+                            column,
+                            owner.valueCount,
+                            owner.colCuts - 1,
+                            owner.totalWord,
+                            HeadType.GROUP,
+                            at,
+                            -1,
+                            false));
+                }
+                at++;
+                continue;
+            }
+            List<String> prefix = owner.colParts.get(at).subList(0, cut + 1);
+            int next = at + 1;
+            while (next < owner.cols.size() && under(next, cut, prefix)) {
+                next++;
+            }
+            String text = cut < col.labels().size() ? col.labels().get(cut) : "";
+            owner.head.add(new HeadCell(
+                    cut,
+                    column,
+                    (next - at) * owner.valueCount,
+                    1,
+                    text,
+                    HeadType.GROUP,
+                    at,
+                    -1,
+                    cut < owner.colCuts - 1));
+            at = next;
         }
     }
 
