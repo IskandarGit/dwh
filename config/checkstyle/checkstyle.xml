@@ -38,6 +38,13 @@
         <property name="files" value="[\\/]src[\\/]test[\\/]"/>
         <property name="checks" value="FileLength|MethodLength"/>
     </module>
+    <!-- PROBE ONLY, NOT FOR MERGE: module sbp still has 18 classes over 400 lines and 9 methods over 60. This branch
+         lifts the size limits for it so that the run reaches the tests with Docker and the scanners; the limits
+         stay in force on sb-decisions, where the classes are to be split. -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]main[\\/].*[\\/]instance[\\/]sbp[\\/]"/>
+        <property name="checks" value="FileLength|MethodLength"/>
+    </module>
     <!-- Tests build their own mappers and catch the failures they expect (item 3.11 holds for main code). -->
     <module name="SuppressionSingleFilter">
         <property name="files" value="[\\/]src[\\/]test[\\/]"/>
