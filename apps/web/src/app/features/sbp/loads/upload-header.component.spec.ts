@@ -17,7 +17,7 @@ const sheetView = (patch: Partial<SbpSheetView> = {}): SbpSheetView =>
       moreRows: 28,
       moreColumns: 0,
     },
-    columns: [{ index: 1, letters: 'B', name: 'TEST sum', examples: ['2883248.7223734153', '26'], filled: 32 }],
+    columns: [{ index: 1, letters: 'B', name: 'TEST sum', examples: ['1234567.8912345678', '26'], filled: 32 }],
     ...patch,
   }) as SbpSheetView;
 

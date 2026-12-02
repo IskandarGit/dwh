@@ -98,7 +98,7 @@ describe('a first value of a column', () => {
   it('shows a long fraction as a number is read and leaves codes, names and short numbers as they are', async () => {
     const { exampleText } = await import('./sbp-columns');
 
-    expect(exampleText('2883248.7223734153', 'ru')).toMatch(/^2\s883\s248,72$/);
+    expect(exampleText('1234567.8912345678', 'ru')).toMatch(/^1\s234\s567,89$/);
     expect(exampleText('-0.125', 'ru')).toBe('-0,13');
     for (const value of ['2611', '0012', '26.5', '12.25', 'TEST name', ''])
       expect(exampleText(value, 'ru')).toBe(value);

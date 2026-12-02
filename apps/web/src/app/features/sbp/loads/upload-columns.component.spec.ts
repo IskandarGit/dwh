@@ -63,7 +63,7 @@ describe('SbpUploadColumnsComponent', () => {
     const view = aColumnsView({
       columns: [
         aLoadColumn('A', 'ref:1', { kind: '33', req: false }),
-        aLoadColumn('B', 'num', { unit: 1000, examples: ['2883248.7223734153', '26'] }),
+        aLoadColumn('B', 'num', { unit: 1000, examples: ['1234567.8912345678', '26'] }),
         aLoadColumn('C', 'text', { hidden: true }),
       ],
       books: [
@@ -92,7 +92,7 @@ describe('SbpUploadColumnsComponent', () => {
     expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-settings"]'))).toBe('в тысячах');
     // A long fraction of the file is shown as a number is read; a short value stays as it is.
     expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-examples"]'))).toMatch(
-      /^2\s883\s248,72 · 26$/,
+      /^1\s234\s567,89 · 26$/,
     );
     expect(textOf(row(fixture, 'C')?.querySelector('[data-testid="sbp-cols-what-text"]'))).toContain('Не загружать');
   });
