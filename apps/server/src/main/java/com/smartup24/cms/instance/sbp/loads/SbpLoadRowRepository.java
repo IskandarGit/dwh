@@ -33,7 +33,8 @@ public class SbpLoadRowRepository {
     }
 
     /** A row as it goes to the database. */
-    private record Stored(int rowNo, boolean total, @Nullable Why why, int cut, List<@Nullable Cell> cells) {}
+    private record Stored(
+            int rowNo, boolean total, @Nullable Why why, int cut, List<@Nullable Cell> cells) {}
 
     /** Keeps the rows of a load, the rows of totals and of the other cuts too. */
     public void insert(long loadId, List<Row> rows) {

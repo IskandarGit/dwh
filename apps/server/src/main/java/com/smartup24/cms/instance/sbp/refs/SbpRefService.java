@@ -201,8 +201,8 @@ public class SbpRefService {
     }
 
     private static RuntimeException nameTaken(String name, @Nullable Exception cause) {
-        RuntimeException error = SbpRefErrors.refInvalid(
-                List.of(SbpRefErrors.field("name", "ref_name_taken", Map.of("name", name))));
+        RuntimeException error =
+                SbpRefErrors.refInvalid(List.of(SbpRefErrors.field("name", "ref_name_taken", Map.of("name", name))));
         if (cause != null) {
             error.addSuppressed(cause);
         }

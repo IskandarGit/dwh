@@ -116,7 +116,8 @@ public class SbpRefSheetReader {
                 }
                 if (headerRow == 0) {
                     headerRow = row.getRowNum();
-                    header = cells.stream().map(c -> c == null ? null : c.text()).toList();
+                    header =
+                            cells.stream().map(c -> c == null ? null : c.text()).toList();
                 } else {
                     rows.add(new SheetRow(row.getRowNum(), cells));
                 }

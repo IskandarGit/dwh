@@ -1,6 +1,8 @@
 package com.smartup24.cms.instance.sbp.api;
 
 import com.smartup24.cms.instance.common.web.Revisioned;
+import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Preview;
+import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Result;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RefSummary;
@@ -8,8 +10,6 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RoleDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RolesDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureDraft;
-import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Preview;
-import com.smartup24.cms.instance.sbp.refs.SbpRefImportService.Result;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Usage;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRoleService;
 import com.smartup24.cms.instance.sbp.refs.SbpRefRowService.RowView;
@@ -203,14 +203,17 @@ public final class SbpRefDtos {
     }
 
     /** An added role in the request of a book: without {@code id} it is a new one. */
-    public record RoleItemRequest(@Nullable Long id, @Nullable String name) {}
+    public record RoleItemRequest(
+            @Nullable Long id, @Nullable String name) {}
 
     /**
      * The roles of a book in the request that changes the book: the switch, the name of the main role and the added
      * roles — one that is left out is removed.
      */
     public record RolesRequest(
-            @Nullable Boolean enabled, @Nullable String mainName, @Nullable List<RoleItemRequest> added) {
+            @Nullable Boolean enabled,
+            @Nullable String mainName,
+            @Nullable List<RoleItemRequest> added) {
 
         public RolesDraft toDraft() {
             List<RoleDraft> drafts = new ArrayList<>();
@@ -246,7 +249,10 @@ public final class SbpRefDtos {
     }
 
     /** A row in a request: {@code vals} holds the values of the own columns by column id. */
-    public record RowRequest(@Nullable String code, @Nullable String name, @Nullable Map<String, Object> vals) {
+    public record RowRequest(
+            @Nullable String code,
+            @Nullable String name,
+            @Nullable Map<String, Object> vals) {
 
         public RowDraft toDraft() {
             return new RowDraft(code, name, vals == null ? Map.of() : vals);
@@ -264,7 +270,12 @@ public final class SbpRefDtos {
 
         public static RowResponse of(RowView v) {
             return new RowResponse(
-                    v.row().id(), v.row().revision(), v.row().code(), v.row().name(), v.row().vals(), v.labels());
+                    v.row().id(),
+                    v.row().revision(),
+                    v.row().code(),
+                    v.row().name(),
+                    v.row().vals(),
+                    v.labels());
         }
     }
 }

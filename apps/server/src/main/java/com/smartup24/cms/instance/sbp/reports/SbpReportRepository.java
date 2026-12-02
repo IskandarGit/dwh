@@ -144,14 +144,13 @@ public class SbpReportRepository {
                         update sbp_reports
                         set lock_version = lock_version + 1, modified_at = now()
                         where id = :id and lock_version = :revision
-                        """)
-                .param("id", id)
-                .param("revision", revision)
-                .update();
+                        """).param("id", id).param("revision", revision).update();
     }
 
     public int delete(long id) {
-        return jdbc.sql("delete from sbp_reports where id = :id").param("id", id).update();
+        return jdbc.sql("delete from sbp_reports where id = :id")
+                .param("id", id)
+                .update();
     }
 
     /** The roles a report is shared with. */
@@ -163,7 +162,9 @@ public class SbpReportRepository {
     }
 
     public void replaceRoles(long id, List<Long> roles) {
-        jdbc.sql("delete from sbp_report_roles where report_id = :id").param("id", id).update();
+        jdbc.sql("delete from sbp_report_roles where report_id = :id")
+                .param("id", id)
+                .update();
         for (long role : roles) {
             jdbc.sql("insert into sbp_report_roles (report_id, role_id) values (:id, :role)")
                     .param("id", id)
@@ -189,9 +190,7 @@ public class SbpReportRepository {
                           (select coalesce(string_agg(concat_ws(':', id, ref_id, ordinal, name, col_type, target_ref_id, hidden_at), ',' order by id), '')
                              from sbp_ref_cols),
                           (select concat_ws(':', count(*), max(modified_at), max(id)) from sbp_ref_rows)))
-                        """)
-                .query(String.class)
-                .single();
+                        """).query(String.class).single();
     }
 
     /**
@@ -205,9 +204,7 @@ public class SbpReportRepository {
                              from sbp_refs where archived_at is null),
                           (select coalesce(string_agg(concat_ws(':', id, ref_id, name), ',' order by id), '')
                              from sbp_ref_roles)))
-                        """)
-                .query(String.class)
-                .single();
+                        """).query(String.class).single();
     }
 
     private Stored map(ResultSet rs, int rowNum) throws SQLException {

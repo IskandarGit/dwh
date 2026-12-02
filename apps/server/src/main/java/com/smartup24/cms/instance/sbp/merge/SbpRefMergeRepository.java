@@ -38,7 +38,8 @@ public class SbpRefMergeRepository {
     public record Report(long id, Spec spec) {}
 
     /** A link column of a book: {@code hidden} — it is not shown, {@code archived} — its book is in the archive. */
-    public record LinkColumn(long id, long refId, String refName, String name, int ordinal, boolean hidden, boolean archived) {
+    public record LinkColumn(
+            long id, long refId, String refName, String name, int ordinal, boolean hidden, boolean archived) {
 
         public String key() {
             return Long.toString(id);
@@ -78,7 +79,8 @@ public class SbpRefMergeRepository {
 
     public List<Memo> memos() {
         return jdbc.sql("select signature_sha256, columns from sbp_column_memos order by signature_sha256")
-                .query((rs, n) -> new Memo(rs.getString("signature_sha256"), json.read(rs.getString("columns"), MARKUP)))
+                .query((rs, n) ->
+                        new Memo(rs.getString("signature_sha256"), json.read(rs.getString("columns"), MARKUP)))
                 .list();
     }
 
@@ -105,10 +107,7 @@ public class SbpRefMergeRepository {
                         update sbp_reports
                         set spec = cast(:spec as jsonb), modified_at = now(), lock_version = lock_version + 1
                         where id = :id
-                        """)
-                .param("id", id)
-                .param("spec", json.write(spec))
-                .update();
+                        """).param("id", id).param("spec", json.write(spec)).update();
     }
 
     /** Every column, of any book, that points at the book. */
@@ -223,9 +222,6 @@ public class SbpRefMergeRepository {
                         update sbp_refs
                         set lock_version = lock_version + 1, modified_at = now(), modified_by = :actor
                         where id = :id
-                        """)
-                .param("actor", actor)
-                .param("id", refId)
-                .update();
+                        """).param("actor", actor).param("id", refId).update();
     }
 }

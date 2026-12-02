@@ -345,7 +345,7 @@ export class SbpRefsApiService {
 
   /** Takes one book into another, all or nothing. */
   merge(request: SbpMergeRequest): Observable<SbpMergeResult> {
-    return this.api.post<SbpMergeResult>(MERGE, request, { notifyError: false });
+    return this.api.post<SbpMergeResult>(`${MERGE}/apply`, request, { notifyError: false });
   }
 
   /** Looks into a sheet of the file (the first one when `sheet` is empty); nothing is loaded. */

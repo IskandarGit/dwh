@@ -62,9 +62,7 @@ class SbpHeaderGuessTest {
     @DisplayName("число и дата, записанные текстом, — данные, а не шапка")
     void numbersAsTextAreData() {
         var rows = sheet(
-                row("Код", "Дата", "Сумма"),
-                row("00014", "01.05.2026", "1 250,5"),
-                row("00015", "02.05.2026", "300"));
+                row("Код", "Дата", "Сумма"), row("00014", "01.05.2026", "1 250,5"), row("00015", "02.05.2026", "300"));
 
         assertThat(SbpHeaderGuess.guess(rows, List.of())).isEqualTo(new Header(0, 0, 0));
     }

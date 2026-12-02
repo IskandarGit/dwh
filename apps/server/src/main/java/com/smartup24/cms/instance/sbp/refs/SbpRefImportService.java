@@ -113,7 +113,12 @@ public class SbpRefImportService {
                 columns.add(new SheetColumn(index, name, samples(sheet, index)));
             }
         }
-        return new Preview(sheet.sheets(), sheet.sheet(), sheet.headerRow(), columns, sheet.rows().size());
+        return new Preview(
+                sheet.sheets(),
+                sheet.sheet(),
+                sheet.headerRow(),
+                columns,
+                sheet.rows().size());
     }
 
     @Transactional
@@ -287,7 +292,9 @@ public class SbpRefImportService {
                 throw new IllegalStateException("The resource " + YES_WORDS + " is missing");
             }
             Set<String> out = new HashSet<>();
-            for (String line : new String(words.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+            for (String line : new String(words.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .toList()) {
                 String word = line.strip().toLowerCase(Locale.ROOT);
                 if (!word.isEmpty() && !word.startsWith("#")) {
                     out.add(word);

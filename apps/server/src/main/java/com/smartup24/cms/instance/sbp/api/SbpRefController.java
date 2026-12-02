@@ -88,7 +88,11 @@ public class SbpRefController {
         }
         if (request.roles() != null) {
             return ResponseEntity.ok(RefResponse.of(roles.saveWithBook(
-                    id, request.lockVersion(), request.toDraft(), request.roles().toDraft(), userId())));
+                    id,
+                    request.lockVersion(),
+                    request.toDraft(),
+                    request.roles().toDraft(),
+                    userId())));
         }
         return ResponseEntity.ok(
                 RefResponse.of(service.update(id, request.lockVersion(), request.toDraft(), userId())));

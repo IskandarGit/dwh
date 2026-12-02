@@ -45,7 +45,8 @@ class SbpLoadLinksStepTest {
     }
 
     @Test
-    @DisplayName("шаг в свой же справочник, сделанный один раз, — не повтор: и один, и со связями справочника после него")
+    @DisplayName(
+            "шаг в свой же справочник, сделанный один раз, — не повтор: и один, и со связями справочника после него")
     void aStepIntoTheOwnBookTakenOnceIsNoRepeat() {
         assertThat(repeats("parent")).isFalse();
         assertThat(repeats("parent", "town")).isFalse();
@@ -54,19 +55,27 @@ class SbpLoadLinksStepTest {
     }
 
     @Test
-    @DisplayName("тот же шаг в свой же справочник второй раз — повтор: подряд, с шагом после него и через другой справочник")
+    @DisplayName(
+            "тот же шаг в свой же справочник второй раз — повтор: подряд, с шагом после него и через другой справочник")
     void theSameStepIntoTheOwnBookTakenAgainIsARepeat() {
         assertThat(repeats("parent", "parent")).isTrue();
         assertThat(repeats("parent", "parent", "town")).isTrue();
-        assertThat(repeats("parent", "town", "main", "parent")).as("not right after itself").isTrue();
-        assertThat(repeats("town", "over", "over")).as("a book met later in the way has the same rule").isTrue();
+        assertThat(repeats("parent", "town", "main", "parent"))
+                .as("not right after itself")
+                .isTrue();
+        assertThat(repeats("town", "over", "over"))
+                .as("a book met later in the way has the same rule")
+                .isTrue();
     }
 
     @Test
-    @DisplayName("две разные колонки-связи на свой же справочник в одном пути — не повтор; круг через другой справочник — тоже")
+    @DisplayName(
+            "две разные колонки-связи на свой же справочник в одном пути — не повтор; круг через другой справочник — тоже")
     void anotherLinkToTheOwnBookAndAWayThroughAnotherBookAreNoRepeat() {
         assertThat(repeats("parent", "deputy")).isFalse();
-        assertThat(repeats("town", "main", "town", "main")).as("no step here leads into its own book").isFalse();
+        assertThat(repeats("town", "main", "town", "main"))
+                .as("no step here leads into its own book")
+                .isFalse();
         assertThat(repeats("parent", "town", "over", "main", "deputy")).isFalse();
     }
 

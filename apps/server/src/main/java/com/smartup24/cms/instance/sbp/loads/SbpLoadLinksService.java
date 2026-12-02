@@ -126,7 +126,8 @@ public class SbpLoadLinksService {
             implements Revisioned {}
 
     /** A link further on as a person left it. */
-    public record LinkEdit(@Nullable List<String> hops, @Nullable String name) {}
+    public record LinkEdit(
+            @Nullable List<String> hops, @Nullable String name) {}
 
     /**
      * A column of the file as a person left it on the page.
@@ -174,9 +175,7 @@ public class SbpLoadLinksService {
                     after.add(column);
                     continue;
                 }
-                Column tied = edit.inReports() != null
-                        ? marked(column, edit)
-                        : tied(column, edit, books, actor.name());
+                Column tied = edit.inReports() != null ? marked(column, edit) : tied(column, edit, books, actor.name());
                 changed.put(column.letters(), tied);
                 after.add(tied);
             }
@@ -185,7 +184,8 @@ public class SbpLoadLinksService {
             }
             // The loads of the form are held in one order — by their numbers — before any of them is written: two
             // people who keep the links of two files of one form at once wait for each other, neither is refused.
-            List<Long> held = new ArrayList<>(sameForm(load).stream().map(Load::id).toList());
+            List<Long> held =
+                    new ArrayList<>(sameForm(load).stream().map(Load::id).toList());
             held.add(id);
             held.stream().sorted().forEach(loads::lock);
             SbpLoadErrors.saved(loads.remark(id, after, revision, actor.name()));
@@ -204,9 +204,10 @@ public class SbpLoadLinksService {
                             && same != null
                             && mine.bookId() == same.bookId();
                     boolean text = tied != null && !column.hidden() && text(column) && text(tied);
-                    turned.add(fits
-                            ? column.linked(tied.role(), tied.linksOrNone())
-                            : text ? column.reporting(tied.reported()) : column);
+                    turned.add(
+                            fits
+                                    ? column.linked(tied.role(), tied.linksOrNone())
+                                    : text ? column.reporting(tied.reported()) : column);
                     any |= fits || text;
                 }
                 if (any) {
@@ -271,9 +272,8 @@ public class SbpLoadLinksService {
         if (target == null || first == null) {
             throw SbpLoadErrors.columnNotLink(column.letters());
         }
-        long roleId = edit.field() == null
-                ? target.roleId()
-                : names.id(first.id(), edit.field(), column.letters(), actor);
+        long roleId =
+                edit.field() == null ? target.roleId() : names.id(first.id(), edit.field(), column.letters(), actor);
         String role = SbpColumns.ROLE_REF + first.id() + (roleId == 0 ? "" : ":" + roleId);
         List<LinkEdit> wanted = edit.links();
         if (wanted == null) {
@@ -391,7 +391,10 @@ public class SbpLoadLinksService {
         Book at = from;
         for (String key : hops) {
             BookCol col = col(at, key);
-            words.append(words.isEmpty() ? "" : " → ").append('«').append(at.name()).append("» → ")
+            words.append(words.isEmpty() ? "" : " → ")
+                    .append('«')
+                    .append(at.name())
+                    .append("» → ")
                     .append(col == null ? "?" : col.name());
             Long target = col == null ? null : col.target();
             Book next = target == null ? null : books.book(target);
@@ -436,7 +439,11 @@ public class SbpLoadLinksService {
                 }
                 String name = name(end, link.roleId(), roleNames);
                 links.add(new LinkLine(link.hops(), name));
-                way(fields, end.id() + ":" + link.roleId(), name, end.name(),
+                way(
+                        fields,
+                        end.id() + ":" + link.roleId(),
+                        name,
+                        end.name(),
                         head + " → " + wayWords(first, link.hops(), books));
             }
             lines.add(new ColumnLine(column.letters(), column.name(), first.id(), field, links));

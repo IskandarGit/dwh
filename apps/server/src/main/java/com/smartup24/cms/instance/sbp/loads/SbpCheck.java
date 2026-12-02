@@ -82,7 +82,8 @@ public final class SbpCheck {
      * @param empty in how many rows the cell, and the spare one, is empty
      * @param missing the values that are not in the book, the most frequent first
      */
-    public record LinkStat(String col, @Nullable Long bookId, int found, int byName, int empty, List<Missing> missing) {}
+    public record LinkStat(
+            String col, @Nullable Long bookId, int found, int byName, int empty, List<Missing> missing) {}
 
     /**
      * A number column against the total of the file.
@@ -158,7 +159,8 @@ public final class SbpCheck {
         }
         options.add(new PeriodOption(PERIOD_LOAD, null));
         String byDefault = byHeader ? PERIOD_HEADER : firstDate == null ? PERIOD_LOAD : firstDate;
-        boolean known = chosen != null && options.stream().anyMatch(option -> option.source().equals(chosen));
+        boolean known = chosen != null
+                && options.stream().anyMatch(option -> option.source().equals(chosen));
         return new Period(options, known ? chosen : byDefault, byDefault);
     }
 
@@ -325,7 +327,8 @@ public final class SbpCheck {
             return SbpColumns.BY_NAME.equals(link.column().by()) ? By.NAME : By.CODE;
         }
 
-        @Nullable Reject reject(Row row) {
+        @Nullable
+        Reject reject(Row row) {
             for (Link link : links) {
                 Column column = link.column();
                 Cell cell = row.cells[link.at()];
@@ -341,9 +344,7 @@ public final class SbpCheck {
                     return new Reject(WHY_EMPTY_KEY, column.letters(), via, null, null, false, false);
                 }
                 Book book = link.book();
-                Hit hit = book == null
-                        ? null
-                        : books.lookup(book, cell.text(), by(link, via != null), column.kind());
+                Hit hit = book == null ? null : books.lookup(book, cell.text(), by(link, via != null), column.kind());
                 if (hit == null) {
                     String code = cell.text();
                     boolean tooLong = book != null
@@ -396,7 +397,11 @@ public final class SbpCheck {
                 Book book = link.book();
                 Hit hit = book == null
                         ? null
-                        : books.lookup(book, cell.text(), by(link, viaSpare), link.column().kind());
+                        : books.lookup(
+                                book,
+                                cell.text(),
+                                by(link, viaSpare),
+                                link.column().kind());
                 if (hit != null) {
                     count.found++;
                     if (hit.byName()) {
@@ -458,7 +463,8 @@ public final class SbpCheck {
                 double file = SbpText.toNum(cell);
                 boolean ok = Math.abs(file - sumsAll[at]) < TOLERANCE;
                 bad += ok ? 0 : 1;
-                cols.add(new TotalCol(loaded.get(at).letters(), file, sumsAll[at], sumsLoaded[at], sumsRefused[at], ok));
+                cols.add(
+                        new TotalCol(loaded.get(at).letters(), file, sumsAll[at], sumsLoaded[at], sumsRefused[at], ok));
             }
             return new TotalCheck(total.rowNo, cols, bad);
         }

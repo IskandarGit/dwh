@@ -68,8 +68,7 @@ public final class SbpLoadErrors {
     }
 
     public static ApiException headerNoNames(String cell, int last) {
-        return ApiException.validation(
-                "error.sbp.load_header_no_names", Map.of("cell", cell, "last", last), List.of());
+        return ApiException.validation("error.sbp.load_header_no_names", Map.of("cell", cell, "last", last), List.of());
     }
 
     public static ApiException headerRequired() {

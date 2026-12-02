@@ -102,9 +102,7 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         assertThat((String) read(linked, "$.labels['" + bankCol + "']")).isEqualTo("TEST банк А");
 
         var noSuchBank = send(
-                admin,
-                post(BASE + "/" + branch + "/rows"),
-                rowBody("F2", "TEST филиал 2", Map.of(bankCol, "99999")));
+                admin, post(BASE + "/" + branch + "/rows"), rowBody("F2", "TEST филиал 2", Map.of(bankCol, "99999")));
         assertInvalid(noSuchBank, "error.sbp.row_invalid", "error.sbp.val_ref_missing");
 
         var twin = send(
@@ -159,20 +157,25 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         long revision = ((Number) read(created, "$.revision")).longValue();
         String url = BASE + "/" + ref + "/rows/" + rowId;
 
-        assertThat(send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url), rowBody("A", "TEST без версии", Map.of()))
+        assertThat(send(
+                                admin,
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url),
+                                rowBody("A", "TEST без версии", Map.of()))
                         .getStatus())
                 .as("no revision named")
                 .isEqualTo(428);
         var saved = send(
                 admin,
-                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url).header("If-Match", "\"" + revision + "\""),
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url)
+                        .header("If-Match", "\"" + revision + "\""),
                 rowBody("A", "TEST вторая", Map.of()));
         assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
         assertThat(((Number) read(saved, "$.revision")).longValue()).isGreaterThan(revision);
 
         var stale = send(
                 admin,
-                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url).header("If-Match", "\"" + revision + "\""),
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url)
+                        .header("If-Match", "\"" + revision + "\""),
                 rowBody("A", "TEST третья", Map.of()));
         assertThat(stale.getStatus()).as("the row has moved on").isEqualTo(409);
         assertThat((String) read(sendGet(admin, BASE + "/" + ref + "/rows", 200), "$.items[0].name"))
@@ -188,11 +191,15 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         var card = sendGet(admin, BASE + "/" + ref, 200);
         Number colId = read(card, "$.columns[0].id");
         String col = String.valueOf(colId);
-        assertThat(send(admin, post(BASE + "/" + ref + "/rows"), rowBody("A", "TEST город", Map.of(col, "TEST область")))
+        assertThat(send(
+                                admin,
+                                post(BASE + "/" + ref + "/rows"),
+                                rowBody("A", "TEST город", Map.of(col, "TEST область")))
                         .getStatus())
                 .isEqualTo(201);
 
-        Map<String, Object> hide = refBody("TEST Города " + suffix, 5, false, List.of(existing(colId, "Область", true)));
+        Map<String, Object> hide =
+                refBody("TEST Города " + suffix, 5, false, List.of(existing(colId, "Область", true)));
         hide.put("lockVersion", read(card, "$.lockVersion"));
         var hidden = send(admin, put(BASE + "/" + ref), hide);
         assertThat(hidden.getStatus()).as(hidden.getContentAsString()).isEqualTo(200);
@@ -205,7 +212,8 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
                         .getStatus())
                 .isEqualTo(200);
 
-        Map<String, Object> back = refBody("TEST Города " + suffix, 5, false, List.of(existing(colId, "Область", false)));
+        Map<String, Object> back =
+                refBody("TEST Города " + suffix, 5, false, List.of(existing(colId, "Область", false)));
         back.put("lockVersion", read(hidden, "$.lockVersion"));
         var shown = send(admin, put(BASE + "/" + ref), back);
         assertThat(shown.getStatus()).as(shown.getContentAsString()).isEqualTo(200);
@@ -235,7 +243,8 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
                 .isEqualTo(204);
         assertThat(send(admin, post(BASE + "/" + bank + "/archive"), null).getStatus())
                 .isEqualTo(204);
-        assertThat((List<String>) read(sendGet(admin, BASE, 200), "$.items[*].name")).doesNotContain(bankName);
+        assertThat((List<String>) read(sendGet(admin, BASE, 200), "$.items[*].name"))
+                .doesNotContain(bankName);
         assertThat((List<String>) read(sendGet(admin, BASE + "?archived=true", 200), "$.items[*].name"))
                 .contains(bankName);
         assertThat(jdbc.sql("select count(*) from sbp_refs where id = :id")
@@ -290,7 +299,8 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
                         .getStatus())
                 .isEqualTo(200);
         var branchRows = sendGet(admin, BASE + "/" + branch + "/rows", 200);
-        assertThat((String) read(branchRows, "$.items[0].vals['" + bankCol + "']")).isEqualTo("00015");
+        assertThat((String) read(branchRows, "$.items[0].vals['" + bankCol + "']"))
+                .isEqualTo("00015");
         assertThat((String) read(branchRows, "$.items[0].labels['" + bankCol + "']"))
                 .isEqualTo("TEST банк А");
 
@@ -327,8 +337,20 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         required.put("required", true);
         long ref = createRef(
                 admin,
-                refBody(name, 3, false, List.of(choice, required, column("Сумма", "number", null), column("День", "date", null), column("Да", "bool", null))));
-        assertInvalid(send(admin, post(BASE), refBody(name, 3, false, List.of())), "error.sbp.ref_invalid", "error.sbp.ref_name_taken");
+                refBody(
+                        name,
+                        3,
+                        false,
+                        List.of(
+                                choice,
+                                required,
+                                column("Сумма", "number", null),
+                                column("День", "date", null),
+                                column("Да", "bool", null))));
+        assertInvalid(
+                send(admin, post(BASE), refBody(name, 3, false, List.of())),
+                "error.sbp.ref_invalid",
+                "error.sbp.ref_name_taken");
 
         var card = sendGet(admin, BASE + "/" + ref, 200);
         List<Number> ids = read(card, "$.columns[*].id");
@@ -355,7 +377,8 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         vals.put(String.valueOf(ids.get(4)), false);
         var good = send(admin, post(BASE + "/" + ref + "/rows"), rowBody("ABC", "TEST строка", vals));
         assertThat(good.getStatus()).as(good.getContentAsString()).isEqualTo(201);
-        assertThat(((Number) read(good, "$.vals['" + ids.get(2) + "']")).doubleValue()).isEqualTo(12.5);
+        assertThat(((Number) read(good, "$.vals['" + ids.get(2) + "']")).doubleValue())
+                .isEqualTo(12.5);
         assertThat((Boolean) read(good, "$.vals['" + ids.get(4) + "']")).isFalse();
         assertInvalid(
                 send(admin, post(BASE + "/" + ref + "/rows"), rowBody("AB", "TEST 2", Map.of())),
@@ -380,7 +403,10 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         String col = String.valueOf((Object) read(sendGet(admin, BASE + "/" + ref, 200), "$.columns[0].id"));
         for (int i = 1; i <= 5; i++) {
             Map<String, Object> vals = Map.of(col, i == 3 ? "TEST Самарканд" : "TEST город " + i);
-            assertThat(send(admin, post(BASE + "/" + ref + "/rows"), rowBody(String.valueOf(i), "TEST строка " + i, vals))
+            assertThat(send(
+                                    admin,
+                                    post(BASE + "/" + ref + "/rows"),
+                                    rowBody(String.valueOf(i), "TEST строка " + i, vals))
                             .getStatus())
                     .isEqualTo(201);
         }
@@ -415,7 +441,8 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
     void rowNamedByItsColumns() throws Exception {
         Session admin = login(adminLogin);
         long ref = createRef(
-                admin, refBody("TEST Офисы " + suffix, 5, false, List.of(textColumn("Тип", 50), textColumn("Город", 50))));
+                admin,
+                refBody("TEST Офисы " + suffix, 5, false, List.of(textColumn("Тип", 50), textColumn("Город", 50))));
         List<Number> ids = read(sendGet(admin, BASE + "/" + ref, 200), "$.columns[*].id");
         String type = String.valueOf(ids.get(0));
         String city = String.valueOf(ids.get(1));
@@ -427,7 +454,8 @@ class SbpRefControllerTest extends EmbeddedPostgresTest {
         // The other column gives no name: the row stays without one.
         var nameless = send(admin, post(rows), rowBody("2", "", Map.of(city, "TEST город")));
         assertThat(nameless.getStatus()).isEqualTo(422);
-        assertThat((List<String>) read(nameless, "$.errors[*].messageKey")).containsExactly("error.sbp.row_name_required");
+        assertThat((List<String>) read(nameless, "$.errors[*].messageKey"))
+                .containsExactly("error.sbp.row_name_required");
         // Two rows without a name and with the same values are twins.
         var twin = send(admin, post(rows), rowBody("3", " ", Map.of(type, "TEST головной офис")));
         assertThat(twin.getStatus()).isEqualTo(422);

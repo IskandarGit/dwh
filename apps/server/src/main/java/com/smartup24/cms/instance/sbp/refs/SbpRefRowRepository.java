@@ -96,7 +96,8 @@ public class SbpRefRowRepository {
                 .query(this::mapRow)
                 .list()
                 .stream()
-                .filter(row -> SbpBooks.kindCodes(String.valueOf(row.vals().get(colKey))).contains(code))
+                .filter(row -> SbpBooks.kindCodes(String.valueOf(row.vals().get(colKey)))
+                        .contains(code))
                 .findFirst();
     }
 
@@ -135,8 +136,7 @@ public class SbpRefRowRepository {
 
     /** Whether any row holds a value in this column. */
     public boolean columnHasData(long refId, String colKey) {
-        return jdbc.sql(
-                        "select exists (select 1 from sbp_ref_rows where ref_id = :refId and jsonb_exists(vals, :key))")
+        return jdbc.sql("select exists (select 1 from sbp_ref_rows where ref_id = :refId and jsonb_exists(vals, :key))")
                 .param("refId", refId)
                 .param("key", colKey)
                 .query(Boolean.class)

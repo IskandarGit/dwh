@@ -76,10 +76,22 @@ class SbpReportLookTest {
     private static final String NO_PERIOD = "(без периода)";
     private static final String TOTAL = "Итого";
     private static final String[] MONTHS = {
-        "январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"
+        "январь",
+        "февраль",
+        "март",
+        "апрель",
+        "май",
+        "июнь",
+        "июль",
+        "август",
+        "сентябрь",
+        "октябрь",
+        "ноябрь",
+        "декабрь"
     };
     private static final String[] QUARTERS = {"I", "II", "III", "IV"};
-    private static final Map<String, String> PROGRAMS = ordered("P1", "TEST программа первая", "P2", "TEST программа вторая");
+    private static final Map<String, String> PROGRAMS =
+            ordered("P1", "TEST программа первая", "P2", "TEST программа вторая");
     private static final Map<String, String> BANKS = ordered("B1", "TEST банк Альфа", "B2", "TEST банк Бета");
     private static final Map<String, String> BRANCHES =
             ordered("F1", "TEST отделение 1", "F2", "TEST отделение 2", "F3", "TEST отделение 3 с длинным названием");
@@ -105,7 +117,15 @@ class SbpReportLookTest {
     private record Rec(String program, @Nullable String branch, int month, String measure, double value) {}
 
     /** A value of a form, written the way the prototype writes it. */
-    private record V(String t, @Nullable String name, String agg, int div, @Nullable String dim, int a, int b, boolean pct) {
+    private record V(
+            String t,
+            @Nullable String name,
+            String agg,
+            int div,
+            @Nullable String dim,
+            int a,
+            int b,
+            boolean pct) {
 
         static V m(String name) {
             return new V("measure", name, "sum", 1, null, 0, 0, false);
@@ -172,7 +192,14 @@ class SbpReportLookTest {
             List<Filter> filters =
                     to == 0 ? List.of() : List.of(new Filter("period", null, null, "", YEAR + "-" + pad(to)));
             return SbpReportSpec.clean(new Spec(
-                    fields(rows), fields(cols), values.stream().map(V::value).toList(), filters, levels, step, subRows, subCols));
+                    fields(rows),
+                    fields(cols),
+                    values.stream().map(V::value).toList(),
+                    filters,
+                    levels,
+                    step,
+                    subRows,
+                    subCols));
         }
 
         private static List<Field> fields(List<String> ids) {
@@ -186,7 +213,8 @@ class SbpReportLookTest {
         return List.of(V.m(PLAN), V.m(FACT, "sum", MILLION), V.ratio(1, 0, true));
     }
 
-    private static Form form(String id, List<String> rows, List<String> cols, String step, int to, boolean codes, boolean name) {
+    private static Form form(
+            String id, List<String> rows, List<String> cols, String step, int to, boolean codes, boolean name) {
         return new Form(id, rows, cols, planFactRatio(), step, true, true, to, codes, name, false);
     }
 
@@ -260,7 +288,18 @@ class SbpReportLookTest {
                 form("ytd", List.of(F_PERIOD), List.of(F_PROGRAM), "ytd", 6, true, false),
                 new Form("aggs", bank, List.of(), aggs, "month", true, true, 6, false, true, false),
                 new Form("twenty", bank, List.of(), twenty, "month", true, true, 6, false, true, false),
-                new Form("miss", bankBranch, List.of(F_PERIOD), planFactRatio(), "quarter", true, true, 0, false, true, true),
+                new Form(
+                        "miss",
+                        bankBranch,
+                        List.of(F_PERIOD),
+                        planFactRatio(),
+                        "quarter",
+                        true,
+                        true,
+                        0,
+                        false,
+                        true,
+                        true),
                 form("big", List.of(F_BANK, F_BRANCH, F_PERIOD), List.of(F_PROGRAM), "month", 0, true, false),
                 form("wide", bank, List.of(F_PROGRAM, F_PERIOD), "month", 0, true, true));
     }
@@ -281,7 +320,12 @@ class SbpReportLookTest {
         folder = dir;
         books = new SbpBooks(List.of(
                 book(BANK, "Банк (TEST)", List.of(), BANKS, Map.of()),
-                book(BRANCH, "Отделение (TEST)", List.of(new BookCol(TO_BANK, "Банк", Kind.REF, BANK)), BRANCHES, BANK_OF),
+                book(
+                        BRANCH,
+                        "Отделение (TEST)",
+                        List.of(new BookCol(TO_BANK, "Банк", Kind.REF, BANK)),
+                        BRANCHES,
+                        BANK_OF),
                 book(PROGRAM, "Программа (TEST)", List.of(), PROGRAMS, Map.of())));
         int seed = 0;
         for (String program : PROGRAMS.keySet()) {
@@ -312,10 +356,11 @@ class SbpReportLookTest {
         ready = true;
     }
 
-    private static Book book(long id, String name, List<BookCol> cols, Map<String, String> rows, Map<String, String> link) {
+    private static Book book(
+            long id, String name, List<BookCol> cols, Map<String, String> rows, Map<String, String> link) {
         List<BookRow> list = new ArrayList<>();
-        rows.forEach((code, title) ->
-                list.add(new BookRow(code, title, link.containsKey(code) ? Map.of(TO_BANK, link.get(code)) : Map.of())));
+        rows.forEach((code, title) -> list.add(
+                new BookRow(code, title, link.containsKey(code) ? Map.of(TO_BANK, link.get(code)) : Map.of())));
         return new Book(id, name, 10, "", false, cols, list, List.of());
     }
 
@@ -326,7 +371,8 @@ class SbpReportLookTest {
         Map<String, double[]> byRow = new LinkedHashMap<>();
         for (Rec rec : RECORDS) {
             if (rec.measure().equals(PLAN)) {
-                byRow.computeIfAbsent(rec.program() + "|" + rec.branch(), key -> new double[MONTHS.length])[rec.month() - 1] =
+                byRow.computeIfAbsent(rec.program() + "|" + rec.branch(), key -> new double[MONTHS.length])[
+                                rec.month() - 1] =
                         rec.value();
             }
         }
@@ -408,7 +454,9 @@ class SbpReportLookTest {
         Map<String, Left> left = new HashMap<>();
         left.put("A", Left.link(PROGRAM, SbpColumns.BY_CODE, true));
         if (withBranch) {
-            left.put("B", Left.link(BRANCH, SbpColumns.BY_CODE, branchRequired).tied(new Link(List.of(TO_BANK), BANK, 0)));
+            left.put(
+                    "B",
+                    Left.link(BRANCH, SbpColumns.BY_CODE, branchRequired).tied(new Link(List.of(TO_BANK), BANK, 0)));
         }
         String date = String.valueOf((char) ('B' + shift));
         if (withDate) {
@@ -439,7 +487,9 @@ class SbpReportLookTest {
             Set<List<String>> rowLabels = new LinkedHashSet<>();
             for (Line line : result.lines()) {
                 if (line.kind().equals("row")) {
-                    assertThat(rowLabels.add(line.labels())).as(form.id() + ": a row twice " + line.labels()).isTrue();
+                    assertThat(rowLabels.add(line.labels()))
+                            .as(form.id() + ": a row twice " + line.labels())
+                            .isTrue();
                 }
             }
             assertThat(rowLabels).as(form.id() + ": the rows").containsExactlyInAnyOrderElementsOf(own.rowTuples());
@@ -451,7 +501,9 @@ class SbpReportLookTest {
                 }
             }
             assertThat(colLabels).as(form.id() + ": the columns").containsExactlyInAnyOrderElementsOf(own.colTuples());
-            assertThat(result.lines().getFirst().kind()).as(form.id() + ": the total stands first").isEqualTo("total");
+            assertThat(result.lines().getFirst().kind())
+                    .as(form.id() + ": the total stands first")
+                    .isEqualTo("total");
             assertThat(result.cols().getLast().key()).as(form.id()).isEqualTo(SbpReportBuilder.TOTAL);
             assertThat(result.cols().getLast().labels()).as(form.id()).isEmpty();
 
@@ -461,11 +513,15 @@ class SbpReportLookTest {
                     for (int vi = 0; vi < form.values().size(); vi++) {
                         Double shown = line.cells().get(col).get(vi);
                         Double counted = own.cell(line, result.cols().get(col), vi);
-                        String where = form.id() + " " + line.labels() + " × " + result.cols().get(col).label() + " #" + vi;
+                        String where = form.id() + " " + line.labels() + " × "
+                                + result.cols().get(col).label() + " #" + vi;
                         if (counted == null) {
                             assertThat(shown).as(where).isNull();
                         } else {
-                            assertThat(shown).as(where).isNotNull().isCloseTo(counted, within(Math.abs(counted) * 1e-12 + 1e-9));
+                            assertThat(shown)
+                                    .as(where)
+                                    .isNotNull()
+                                    .isCloseTo(counted, within(Math.abs(counted) * 1e-12 + 1e-9));
                         }
                         checked++;
                     }
@@ -476,7 +532,8 @@ class SbpReportLookTest {
     }
 
     @Test
-    @DisplayName("13 форм: подытоги строк и колонок только по первому полю и только когда включены; подписи колонки — списком")
+    @DisplayName(
+            "13 форм: подытоги строк и колонок только по первому полю и только когда включены; подписи колонки — списком")
     void subtotalsAndLabelsOfEveryForm() {
         for (Form form : forms()) {
             Result result = build(form);
@@ -488,7 +545,8 @@ class SbpReportLookTest {
                     .filter(line -> line.kind().equals("sub"))
                     .map(line -> line.labels().getFirst())
                     .toList();
-            assertThat(subs).as(form.id() + ": the subtotals of the rows")
+            assertThat(subs)
+                    .as(form.id() + ": the subtotals of the rows")
                     .containsExactlyInAnyOrderElementsOf(rowSubs ? firstRows : Set.of());
 
             boolean colSubs = form.subCols() && form.cols().size() > 1;
@@ -496,24 +554,30 @@ class SbpReportLookTest {
             own.colTuples().forEach(tuple -> firstCols.add(List.of(tuple.getFirst())));
             List<List<String>> subCols =
                     result.cols().stream().filter(Col::sub).map(Col::labels).toList();
-            assertThat(subCols).as(form.id() + ": the subtotals of the columns")
+            assertThat(subCols)
+                    .as(form.id() + ": the subtotals of the columns")
                     .containsExactlyInAnyOrderElementsOf(colSubs ? firstCols : Set.of());
             for (Col col : result.cols()) {
-                int cuts = col.key().equals(SbpReportBuilder.TOTAL) ? 0 : col.sub() ? 1 : form.cols().size();
+                int cuts = col.key().equals(SbpReportBuilder.TOTAL)
+                        ? 0
+                        : col.sub() ? 1 : form.cols().size();
                 assertThat(col.labels()).as(form.id() + ": a label for a cut").hasSize(cuts);
             }
         }
     }
 
     @Test
-    @DisplayName("13 форм: названия полей строк списком, вид каждого показателя, первый и последний период, строка под названием")
+    @DisplayName(
+            "13 форм: названия полей строк списком, вид каждого показателя, первый и последний период, строка под названием")
     void headsKindsAndPeriodsOfEveryForm() {
         Map<String, String> names = Map.of(
                 F_PROGRAM, "Программа (TEST)", F_BANK, "Банк (TEST)", F_BRANCH, "Отделение (TEST)", F_PERIOD, "Период");
         for (Form form : forms()) {
             Result result = build(form);
-            assertThat(result.rowHeads()).as(form.id()).containsExactlyElementsOf(
-                    form.rows().stream().map(names::get).toList());
+            assertThat(result.rowHeads())
+                    .as(form.id())
+                    .containsExactlyElementsOf(
+                            form.rows().stream().map(names::get).toList());
             List<String> kinds = form.values().stream()
                     .map(value -> value.t().equals("ratio")
                             ? (value.pct() ? "pct" : "ratio")
@@ -524,7 +588,8 @@ class SbpReportLookTest {
             int last = form.to() == 0 ? MONTHS.length : form.to();
             assertThat(result.firstPeriod()).as(form.id()).isEqualTo(YEAR + "-01");
             assertThat(result.lastPeriod()).as(form.id()).isEqualTo(YEAR + "-" + pad(last));
-            String line = "Январь–" + MONTHS[last - 1] + " " + YEAR + (form.step().equals("ytd") ? " · нарастающим итогом" : "");
+            String line = "Январь–" + MONTHS[last - 1] + " " + YEAR
+                    + (form.step().equals("ytd") ? " · нарастающим итогом" : "");
             assertThat(result.periodLine()).as(form.id()).isEqualTo(line);
         }
     }
@@ -553,7 +618,8 @@ class SbpReportLookTest {
         assertThat(span.first()).isNull();
         span.take(new SbpLenta.Period(2026, 0, 0));
         span.take(new SbpLenta.Period(2025, 0, 0));
-        assertThat(List.of(String.valueOf(span.first()), String.valueOf(span.last()))).containsExactly("2025", "2026");
+        assertThat(List.of(String.valueOf(span.first()), String.valueOf(span.last())))
+                .containsExactly("2025", "2026");
         span.take(new SbpLenta.Period(2026, 0, 3));
         assertThat(span.first()).as("a quarter is finer than a year").isEqualTo("2026-Q3");
         span.take(new SbpLenta.Period(2026, 5, 0));
@@ -564,10 +630,13 @@ class SbpReportLookTest {
     }
 
     @Test
-    @DisplayName("вид: итог первым, группа над своими строками, колонка названий на каждый уровень, одинаковое название подряд один раз")
+    @DisplayName(
+            "вид: итог первым, группа над своими строками, колонка названий на каждый уровень, одинаковое название подряд один раз")
     void rowsOfTheLook() {
         SbpReportLook programs = look("programs");
-        assertThat(programs.labelCols()).as("two cuts with subtotals: the group stands above, one column").isEqualTo(1);
+        assertThat(programs.labelCols())
+                .as("two cuts with subtotals: the group stands above, one column")
+                .isEqualTo(1);
         assertThat(programs.rows().stream().map(Row::kind).toList())
                 .containsExactly("grand", "group", "nested", "nested", "group", "nested");
         assertThat(programs.rows().get(1).labels()).containsExactly("TEST банк Альфа");
@@ -575,31 +644,42 @@ class SbpReportLookTest {
 
         SbpReportLook three = look("three");
         assertThat(three.labelCols()).isEqualTo(2);
-        List<Row> nested = three.rows().stream().filter(row -> row.kind().equals("nested")).toList();
+        List<Row> nested =
+                three.rows().stream().filter(row -> row.kind().equals("nested")).toList();
         assertThat(nested.get(0).shown()).containsExactly("TEST банк Альфа", "TEST отделение 1");
-        assertThat(nested.get(1).shown()).as("the bank is written once").containsExactly("", "TEST отделение 3 с длинным названием");
+        assertThat(nested.get(1).shown())
+                .as("the bank is written once")
+                .containsExactly("", "TEST отделение 3 с длинным названием");
         assertThat(nested.get(1).labels()).containsExactly("TEST банк Альфа", "TEST отделение 3 с длинным названием");
 
         SbpReportLook four = look("four");
         assertThat(four.labelCols()).as("no subtotals: a column for every cut").isEqualTo(4);
-        assertThat(four.rows().get(1).shown()).containsExactly("P1", "TEST банк Альфа", "TEST отделение 1", "I квартал 2026");
+        assertThat(four.rows().get(1).shown())
+                .containsExactly("P1", "TEST банк Альфа", "TEST отделение 1", "I квартал 2026");
         assertThat(four.rows().get(2).shown()).containsExactly("", "", "", "II квартал 2026");
         assertThat(four.rows().stream().map(Row::kind).distinct().toList()).containsExactly("grand", "plain");
 
         SbpReportLook miss = look("miss");
-        List<String> marked = miss.rows().stream().filter(Row::miss).map(row -> row.kind() + " " + row.labels().getFirst()).toList();
+        List<String> marked = miss.rows().stream()
+                .filter(Row::miss)
+                .map(row -> row.kind() + " " + row.labels().getFirst())
+                .toList();
         assertThat(marked)
                 .as("an empty cell of the branch leaves its bank empty too; a file with no column — not set")
                 .containsExactly("group " + EMPTY, "nested " + EMPTY, "group " + UNSET, "nested " + UNSET);
-        assertThat(miss.cols().stream().map(Col::label).toList()).as("a file with no dates").contains(NO_PERIOD);
+        assertThat(miss.cols().stream().map(Col::label).toList())
+                .as("a file with no dates")
+                .contains(NO_PERIOD);
     }
 
     @Test
-    @DisplayName("вид: шапка по уровням — без разрезов одна строка, два разреза — первый объединяет свои колонки и подытог")
+    @DisplayName(
+            "вид: шапка по уровням — без разрезов одна строка, два разреза — первый объединяет свои колонки и подытог")
     void headOfTheLook() {
         SbpReportLook flat = look("flat");
         assertThat(flat.headRows()).isEqualTo(1);
-        assertThat(flat.head().stream().map(HeadCell::text).toList()).containsExactly("Банк (TEST)", PLAN, FACT + ", в миллионах", "Факт / План, %");
+        assertThat(flat.head().stream().map(HeadCell::text).toList())
+                .containsExactly("Банк (TEST)", PLAN, FACT + ", в миллионах", "Факт / План, %");
 
         SbpReportLook months = look("months");
         assertThat(months.headRows()).isEqualTo(2);
@@ -611,28 +691,40 @@ class SbpReportLookTest {
 
         SbpReportLook two = look("twocols");
         assertThat(two.headRows()).isEqualTo(3);
-        List<HeadCell> top = two.head().stream().filter(cell -> cell.type() == HeadType.GROUP && cell.row() == 0).toList();
+        List<HeadCell> top = two.head().stream()
+                .filter(cell -> cell.type() == HeadType.GROUP && cell.row() == 0)
+                .toList();
         assertThat(top.stream().map(HeadCell::text).toList())
                 .containsExactly("P1 · TEST программа первая", "P2 · TEST программа вторая", TOTAL);
         // Four quarters and the subtotal of the program, three values each.
         assertThat(top.get(0).colSpan()).isEqualTo(15);
         assertThat(top.get(0).upper()).as("the first cut has a cut under it").isTrue();
-        assertThat(top.get(2).rowSpan()).as("the total takes the rows of both cuts").isEqualTo(2);
-        List<HeadCell> second = two.head().stream().filter(cell -> cell.type() == HeadType.GROUP && cell.row() == 1).toList();
+        assertThat(top.get(2).rowSpan())
+                .as("the total takes the rows of both cuts")
+                .isEqualTo(2);
+        List<HeadCell> second = two.head().stream()
+                .filter(cell -> cell.type() == HeadType.GROUP && cell.row() == 1)
+                .toList();
         assertThat(second.stream().map(HeadCell::text).limit(5).toList())
                 .containsExactly("I квартал 2026", "II квартал 2026", "III квартал 2026", "IV квартал 2026", TOTAL);
         assertThat(two.newGroup(5)).as("the second program starts a group").isTrue();
         assertThat(two.newGroup(1)).isFalse();
-        assertThat(two.newGroup(10)).as("the total of the columns starts one too").isTrue();
+        assertThat(two.newGroup(10))
+                .as("the total of the columns starts one too")
+                .isTrue();
 
         SbpReportLook off = look("twocols-off");
         assertThat(off.cols().stream().noneMatch(Col::sub)).isTrue();
-        assertThat(off.head().stream().filter(cell -> cell.type() == HeadType.GROUP).map(HeadCell::text).toList())
+        assertThat(off.head().stream()
+                        .filter(cell -> cell.type() == HeadType.GROUP)
+                        .map(HeadCell::text)
+                        .toList())
                 .containsExactly("2026", TOTAL, "P1", "P2");
     }
 
     @Test
-    @DisplayName("вид: количества целые, процент — один знак, отношение — два, число — без знаков, если все числа целые")
+    @DisplayName(
+            "вид: количества целые, процент — один знак, отношение — два, число — без знаков, если все числа целые")
     void decimalsOfTheLook() {
         SbpReportLook aggs = look("aggs");
         List<Integer> decimals = new ArrayList<>();
@@ -640,7 +732,9 @@ class SbpReportLookTest {
             decimals.add(aggs.decimals(vi));
         }
         assertThat(decimals).containsExactly(0, 0, 2, 2, 0, 2, 2, 2, 0, 1, 2);
-        assertThat(SbpReportLook.numberText(49.525, "num", 2)).as("a half goes up, as Excel shows it").isEqualTo("49.53");
+        assertThat(SbpReportLook.numberText(49.525, "num", 2))
+                .as("a half goes up, as Excel shows it")
+                .isEqualTo("49.53");
         assertThat(SbpReportLook.numberText(-49.525, "num", 2)).isEqualTo("-49.53");
         assertThat(SbpReportLook.numberText(1234567.4, "num", 0)).isEqualTo("1 234 567");
         assertThat(SbpReportLook.numberText(97.25, "pct", 1)).isEqualTo("97.3 %");
@@ -652,21 +746,26 @@ class SbpReportLookTest {
         for (int vi = 0; vi < twenty.valueCount(); vi++) {
             double longest = 0;
             for (Row row : twenty.rows()) {
-                String text = SbpReportLook.numberText(row.cells().getFirst().get(vi), twenty.kind(vi), twenty.decimals(vi));
+                String text =
+                        SbpReportLook.numberText(row.cells().getFirst().get(vi), twenty.kind(vi), twenty.decimals(vi));
                 longest = Math.max(longest, SbpReportLook.textWidth(text, true));
             }
-            assertThat((double) widths[1 + vi]).as("no number of a column is cut").isGreaterThan(longest);
+            assertThat((double) widths[1 + vi])
+                    .as("no number of a column is cut")
+                    .isGreaterThan(longest);
         }
     }
 
     @Test
-    @DisplayName("Excel в стандартном виде: название и период, шапка с объединениями, закрепление, формат по виду показателя, числа как есть")
+    @DisplayName(
+            "Excel в стандартном виде: название и период, шапка с объединениями, закрепление, формат по виду показателя, числа как есть")
     void excelOfEveryForm() throws Exception {
         String out = System.getProperty("sbp.look.out");
         for (Form form : forms()) {
             Result result = build(form);
             SbpReportLook look = SbpReportService.look(result, form.spec(), TEXTS);
-            Path file = (out == null ? folder : Files.createDirectories(Path.of(out))).resolve("TEST-" + form.id() + ".xlsx");
+            Path file = (out == null ? folder : Files.createDirectories(Path.of(out)))
+                    .resolve("TEST-" + form.id() + ".xlsx");
             Files.write(file, SbpReportExcel.write(result, look, "TEST " + form.id(), "Свод"));
             String sheet = entry(file, "xl/worksheets/sheet1.xml");
             String styles = entry(file, "xl/styles.xml");
@@ -676,21 +775,28 @@ class SbpReportLookTest {
                     .as(form.id() + ": the name and the line of periods")
                     .contains("TEST " + form.id())
                     .contains(result.periodLine());
-            assertThat(sheet).as(form.id() + ": the head, the total and the labels stay in place")
+            assertThat(sheet)
+                    .as(form.id() + ": the head, the total and the labels stay in place")
                     .contains("xSplit=\"" + look.frozenLabels() + "\"")
                     .contains("ySplit=\"" + (bodyTop + 1) + "\"");
             assertThat(sheet).as(form.id()).contains("showGridLines=\"false\"");
-            assertThat(sheet).as(form.id() + ": the name runs over the table")
+            assertThat(sheet)
+                    .as(form.id() + ": the name runs over the table")
                     .contains("<mergeCell ref=\"A1:" + letters(look.width() - 1) + "1\"/>");
             for (HeadCell cell : look.head()) {
                 if (cell.colSpan() > 1 || cell.rowSpan() > 1) {
                     String ref = letters(cell.col()) + (headTop + cell.row() + 1) + ":"
                             + letters(cell.col() + cell.colSpan() - 1) + (headTop + cell.row() + cell.rowSpan());
-                    assertThat(sheet).as(form.id() + ": the head cell " + cell.text()).contains("<mergeCell ref=\"" + ref + "\"/>");
+                    assertThat(sheet)
+                            .as(form.id() + ": the head cell " + cell.text())
+                            .contains("<mergeCell ref=\"" + ref + "\"/>");
                 }
             }
             assertThat(styles).as(form.id()).contains("#,##0;[Red]-#,##0").contains("0.0%");
-            assertThat(Pattern.compile("<col [^>]*customWidth").matcher(sheet).results().count())
+            assertThat(Pattern.compile("<col [^>]*customWidth")
+                            .matcher(sheet)
+                            .results()
+                            .count())
                     .as(form.id() + ": every column has its width")
                     .isEqualTo(look.width());
 
@@ -708,7 +814,10 @@ class SbpReportLookTest {
                             assertThat(written).as(form.id()).isNull();
                         } else {
                             double wanted = look.kind(vi).equals("pct") ? value / 100 : value;
-                            assertThat(written).as(form.id()).isNotNull().isCloseTo(wanted, within(Math.abs(wanted) * 1e-14));
+                            assertThat(written)
+                                    .as(form.id())
+                                    .isNotNull()
+                                    .isCloseTo(wanted, within(Math.abs(wanted) * 1e-14));
                             checked++;
                         }
                     }
@@ -813,7 +922,8 @@ class SbpReportLookTest {
             };
         }
 
-        @Nullable Double cell(Line line, Col col, int vi) {
+        @Nullable
+        Double cell(Line line, Col col, int vi) {
             List<Rec> inside = new ArrayList<>();
             for (Rec rec : seen) {
                 if (inRow(line, rec) && inCol(col, rec)) {
@@ -913,7 +1023,8 @@ class SbpReportLookTest {
     }
 
     private static SbpReportLook look(String id) {
-        Form form = forms().stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
+        Form form =
+                forms().stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
         return SbpReportService.look(build(form), form.spec(), TEXTS);
     }
 
@@ -953,13 +1064,15 @@ class SbpReportLookTest {
     private static String shared(Path file, String sheet) throws Exception {
         // The library writes a letter that is not Latin by its number.
         Matcher letter = Pattern.compile("&#x([0-9a-fA-F]+);").matcher(sheet + entry(file, "xl/sharedStrings.xml"));
-        return letter.replaceAll(found -> Matcher.quoteReplacement(Character.toString(Integer.parseInt(found.group(1), 16))));
+        return letter.replaceAll(
+                found -> Matcher.quoteReplacement(Character.toString(Integer.parseInt(found.group(1), 16))));
     }
 
     /** The numbers of a sheet by their cells. */
     private static Map<String, Double> numbers(String sheet) {
         Map<String, Double> numbers = new HashMap<>();
-        Matcher cell = Pattern.compile("<c r=\"([A-Z]+\\d+)\"[^>]* t=\"n\"><v>([^<]+)</v></c>").matcher(sheet);
+        Matcher cell = Pattern.compile("<c r=\"([A-Z]+\\d+)\"[^>]* t=\"n\"><v>([^<]+)</v></c>")
+                .matcher(sheet);
         while (cell.find()) {
             numbers.put(cell.group(1), Double.parseDouble(cell.group(2)));
         }

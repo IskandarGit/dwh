@@ -208,7 +208,13 @@ public class SbpLoadColumnsService {
             List<Column> stored = load.columns();
             List<Column> columns = known(load, sheet, books);
             return view(
-                    load.id(), load.revision(), stored != null, columns, load.cut(), sheet, books,
+                    load.id(),
+                    load.revision(),
+                    stored != null,
+                    columns,
+                    load.cut(),
+                    sheet,
+                    books,
                     measuresView(columns, id));
         });
     }
@@ -239,8 +245,7 @@ public class SbpLoadColumnsService {
             if (edit.cut() != null && (edit.cut() < 1 || edit.cut() > Math.max(1, cuts))) {
                 throw SbpLoadErrors.cutInvalid(Math.max(1, cuts));
             }
-            inTransaction(
-                    userId, actor -> SbpLoadErrors.saved(loads.markup(id, columns, cut, revision, actor.name())));
+            inTransaction(userId, actor -> SbpLoadErrors.saved(loads.markup(id, columns, cut, revision, actor.name())));
             return view(id, revision + 1, true, columns, cut, sheet, books, measuresView(columns, id));
         });
     }
@@ -253,7 +258,8 @@ public class SbpLoadColumnsService {
         for (ColumnEdit change : asked) {
             String role = change.role();
             if (change.field() != null && role == null) {
-                String letters = change.letters() == null ? "" : change.letters().strip();
+                String letters =
+                        change.letters() == null ? "" : change.letters().strip();
                 Target target = cols.stream()
                         .filter(col -> col.letters.equals(letters))
                         .findFirst()
@@ -323,7 +329,11 @@ public class SbpLoadColumnsService {
                 .filter(one -> one.letters.equals(wanted))
                 .findFirst()
                 .orElseThrow(() -> SbpLoadErrors.columnUnknown(wanted));
-        setMeasure(col, measure == null ? "" : measure, cols, measuresView(stored, id).options());
+        setMeasure(
+                col,
+                measure == null ? "" : measure,
+                cols,
+                measuresView(stored, id).options());
         List<Column> columns = cols.stream().map(Col::column).toList();
         inTransaction(userId, actor -> {
             SbpLoadErrors.saved(loads.remark(id, columns, revision, actor.name()));
@@ -492,7 +502,8 @@ public class SbpLoadColumnsService {
         String chosen = wanted.isEmpty()
                 ? null
                 : offered.stream()
-                        .filter(one -> one.id() == id && SbpMeasures.key(one.name()).equals(wanted))
+                        .filter(one ->
+                                one.id() == id && SbpMeasures.key(one.name()).equals(wanted))
                         .map(Known::name)
                         .findFirst()
                         .orElseThrow(() -> SbpLoadErrors.columnSettingInvalid(col.letters));
@@ -500,12 +511,14 @@ public class SbpLoadColumnsService {
         for (Col one : cols) {
             boolean together = !one.hidden
                     && one.role.equals(col.role)
-                    && SbpMeasures.key(SbpMeasures.name(one.measure, one.name, one.role)).equals(now);
+                    && SbpMeasures.key(SbpMeasures.name(one.measure, one.name, one.role))
+                            .equals(now);
             if (!together) {
                 continue;
             }
-            boolean asHeader =
-                    chosen == null || SbpMeasures.key(SbpMeasures.headerName(one.name, one.role)).equals(wanted);
+            boolean asHeader = chosen == null
+                    || SbpMeasures.key(SbpMeasures.headerName(one.name, one.role))
+                            .equals(wanted);
             one.measure = asHeader ? null : chosen;
         }
     }
@@ -621,7 +634,9 @@ public class SbpLoadColumnsService {
             }
             int count = 0;
             for (SbpTotals.Row row : prepared.data()) {
-                if (!row.total() && (cut == 0 || row.cut() == cut) && sheet.at(row.rowNo() - 1, column.index()) == null) {
+                if (!row.total()
+                        && (cut == 0 || row.cut() == cut)
+                        && sheet.at(row.rowNo() - 1, column.index()) == null) {
                     count++;
                 }
             }

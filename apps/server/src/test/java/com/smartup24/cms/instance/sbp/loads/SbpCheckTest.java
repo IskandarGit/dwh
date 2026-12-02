@@ -63,7 +63,9 @@ class SbpCheckTest {
         assertThat(result.loaded())
                 .as("the code found, and the empty code taken by name from the spare column")
                 .isEqualTo(2);
-        assertThat(result.refused().stream().map(refused -> refused.row().rowNo()).toList())
+        assertThat(result.refused().stream()
+                        .map(refused -> refused.row().rowNo())
+                        .toList())
                 .containsExactly(6, 8, 9, 10, 11, 12);
         List<Reject> why = result.refused().stream().map(SbpCheck.Refused::why).toList();
         assertThat(why.get(0))
@@ -84,7 +86,9 @@ class SbpCheckTest {
         assertThat(result.links().getFirst().found()).isEqualTo(5);
         assertThat(result.links().getFirst().byName()).isEqualTo(1);
         assertThat(result.links().getFirst().empty()).isEqualTo(1);
-        assertThat(result.links().getFirst().missing().stream().map(SbpCheck.Missing::code).toList())
+        assertThat(result.links().getFirst().missing().stream()
+                        .map(SbpCheck.Missing::code)
+                        .toList())
                 .as("equally frequent values go by the code")
                 .containsExactly("0010", "1");
 
@@ -101,8 +105,9 @@ class SbpCheckTest {
     @DisplayName("необязательная ссылка пропускает пустой код; строки другого среза не грузятся и не проверяются")
     void optionalLinkAndCuts() {
         List<Column> columns = List.of(
-                new Column(0, "A", "Банк", "Банк", List.of(), "ref:1", false, null, null, List.of(), "code", false,
-                        true, 1, "", false, false, null, null, null),
+                new Column(
+                        0, "A", "Банк", "Банк", List.of(), "ref:1", false, null, null, List.of(), "code", false, true,
+                        1, "", false, false, null, null, null),
                 column(1, "Сумма", SbpColumns.ROLE_NUM, null, ""));
         Row first = row(5, null, number("1"));
         first.cut = 1;

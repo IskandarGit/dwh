@@ -104,8 +104,9 @@ public final class SbpSheet {
                 throw new IllegalStateException("The resource " + resource + " is missing");
             }
             List<String> lines = new ArrayList<>();
-            for (String line :
-                    new String(content.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+            for (String line : new String(content.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .toList()) {
                 String text = line.strip();
                 if (!text.isEmpty() && !text.startsWith("#")) {
                     lines.add(text);

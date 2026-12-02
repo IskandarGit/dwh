@@ -17,15 +17,19 @@ class SbpMeasuresTest {
     @Test
     @DisplayName("показатель колонки — нижний этаж шапки, кроме периода; выбранный человеком стоит вместо него")
     void nameByHeaderOrChosen() {
-        assertThat(SbpMeasures.name(column("C", "TEST план / режа / Январь", "num", null))).isEqualTo("режа");
+        assertThat(SbpMeasures.name(column("C", "TEST план / режа / Январь", "num", null)))
+                .isEqualTo("режа");
         assertThat(SbpMeasures.name(column("C", "Январь", "num", null))).isEqualTo("число");
-        assertThat(SbpMeasures.name(column("C", "TEST план / сумма / Январь", "num", "режа"))).isEqualTo("режа");
-        assertThat(SbpMeasures.name(column("C", "TEST план / сумма", "num", "  "))).isEqualTo("сумма");
+        assertThat(SbpMeasures.name(column("C", "TEST план / сумма / Январь", "num", "режа")))
+                .isEqualTo("режа");
+        assertThat(SbpMeasures.name(column("C", "TEST план / сумма", "num", "  ")))
+                .isEqualTo("сумма");
         assertThat(SbpMeasures.key("  Режа   2026 ")).isEqualTo(SbpMeasures.key("режа 2026"));
     }
 
     @Test
-    @DisplayName("показатели файлов: каждый один раз, первым написанием; сумма и счёт документов под одним именем — два показателя")
+    @DisplayName(
+            "показатели файлов: каждый один раз, первым написанием; сумма и счёт документов под одним именем — два показателя")
     void knownMeasures() {
         List<Known> known = SbpMeasures.known(List.of(
                 List.of(column("C", "Режа / Январь", "num", null), column("D", "Режа / Февраль", "num", null)),
@@ -39,7 +43,8 @@ class SbpMeasuresTest {
     }
 
     @Test
-    @DisplayName("строки показателей листа: по названию шапки, с числом колонок; «стоит отдельно», когда в других файлах такого нет")
+    @DisplayName(
+            "строки показателей листа: по названию шапки, с числом колонок; «стоит отдельно», когда в других файлах такого нет")
     void linesOfSheet() {
         List<Column> columns = List.of(
                 column("C", "сумма / Январь", "num", null),
@@ -60,7 +65,8 @@ class SbpMeasuresTest {
     }
 
     @Test
-    @DisplayName("выбор показателя: колонки того же показателя листа идут вместе; пустой выбор — как в шапке; чужой — отказ")
+    @DisplayName(
+            "выбор показателя: колонки того же показателя листа идут вместе; пустой выбор — как в шапке; чужой — отказ")
     void choosingMovesTheColumnsOfOneMeasureTogether() {
         List<Col> cols = SbpColumns.working(List.of(
                 column("C", "сумма / Январь", "num", null),
@@ -68,7 +74,8 @@ class SbpMeasuresTest {
                 column("E", "хажм", "num", null),
                 column("F", "TEST шартнома", "id", null),
                 column("G", "TEST изоҳ", "text", null)));
-        List<Known> offered = List.of(new Known("Режа", false), new Known("хажм", false), new Known("TEST битим", true));
+        List<Known> offered =
+                List.of(new Known("Режа", false), new Known("хажм", false), new Known("TEST битим", true));
 
         SbpLoadColumnsService.setMeasure(cols.get(0), " режа ", cols, offered);
         assertThat(cols).extracting(col -> col.measure).containsExactly("Режа", "Режа", null, null, null);
@@ -97,7 +104,8 @@ class SbpMeasuresTest {
     }
 
     @Test
-    @DisplayName("выбранный показатель переживает запись колонки в базу и чтение из неё; колонка без него читается как прежде")
+    @DisplayName(
+            "выбранный показатель переживает запись колонки в базу и чтение из неё; колонка без него читается как прежде")
     void chosenMeasureIsKeptInJson() {
         tools.jackson.databind.ObjectMapper mapper = new tools.jackson.databind.ObjectMapper();
         String written = mapper.writeValueAsString(column("C", "TEST план / сумма", "num", "режа"));
@@ -110,13 +118,51 @@ class SbpMeasuresTest {
 
     private static Column column(String letters, String name, String role, String measure) {
         return new Column(
-                letters.charAt(0) - 'A', letters, name, name, List.of(), role, false, null, null, List.of(), null,
-                null, false, 1, "", false, false, null, null, null, measure);
+                letters.charAt(0) - 'A',
+                letters,
+                name,
+                name,
+                List.of(),
+                role,
+                false,
+                null,
+                null,
+                List.of(),
+                null,
+                null,
+                false,
+                1,
+                "",
+                false,
+                false,
+                null,
+                null,
+                null,
+                measure);
     }
 
     private static Column hidden(Column column) {
         return new Column(
-                column.index(), column.letters(), column.fileName(), column.name(), List.of(), column.role(), true,
-                null, null, List.of(), null, null, false, 1, "", false, false, null, null, null, column.measure());
+                column.index(),
+                column.letters(),
+                column.fileName(),
+                column.name(),
+                List.of(),
+                column.role(),
+                true,
+                null,
+                null,
+                List.of(),
+                null,
+                null,
+                false,
+                1,
+                "",
+                false,
+                false,
+                null,
+                null,
+                null,
+                column.measure());
     }
 }

@@ -98,8 +98,8 @@ public class SbpRefStructureValidator {
     private void checkCodeLenFits(Ref existing, int codeLen, List<FieldErrorItem> errors) {
         Optional<String> longest = rows.longestCode(existing.id());
         if (longest.isPresent() && longest.get().length() > codeLen) {
-            errors.add(SbpRefErrors.field(
-                    "codeLen", "code_len_too_short", Map.of("len", codeLen, "code", longest.get())));
+            errors.add(
+                    SbpRefErrors.field("codeLen", "code_len_too_short", Map.of("len", codeLen, "code", longest.get())));
         }
     }
 

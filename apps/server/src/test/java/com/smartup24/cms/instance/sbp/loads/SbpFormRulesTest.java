@@ -74,7 +74,9 @@ class SbpFormRulesTest {
                 row("2601", 20, "TEST б", null));
         List<Column> guessed = SbpColumns.guess(first, BOOKS);
         assertThat(guessed.stream().map(Column::role)).containsExactly("ref:2", "num", "text", "text");
-        assertThat(guessed.get(3).hidden()).as("a column the header has no name for is not loaded").isTrue();
+        assertThat(guessed.get(3).hidden())
+                .as("a column the header has no name for is not loaded")
+                .isTrue();
 
         List<Column> left = new ArrayList<>();
         left.add(with(guessed.get(0), "ref:2:7", "Район выдачи", false));
@@ -82,10 +84,7 @@ class SbpFormRulesTest {
         left.add(with(guessed.get(2), "text", "Изоҳ", true));
         left.add(guessed.get(3));
 
-        Sheet next = sheet(
-                0,
-                row("Район коди", "Сумма", "Изоҳ"),
-                row("2601", 5, "TEST в"));
+        Sheet next = sheet(0, row("Район коди", "Сумма", "Изоҳ"), row("2601", 5, "TEST в"));
         assertThat(SbpColumns.signature(next))
                 .as("the unnamed column is not a part of the signature: it may hold nothing in another period")
                 .isEqualTo(SbpColumns.signature(left));
@@ -93,8 +92,12 @@ class SbpFormRulesTest {
         assertThat(remembered.stream().map(Column::role)).containsExactly("ref:2:7", "num", "text");
         assertThat(remembered.stream().map(Column::name)).containsExactly("Район выдачи", "Сумма кредита", "Изоҳ");
         assertThat(remembered.get(2).hidden()).isTrue();
-        assertThat(remembered.get(0).by()).as("how the values are looked for is found anew").isEqualTo("code");
-        assertThat(remembered.get(0).examples()).as("the examples are of the new file").containsExactly("2601");
+        assertThat(remembered.get(0).by())
+                .as("how the values are looked for is found anew")
+                .isEqualTo("code");
+        assertThat(remembered.get(0).examples())
+                .as("the examples are of the new file")
+                .containsExactly("2601");
     }
 
     @Test
@@ -136,7 +139,8 @@ class SbpFormRulesTest {
     }
 
     @Test
-    @DisplayName("весь файл относится к: строка справочника находится по названию и по коду в имени файла, листе, шапке и над таблицей")
+    @DisplayName(
+            "весь файл относится к: строка справочника находится по названию и по коду в имени файла, листе, шапке и над таблицей")
     void rowIsFoundInThePlaces() {
         List<Column> loaded = SbpCheck.loaded(SbpColumns.guess(
                 sheet(
@@ -149,9 +153,10 @@ class SbpFormRulesTest {
                 "ПҚ-312",
                 loaded,
                 List.of(new Above("B2", "TEST Самарканд вилояти, 77")));
-        assertThat(places.stream().map(Place::where))
-                .containsExactly("file", "sheet", "floor", "above:B2");
-        assertThat(places.getFirst().text()).as("the tail of the file name is left out").isEqualTo("TEST toshkent shahri 2026");
+        assertThat(places.stream().map(Place::where)).containsExactly("file", "sheet", "floor", "above:B2");
+        assertThat(places.getFirst().text())
+                .as("the tail of the file name is left out")
+                .isEqualTo("TEST toshkent shahri 2026");
 
         List<Candidate> found = SbpFileKeys.candidates(places, BOOKS);
         assertThat(SbpFileKeys.of(found, REGION.id()).stream().map(Candidate::code))
@@ -177,7 +182,9 @@ class SbpFormRulesTest {
         assertThat(SbpFileKeys.sharedFloors(List.of("Жами / сони", "Жами / сумма", "Изоҳ", "Сана", "Район")))
                 .as("two columns of five is less than a half")
                 .isEmpty();
-        assertThat(SbpFileKeys.sharedFloors(List.of("Жами / Жами"))).as("one column shares nothing").isEmpty();
+        assertThat(SbpFileKeys.sharedFloors(List.of("Жами / Жами")))
+                .as("one column shares nothing")
+                .isEmpty();
     }
 
     @Test

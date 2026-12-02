@@ -54,12 +54,11 @@ public class SbpLoadSheetReader {
     private static final Pattern DATE_LETTERS = Pattern.compile("[dmyhs]");
 
     /** A formula names another sheet: 'Sheet name'!A1 or Sheet!A1. */
-    private static final Pattern OTHER_SHEET =
-            Pattern.compile("(?:'([^']+)'|([^\\s!'\"(),:;+\\-*/=<>&]+))!");
+    private static final Pattern OTHER_SHEET = Pattern.compile("(?:'([^']+)'|([^\\s!'\"(),:;+\\-*/=<>&]+))!");
 
     /** What a formula that failed shows in its cell: such a cell counts as empty. */
-    private static final java.util.Set<String> FORMULA_ERRORS = java.util.Set.of(
-            "#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "#GETTING_DATA");
+    private static final java.util.Set<String> FORMULA_ERRORS =
+            java.util.Set.of("#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!", "#GETTING_DATA");
 
     /** Day 0 of Excel. */
     private static final LocalDate DAY_ZERO = LocalDate.of(1899, 12, 30);
@@ -169,8 +168,7 @@ public class SbpLoadSheetReader {
      * @param merges every merged area of the sheet
      * @param formulas the columns that hold formulas, by column index
      */
-    public record Full(
-            List<List<@Nullable Cell>> rows, List<Merge> merges, Map<Integer, FormulaStat> formulas) {}
+    public record Full(List<List<@Nullable Cell>> rows, List<Merge> merges, Map<Integer, FormulaStat> formulas) {}
 
     /** Reads the whole sheet: what the columns hold is told by all of its rows. */
     public Full full(Path file, String sheetName) {

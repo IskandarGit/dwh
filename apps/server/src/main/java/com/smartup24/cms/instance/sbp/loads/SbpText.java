@@ -93,7 +93,9 @@ final class SbpText {
 
     /** The number of a cell {@link #isNum} takes as one. */
     static double toNum(Cell cell) {
-        String text = cell.number() ? cell.text() : SPACES.matcher(cell.text()).replaceAll("").replaceFirst(",", ".");
+        String text = cell.number()
+                ? cell.text()
+                : SPACES.matcher(cell.text()).replaceAll("").replaceFirst(",", ".");
         return Double.parseDouble(text);
     }
 
@@ -207,15 +209,17 @@ final class SbpText {
             return word;
         }
         StringBuilder out = new StringBuilder();
-        for (int at = 0; at < word.length(); at++) {
+        int at = 0;
+        while (at < word.length()) {
             String two = word.substring(at, Math.min(at + 2, word.length()));
             String pair = LATIN_PAIRS.get(two);
             if (pair != null) {
                 out.append(pair);
-                at++;
+                at += 2;
             } else {
                 String letter = word.substring(at, at + 1);
                 out.append(LATIN_LETTERS.getOrDefault(letter, letter));
+                at++;
             }
         }
         return out.toString();
@@ -270,7 +274,8 @@ final class SbpText {
         for (String pair : word(key).split(",")) {
             int split = pair.indexOf(':');
             if (split < 1) {
-                throw new IllegalStateException("A pair of " + key + " in column-words.txt is not <from>:<to>: " + pair);
+                throw new IllegalStateException(
+                        "A pair of " + key + " in column-words.txt is not <from>:<to>: " + pair);
             }
             pairs.put(pair.substring(0, split), pair.substring(split + 1));
         }

@@ -80,10 +80,13 @@ final class SbpReportBuilder {
         int cnt;
         double min = Double.NaN;
         double max = Double.NaN;
-        @Nullable Set<String> set;
+
+        @Nullable
+        Set<String> set;
 
         /** A count of rows: the row of a file counted last. */
-        @Nullable FileRow row;
+        @Nullable
+        FileRow row;
 
         int[] ids = new int[4];
         int kept;
@@ -195,13 +198,19 @@ final class SbpReportBuilder {
         static Result failed(String error) {
             List<String> none = List.of();
             return new Result(
-                    error, List.of(), List.of(), List.of(), none, none, none, none, null, null, "", none, Map.of(), 0, 0, 0,
-                    0, none);
+                    error, List.of(), List.of(), List.of(), none, none, none, none, null, null, "", none, Map.of(), 0,
+                    0, 0, 0, none);
         }
     }
 
     /** An entry of the ribbon a value of a cell is counted from. */
-    record ExplainRow(String file, String sheet, int rowNo, String col, @Nullable Double value, @Nullable String text) {}
+    record ExplainRow(
+            String file,
+            String sheet,
+            int rowNo,
+            String col,
+            @Nullable Double value,
+            @Nullable String text) {}
 
     /** What a value of a cell is made of: {@code n} entries, the first of them listed. */
     record ExplainPart(String name, int n, List<ExplainRow> rows) {}
@@ -353,7 +362,9 @@ final class SbpReportBuilder {
                 values.stream().map(this::valueName).toList(),
                 values.stream().map(this::shortName).toList(),
                 values.stream().map(SbpReportBuilder::kindOf).toList(),
-                rows.stream().map(field -> fieldName(field.t(), field.dim(), null)).toList(),
+                rows.stream()
+                        .map(field -> fieldName(field.t(), field.dim(), null))
+                        .toList(),
                 counting.span.first(),
                 counting.span.last(),
                 periodLine(counting.span, counting.periodShown()),
@@ -447,7 +458,8 @@ final class SbpReportBuilder {
     }
 
     /** What a value of a cell is made of; null — the report has no such cell. */
-    @Nullable List<ExplainPart> explain(Result result, String rowKey, String colKey, int valueIndex) {
+    @Nullable
+    List<ExplainPart> explain(Result result, String rowKey, String colKey, int valueIndex) {
         if (!result.ok() || valueIndex < 0 || valueIndex >= values.size()) {
             return null;
         }
@@ -574,11 +586,13 @@ final class SbpReportBuilder {
             }
         }
 
-        @Nullable String first() {
+        @Nullable
+        String first() {
             return finest(first);
         }
 
-        @Nullable String last() {
+        @Nullable
+        String last() {
             return finest(last);
         }
 
@@ -611,7 +625,8 @@ final class SbpReportBuilder {
             return first.equals(last) ? first : first + "–" + last;
         }
         if (first.charAt(MONTH_FROM) == 'Q') {
-            String from = quarterLabel("period.quarter", first.charAt(MONTH_FROM + 1) - '0', Integer.parseInt(firstYear));
+            String from =
+                    quarterLabel("period.quarter", first.charAt(MONTH_FROM + 1) - '0', Integer.parseInt(firstYear));
             String to = quarterLabel("period.quarter", last.charAt(MONTH_FROM + 1) - '0', Integer.parseInt(lastYear));
             return first.equals(last) ? from : from + " – " + to;
         }
@@ -650,13 +665,12 @@ final class SbpReportBuilder {
             if (agg.equals(SbpReportSpec.AGG_COUNT)) {
                 return (double) acc.cnt;
             }
-            double number =
-                    switch (agg) {
-                        case SbpReportSpec.AGG_AVG -> acc.sum / acc.cnt;
-                        case SbpReportSpec.AGG_MAX -> acc.max;
-                        case SbpReportSpec.AGG_MIN -> acc.min;
-                        default -> acc.sum;
-                    };
+            double number = switch (agg) {
+                case SbpReportSpec.AGG_AVG -> acc.sum / acc.cnt;
+                case SbpReportSpec.AGG_MAX -> acc.max;
+                case SbpReportSpec.AGG_MIN -> acc.min;
+                default -> acc.sum;
+            };
             return Double.isNaN(number) ? null : number / value.divOr1();
         }
         if (SbpReportSpec.T_LEVEL.equals(value.t())) {
@@ -740,7 +754,8 @@ final class SbpReportBuilder {
         Map<String, List<Use>> sheets = new LinkedHashMap<>();
         for (Use use : uses) {
             if (use.source.cut() != 0) {
-                sheets.computeIfAbsent(use.source.load().fileName() + SEP + use.source.sheet(), key -> new ArrayList<>())
+                sheets.computeIfAbsent(
+                                use.source.load().fileName() + SEP + use.source.sheet(), key -> new ArrayList<>())
                         .add(use);
             }
         }
@@ -799,11 +814,23 @@ final class SbpReportBuilder {
             if (!use.lostRows.isEmpty()) {
                 out.add(texts.fill(
                         "warn.lost",
-                        Map.of("file", fileName(use.source), "dims", dimNames(use.noPathFilters), "n", use.lostRows.size())));
+                        Map.of(
+                                "file",
+                                fileName(use.source),
+                                "dims",
+                                dimNames(use.noPathFilters),
+                                "n",
+                                use.lostRows.size())));
             } else if (!use.unsetRows.isEmpty()) {
                 out.add(texts.fill(
                         "warn.unset",
-                        Map.of("file", fileName(use.source), "dims", dimNames(use.noPathDims), "n", use.unsetRows.size())));
+                        Map.of(
+                                "file",
+                                fileName(use.source),
+                                "dims",
+                                dimNames(use.noPathDims),
+                                "n",
+                                use.unsetRows.size())));
             }
         }
         return out;
@@ -833,7 +860,9 @@ final class SbpReportBuilder {
             return new Part(SbpLenta.NONE_KEY, texts.of("period.none"), SORT_NO_PERIOD, true);
         }
         int y = period.y();
-        int q = period.q() > 0 ? period.q() : period.m() > 0 ? (period.m() + MONTHS_IN_QUARTER - 1) / MONTHS_IN_QUARTER : 0;
+        int q = period.q() > 0
+                ? period.q()
+                : period.m() > 0 ? (period.m() + MONTHS_IN_QUARTER - 1) / MONTHS_IN_QUARTER : 0;
         if (step.equals(SbpReportSpec.KIND_YEAR)) {
             return new Part(String.valueOf(y), String.valueOf(y), y + "-00", false);
         }
@@ -864,9 +893,7 @@ final class SbpReportBuilder {
         String year = monthKey.substring(0, YEAR_CHARS);
         int month = Integer.parseInt(monthKey.substring(MONTH_FROM));
         String first = texts.month(1);
-        String label = month == 1
-                ? first + " " + year
-                : first + "–" + texts.monthInside(month) + " " + year;
+        String label = month == 1 ? first + " " + year : first + "–" + texts.monthInside(month) + " " + year;
         return new Part(monthKey, label, monthKey, false);
     }
 
@@ -883,7 +910,10 @@ final class SbpReportBuilder {
         String missing = resolved.missing();
         if (missing != null) {
             return new Part(
-                    MISSING_KEY + missing, texts.fill("part.missing", Map.of("code", missing)), SORT_MISSING + missing, true);
+                    MISSING_KEY + missing,
+                    texts.fill("part.missing", Map.of("code", missing)),
+                    SORT_MISSING + missing,
+                    true);
         }
         String code = resolved.code() == null ? "" : resolved.code();
         return labelCache
@@ -914,10 +944,14 @@ final class SbpReportBuilder {
         List<RowKey> list = new ArrayList<>(keys.values());
         list.sort((one, other) -> {
             for (int at = 0; at < one.parts.size(); at++) {
-                int order = one.parts.get(at).sort().compareTo(other.parts.get(at).sort());
+                int order =
+                        one.parts.get(at).sort().compareTo(other.parts.get(at).sort());
                 if (order == 0) {
                     // Two rows signed alike are still two rows: each keeps its own rows under it.
-                    order = one.parts.get(at).key().compareTo(other.parts.get(at).key());
+                    order = one.parts
+                            .get(at)
+                            .key()
+                            .compareTo(other.parts.get(at).key());
                 }
                 if (order != 0) {
                     return order;
@@ -1191,8 +1225,8 @@ final class SbpReportBuilder {
                     Path path = dim == null ? null : use.paths.get(dim);
                     Book book = dim == null ? null : dims.book(dim);
                     if (SbpReportSpec.T_LEVEL.equals(value.t()) && path != null && book != null) {
-                        known[at] = dims.resolve(entry.k, entry.info, path, book)
-                                .code();
+                        known[at] =
+                                dims.resolve(entry.k, entry.info, path, book).code();
                     }
                 }
                 lastValueCodes = known;
@@ -1225,7 +1259,8 @@ final class SbpReportBuilder {
                 if (from.isEmpty() && to.isEmpty()) {
                     continue;
                 }
-                String key = periodPart(lenta.periodOf(entry), SbpReportSpec.KIND_MONTH).key();
+                String key = periodPart(lenta.periodOf(entry), SbpReportSpec.KIND_MONTH)
+                        .key();
                 if ((!from.isEmpty() && key.compareTo(from) < 0) || (!to.isEmpty() && key.compareTo(to) > 0)) {
                     return false;
                 }
@@ -1245,8 +1280,7 @@ final class SbpReportBuilder {
                 if (path == null || book == null) {
                     return false;
                 }
-                String code = dims.resolve(entry.k, entry.info, path, book)
-                        .code();
+                String code = dims.resolve(entry.k, entry.info, path, book).code();
                 if (code == null || !codes.contains(code)) {
                     return false;
                 }

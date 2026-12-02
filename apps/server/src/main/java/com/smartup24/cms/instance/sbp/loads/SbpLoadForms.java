@@ -4,15 +4,12 @@ import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Sheet;
 import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 

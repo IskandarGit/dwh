@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 /** The ends of a cell are cut as a browser cuts them; the file name loses the folders before it. */
 class SbpTextTrimTest {
 
-    private static final String ALL = " \t\n\u000b\f\r\u00a0\u1680\u2000\u2005\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+    private static final String ALL =
+            " \t\n\u000b\f\r\u00a0\u1680\u2000\u2005\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
 
     @Test
     @DisplayName("обрезка краёв: все виды пробелов браузера, середина не тронута")
@@ -17,7 +18,9 @@ class SbpTextTrimTest {
         assertThat(SbpText.trim(ALL)).isEmpty();
         assertThat(SbpText.trim("")).isEmpty();
         assertThat(SbpText.trim("без краёв")).isEqualTo("без краёв");
-        assertThat(SbpText.trim("\u200bне пробел\u200b")).as("a zero-width space is not white space").hasSize(11);
+        assertThat(SbpText.trim("\u200bне пробел\u200b"))
+                .as("a zero-width space is not white space")
+                .hasSize(11);
         assertThat(SbpText.blank(ALL)).isTrue();
     }
 

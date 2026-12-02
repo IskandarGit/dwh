@@ -177,12 +177,16 @@ final class SbpLenta {
             if (hasHeaderPeriod) {
                 return SbpCheck.PERIOD_HEADER;
             }
-            return dateCols.isEmpty() ? SbpCheck.PERIOD_LOAD : dateCols.getFirst().letter();
+            return dateCols.isEmpty()
+                    ? SbpCheck.PERIOD_LOAD
+                    : dateCols.getFirst().letter();
         }
 
         /** The entries of the load that are in the reports: not shadowed by a newer file. */
         List<Entry> live() {
-            return shadowed == 0 ? entries : entries.stream().filter(entry -> !entry.shadow).toList();
+            return shadowed == 0
+                    ? entries
+                    : entries.stream().filter(entry -> !entry.shadow).toList();
         }
     }
 
@@ -231,7 +235,8 @@ final class SbpLenta {
     }
 
     /** The period of an entry by the source of the period of its load. */
-    @Nullable Period periodOf(Entry entry) {
+    @Nullable
+    Period periodOf(Entry entry) {
         return periodOf(entry, entry.info.periodSource(), zone);
     }
 
@@ -290,10 +295,14 @@ final class SbpLenta {
         }
         for (NumCol col : numCols) {
             info.hasHeaderPeriod |= col.period() != null;
-            info.measureCols.computeIfAbsent(col.name(), name -> new ArrayList<>()).add(col.column().letters());
+            info.measureCols
+                    .computeIfAbsent(col.name(), name -> new ArrayList<>())
+                    .add(col.column().letters());
         }
         for (NumCol col : idCols) {
-            info.measureCols.computeIfAbsent(col.name(), name -> new ArrayList<>()).add(col.column().letters());
+            info.measureCols
+                    .computeIfAbsent(col.name(), name -> new ArrayList<>())
+                    .add(col.column().letters());
             info.idNames.add(col.name());
         }
 
@@ -322,7 +331,10 @@ final class SbpLenta {
                     continue;
                 }
                 double value = round(SbpReportBridge.toNum(cell) * col.column().unit());
-                add(info, new Entry(info, k, col.period(), col.name(), col.column().letters(), value, null));
+                add(
+                        info,
+                        new Entry(
+                                info, k, col.period(), col.name(), col.column().letters(), value, null));
             }
             for (NumCol col : idCols) {
                 Cell cell = cells[col.at()];
@@ -360,7 +372,8 @@ final class SbpLenta {
             By by = SbpColumns.BY_NAME.equals(col.column().by()) ? By.NAME : By.CODE;
             Hit hit = book == null
                     ? null
-                    : SbpReportBridge.lookup(books, book, cell.text(), by, col.column().kind());
+                    : SbpReportBridge.lookup(
+                            books, book, cell.text(), by, col.column().kind());
             keys[index] = hit == null
                     ? new Key(refId, col.dk(), false, false, cell.text())
                     : new Key(refId, col.dk(), false, true, hit.code());
@@ -397,7 +410,9 @@ final class SbpLenta {
         for (List<Source> form : forms.values()) {
             form.sort((one, other) -> {
                 int byTime = when(other).compareTo(when(one));
-                return byTime != 0 ? byTime : Long.compare(other.load().id(), one.load().id());
+                return byTime != 0
+                        ? byTime
+                        : Long.compare(other.load().id(), one.load().id());
             });
             Map<String, Source> coveredBy = new HashMap<>();
             Source snapshotBy = null;

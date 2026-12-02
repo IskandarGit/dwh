@@ -45,7 +45,9 @@ class SbpLoadFormsMigrationTest extends EmbeddedPostgresTest {
                     returning id
                     """).query(Long.class).single();
             // A migration runs with no actor at all.
-            jdbc.sql("select set_config('app.user_id', '', true)").query(String.class).single();
+            jdbc.sql("select set_config('app.user_id', '', true)")
+                    .query(String.class)
+                    .single();
 
             for (String statement : backfill) {
                 jdbc.sql(statement).update();

@@ -112,9 +112,11 @@ public final class SbpFileKeys {
                         name.add(word);
                     }
                 }
-                boolean codeOk = code.stream().anyMatch(word -> HAS_NOT_DIGIT.matcher(word).find())
+                boolean codeOk = code.stream()
+                                .anyMatch(word -> HAS_NOT_DIGIT.matcher(word).find())
                         || String.join("", code).length() >= CODE_DIGITS_MIN;
-                boolean nameOk = name.size() >= 2 || (name.size() == 1 && name.getFirst().length() >= LONE_WORD_MIN);
+                boolean nameOk =
+                        name.size() >= 2 || (name.size() == 1 && name.getFirst().length() >= LONE_WORD_MIN);
                 for (int at = 0; at < places.size(); at++) {
                     List<String> words = texts.get(at);
                     if (words.isEmpty()) {
@@ -138,7 +140,9 @@ public final class SbpFileKeys {
 
     /** The rows of one book among the candidates. */
     public static List<Candidate> of(List<Candidate> candidates, long bookId) {
-        return candidates.stream().filter(candidate -> candidate.bookId() == bookId).toList();
+        return candidates.stream()
+                .filter(candidate -> candidate.bookId() == bookId)
+                .toList();
     }
 
     /**

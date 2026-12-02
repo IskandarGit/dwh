@@ -54,7 +54,8 @@ public final class SbpRefMergePlan {
     public record Side(Ref ref, List<Column> columns, List<Row> rows, List<Role> roles) {}
 
     /** A row of the absorbed book in a list of the plan; {@code why} — the reason it cannot be carried. */
-    public record RowLine(String code, String name, @Nullable String why) {}
+    public record RowLine(
+            String code, String name, @Nullable String why) {}
 
     /** Two paired rows whose names differ: the name of the kept row stays. */
     public record NameDiff(String absorbedCode, String absorbedName, String keptCode, String keptName) {}
@@ -84,6 +85,7 @@ public final class SbpRefMergePlan {
 
     /** The code of an absorbed row — the code of the row of the kept book it becomes a part of. */
     private final Map<String, String> pairs = new LinkedHashMap<>();
+
     private final List<Row> carried = new ArrayList<>();
     private final List<RowLine> blocked = new ArrayList<>();
     private final List<NameDiff> nameDiffs = new ArrayList<>();
@@ -181,7 +183,9 @@ public final class SbpRefMergePlan {
 
     /** The main role of the kept book after the merge: its own, or the one of the absorbed book when it has none. */
     public String mainRole() {
-        return kept.ref().mainRole().isBlank() ? absorbed.ref().mainRole() : kept.ref().mainRole();
+        return kept.ref().mainRole().isBlank()
+                ? absorbed.ref().mainRole()
+                : kept.ref().mainRole();
     }
 
     /** The main roles of the two books are named differently: the name of the kept one stays. */
@@ -280,7 +284,8 @@ public final class SbpRefMergePlan {
      */
     private void planColumns() {
         Set<String> taken = new HashSet<>();
-        List<Column> mine = kept.columns().stream().filter(column -> !column.hidden()).toList();
+        List<Column> mine =
+                kept.columns().stream().filter(column -> !column.hidden()).toList();
         mine.forEach(column -> taken.add(column.name().toLowerCase(Locale.ROOT)));
         Set<Long> used = new HashSet<>();
         for (Column column : absorbed.columns()) {

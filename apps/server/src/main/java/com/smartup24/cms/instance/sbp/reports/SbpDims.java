@@ -135,8 +135,7 @@ final class SbpDims {
                 String dk = textKey(column);
                 if (dk != null && !textBooks.containsKey(dk)) {
                     // A text field has no book: it stands as a book without rows, so a value is signed by itself.
-                    textBooks.put(
-                            dk, new Book(next--, column.name(), 1, "", false, List.of(), List.of(), List.of()));
+                    textBooks.put(dk, new Book(next--, column.name(), 1, "", false, List.of(), List.of(), List.of()));
                 }
             }
         }
@@ -183,7 +182,8 @@ final class SbpDims {
     }
 
     /** The book of a field: a book without rows for a text field; null — the book or the field is gone. */
-    @Nullable Book book(String dk) {
+    @Nullable
+    Book book(String dk) {
         if (text(dk)) {
             return textBooks.get(dk);
         }
@@ -295,7 +295,8 @@ final class SbpDims {
     }
 
     /** The steps of a way from a book by the keys of link columns; null — a column of the way is gone. */
-    @Nullable List<Hop> hops(Book from, List<String> colKeys) {
+    @Nullable
+    List<Hop> hops(Book from, List<String> colKeys) {
         List<Hop> hops = new ArrayList<>();
         Book at = from;
         for (String colKey : colKeys) {
@@ -333,7 +334,8 @@ final class SbpDims {
      * The way of a load to a field: its first way, with the ways a row takes after it when it gives nothing; null —
      * the load has no way.
      */
-    @Nullable Path chosenPath(Source source, String dk) {
+    @Nullable
+    Path chosenPath(Source source, String dk) {
         List<Path> found = pathsFor(source, dk);
         Path chain = null;
         for (int at = found.size() - 1; at >= 0; at--) {
@@ -370,7 +372,8 @@ final class SbpDims {
             for (Book book : books.all()) {
                 for (long roleId : byBook.getOrDefault(book.id(), Set.of())) {
                     String dk = key(book.id(), roleId);
-                    if (sources.stream().anyMatch(source -> !pathsFor(source, dk).isEmpty())) {
+                    if (sources.stream()
+                            .anyMatch(source -> !pathsFor(source, dk).isEmpty())) {
                         found.add(dk);
                     }
                 }
@@ -458,7 +461,8 @@ final class SbpDims {
      * the same links, and then some more. No file ties the two so — the links of the books themselves: one or two
      * link columns from the first book to the second. Null — the fields are not tied.
      */
-    @Nullable List<Hop> way(String fromDk, String toDk) {
+    @Nullable
+    List<Hop> way(String fromDk, String toDk) {
         if (fromDk.equals(toDk)) {
             return List.of();
         }
@@ -474,7 +478,8 @@ final class SbpDims {
                             && to.hops().size() > from.hops().size()
                             && to.hops().subList(0, from.hops().size()).equals(from.hops());
                     if (further) {
-                        return List.copyOf(to.hops().subList(from.hops().size(), to.hops().size()));
+                        return List.copyOf(
+                                to.hops().subList(from.hops().size(), to.hops().size()));
                     }
                 }
             }
@@ -512,7 +517,8 @@ final class SbpDims {
     }
 
     /** The code of the row a row of a book comes to by the links; null — a link is empty or names no row. */
-    @Nullable String follow(String code, List<Hop> hops, Book target) {
+    @Nullable
+    String follow(String code, List<Hop> hops, Book target) {
         String at = code;
         for (Hop hop : hops) {
             Book book = books.book(hop.bookId());

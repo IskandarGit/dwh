@@ -180,8 +180,14 @@ public class SbpRefMergeService {
             for (Book sibling : inMemory.siblings(book)) {
                 long first = Math.min(book.id(), sibling.id());
                 long second = Math.max(book.id(), sibling.id());
-                Ref a = live.stream().filter(ref -> ref.id() == first).findFirst().orElse(null);
-                Ref b = live.stream().filter(ref -> ref.id() == second).findFirst().orElse(null);
+                Ref a = live.stream()
+                        .filter(ref -> ref.id() == first)
+                        .findFirst()
+                        .orElse(null);
+                Ref b = live.stream()
+                        .filter(ref -> ref.id() == second)
+                        .findFirst()
+                        .orElse(null);
                 if (a != null && b != null && seen.add(first + ":" + second)) {
                     pairs.add(pair(side(a, sides), side(b, sides), true));
                 }
@@ -220,14 +226,18 @@ public class SbpRefMergeService {
         SbpRefMergePlan plan = plan(request.keepId(), request.absorbId());
         Side kept = plan.kept();
         Side absorbed = plan.absorbed();
-        boolean moved = (request.keepVersion() != null && request.keepVersion() != kept.ref().lockVersion())
-                || (request.absorbVersion() != null && request.absorbVersion() != absorbed.ref().lockVersion());
+        boolean moved = (request.keepVersion() != null
+                        && request.keepVersion() != kept.ref().lockVersion())
+                || (request.absorbVersion() != null
+                        && request.absorbVersion() != absorbed.ref().lockVersion());
         if (moved) {
             throw SbpRefErrors.stale();
         }
         if (!plan.possible()) {
             throw ApiException.conflict(
-                    ErrorCode.CONFLICT, "error.sbp.merge_blocked", Map.of("n", plan.blocked().size()));
+                    ErrorCode.CONFLICT,
+                    "error.sbp.merge_blocked",
+                    Map.of("n", plan.blocked().size()));
         }
         String kindName = checkedKindName(request.kindName(), plan);
         String name = checkedName(request.name(), kept.ref(), absorbed.ref());
@@ -246,7 +256,10 @@ public class SbpRefMergeService {
             }
         }
         String kindKey = Long.toString(refs.insertColumn(
-                keepId, ++ordinal, new ColumnData(null, kindName, ColType.CODE, null, null, List.of(), false, false), actor));
+                keepId,
+                ++ordinal,
+                new ColumnData(null, kindName, ColType.CODE, null, null, List.of(), false, false),
+                actor));
         Map<String, String> columnKeys = new LinkedHashMap<>();
         int added = 0;
         Map<String, com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column> theirs = new HashMap<>();
@@ -256,7 +269,14 @@ public class SbpRefMergeService {
             if (target == null) {
                 var source = Objects.requireNonNull(theirs.get(column.sourceKey()));
                 ColumnData data = new ColumnData(
-                        null, column.name(), source.type(), source.textLen(), source.targetRefId(), source.choices(), false, false);
+                        null,
+                        column.name(),
+                        source.type(),
+                        source.textLen(),
+                        source.targetRefId(),
+                        source.choices(),
+                        false,
+                        false);
                 target = Long.toString(refs.insertColumn(keepId, ++ordinal, data, actor));
                 added++;
             }
@@ -274,7 +294,8 @@ public class SbpRefMergeService {
         } else {
             store.touch(keepId, actor);
         }
-        int merged = (int) plan.roles().stream().filter(role -> role.mergedInto() != null).count();
+        int merged = (int)
+                plan.roles().stream().filter(role -> role.mergedInto() != null).count();
         return new Result(
                 books.get(keepId),
                 plan.pairs().size(),
@@ -377,7 +398,8 @@ public class SbpRefMergeService {
                     String value = SbpRefMergePlan.text(row, link.key());
                     String after = value.isEmpty() ? null : plan.codeAfter(value);
                     if (after != null && !after.equals(value)) {
-                        changed.computeIfAbsent(row.id(), id -> new LinkedHashMap<>(row.vals())).put(link.key(), after);
+                        changed.computeIfAbsent(row.id(), id -> new LinkedHashMap<>(row.vals()))
+                                .put(link.key(), after);
                     }
                 }
             }
@@ -394,7 +416,8 @@ public class SbpRefMergeService {
                     Map<String, Object> vals = changed.getOrDefault(row.id(), row.vals());
                     String theirs = text(vals, link.key());
                     if (text(vals, first.key()).isEmpty() && !theirs.isEmpty()) {
-                        changed.computeIfAbsent(row.id(), id -> new LinkedHashMap<>(row.vals())).put(first.key(), theirs);
+                        changed.computeIfAbsent(row.id(), id -> new LinkedHashMap<>(row.vals()))
+                                .put(first.key(), theirs);
                     }
                 }
                 refs.hideColumn(link.id(), link.ordinal(), actor);
@@ -431,7 +454,9 @@ public class SbpRefMergeService {
             }
         });
         Map<String, String> columnKeys = new HashMap<>();
-        plan.columns().forEach(column -> columnKeys.put(column.sourceKey(), Objects.requireNonNullElse(column.targetKey(), "0")));
+        plan.columns()
+                .forEach(column ->
+                        columnKeys.put(column.sourceKey(), Objects.requireNonNullElse(column.targetKey(), "0")));
         return usage(plan, kindKey, write, roleIds, columnKeys, "");
     }
 
@@ -600,7 +625,8 @@ public class SbpRefMergeService {
         if (keepId == absorbId) {
             throw ApiException.conflict(ErrorCode.CONFLICT, "error.sbp.merge_same");
         }
-        return new SbpRefMergePlan(side(requireLive(keepId), new HashMap<>()), side(requireLive(absorbId), new HashMap<>()));
+        return new SbpRefMergePlan(
+                side(requireLive(keepId), new HashMap<>()), side(requireLive(absorbId), new HashMap<>()));
     }
 
     private Ref requireLive(long id) {
@@ -612,8 +638,7 @@ public class SbpRefMergeService {
     }
 
     private Side side(Ref ref, Map<Long, Side> known) {
-        return known.computeIfAbsent(
-                ref.id(), id -> new Side(ref, refs.columns(id), rows.all(id), roles.list(id)));
+        return known.computeIfAbsent(ref.id(), id -> new Side(ref, refs.columns(id), rows.all(id), roles.list(id)));
     }
 
     private static boolean linked(Side from, long toId) {
@@ -630,7 +655,8 @@ public class SbpRefMergeService {
         Direction second = direction(keepB);
         int lostA = first.carried() + first.blocked() * 1000;
         int lostB = second.carried() + second.blocked() * 1000;
-        boolean keepFirst = lostA != lostB ? lostA < lostB : a.rows().size() >= b.rows().size();
+        boolean keepFirst =
+                lostA != lostB ? lostA < lostB : a.rows().size() >= b.rows().size();
         return new Pair(
                 a.ref(),
                 a.rows().size(),
@@ -659,7 +685,8 @@ public class SbpRefMergeService {
             throw invalid("kindName", "merge_kind_name_required", Map.of());
         }
         if (name.length() > SbpPref.REF_NAME_MAX) {
-            throw invalid("kindName", "col_name_too_long", Map.of("label", "«" + name + "»", "len", SbpPref.REF_NAME_MAX));
+            throw invalid(
+                    "kindName", "col_name_too_long", Map.of("label", "«" + name + "»", "len", SbpPref.REF_NAME_MAX));
         }
         long absorbId = plan.absorbed().ref().id();
         Set<String> taken = new HashSet<>();

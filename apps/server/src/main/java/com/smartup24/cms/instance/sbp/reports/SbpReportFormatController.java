@@ -10,6 +10,7 @@ import com.smartup24.cms.instance.sbp.reports.SbpReportFormatService.FormatsView
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -35,7 +37,8 @@ public class SbpReportFormatController {
     }
 
     /** A format to save under a name. */
-    public record SaveRequest(@Nullable String name, @Nullable Format format) {}
+    public record SaveRequest(
+            @Nullable String name, @Nullable Format format) {}
 
     /** The format to put in force: the id of a format of the program or of a saved one. */
     public record ChooseRequest(@Nullable String id) {}
@@ -62,10 +65,13 @@ public class SbpReportFormatController {
                     + "is left out.")
     @PostMapping
     @RequiresPermission(form = SbpReportController.FORM, action = SbpReportFormatService.ACTION_FORMAT)
+    @ResponseStatus(HttpStatus.CREATED)
     @AnswersRevision
     public ResponseEntity<FormatsView> save(@RequestBody SaveRequest request) {
         FormatsView view = service.save(request.name(), request.format(), userId());
-        return ResponseEntity.ok().eTag(Revisions.etag(view.revision())).body(view);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .eTag(Revisions.etag(view.revision()))
+                .body(view);
     }
 
     @Operation(

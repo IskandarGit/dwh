@@ -140,7 +140,8 @@ public class SbpLoadCheckService {
     public record Problem(String why, String col, String name, String fb, int rows, List<Integer> rowNos) {}
 
     /** A column the file works out itself: not loaded. */
-    public record CalcColumn(String letters, String name, @Nullable Formula formula) {}
+    public record CalcColumn(
+            String letters, String name, @Nullable Formula formula) {}
 
     /**
      * @param status "draft" — the rows are not loaded yet; "loaded" — they are
@@ -187,7 +188,13 @@ public class SbpLoadCheckService {
 
     /** What a load is checked by: its columns, its rows, its cut and cuts. */
     private record Subject(
-            Load load, List<Column> columns, List<Row> data, List<Cut> cuts, int cut, SbpBooks books, List<Above> above) {
+            Load load,
+            List<Column> columns,
+            List<Row> data,
+            List<Cut> cuts,
+            int cut,
+            SbpBooks books,
+            List<Above> above) {
 
         Result check() {
             return SbpCheck.check(columns, data, cut, load.periodSource(), books);
@@ -289,7 +296,8 @@ public class SbpLoadCheckService {
             String inherited = origin != null && origin.periodChosen() ? origin.periodSource() : null;
             if (!chosen
                     && inherited != null
-                    && period.options().stream().anyMatch(option -> option.source().equals(inherited))) {
+                    && period.options().stream()
+                            .anyMatch(option -> option.source().equals(inherited))) {
                 source = inherited;
                 chosen = true;
             }
@@ -582,9 +590,8 @@ public class SbpLoadCheckService {
                 Reject reject, @Nullable Column column, String col, @Nullable String via, String code, SbpBooks books) {
             Book book = reject.bookId() == null ? null : books.book(reject.bookId());
             boolean byName = column != null && SbpColumns.BY_NAME.equals(column.by());
-            String where = via == null
-                    ? col
-                    : fill("sbp.check.reject.spare_of", Map.of("via", via, "letters", reject.col()));
+            String where =
+                    via == null ? col : fill("sbp.check.reject.spare_of", Map.of("via", via, "letters", reject.col()));
             String text = fill(
                     byName ? "sbp.check.reject.not_found_name" : "sbp.check.reject.not_found_code",
                     Map.of("code", code, "book", book == null ? "?" : book.name(), "where", where));

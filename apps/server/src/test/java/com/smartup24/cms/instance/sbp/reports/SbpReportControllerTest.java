@@ -95,23 +95,27 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     }
 
     @Test
-    @DisplayName("отчёт считается по загруженному файлу и справочнику: поля, полки, таблица, «откуда данные», «из чего сложилось», Excel")
+    @DisplayName(
+            "отчёт считается по загруженному файлу и справочнику: поля, полки, таблица, «откуда данные», «из чего сложилось», Excel")
     void countsReportFromLoadAndBook() throws Exception {
         Session admin = login(adminLogin);
         long branches = loadedFile(admin);
         String dim = String.valueOf(branches);
         String measure = "сони " + suffix;
 
-        var empty = send(admin, post(BASE + "/screen?lang=ru"), Map.of());
+        var empty = send(admin, post(BASE + "/view?lang=ru"), Map.of());
         assertThat(empty.getStatus()).as(empty.getContentAsString()).isEqualTo(200);
         assertThat((Boolean) read(empty, "$.hasLoads")).isTrue();
         assertThat((String) read(empty, "$.table.error")).isEqualTo("no_values");
-        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'level')].dim")).contains(dim);
-        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'measure')].name")).contains(measure);
-        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'period')].name")).containsExactly("Период");
+        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'level')].dim"))
+                .contains(dim);
+        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'measure')].name"))
+                .contains(measure);
+        assertThat((List<String>) read(empty, "$.fields[?(@.t == 'period')].name"))
+                .containsExactly("Период");
 
         Map<String, Object> spec = spec(dim, measure);
-        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var counted = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
         String rows = "$.table.lines[?(@.kind == 'row')]";
         assertThat((List<List<String>>) read(counted, rows + ".labels"))
@@ -140,13 +144,13 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         cell.put("rowKey", rowKey);
         cell.put("colKey", "2026-05");
         cell.put("value", 0);
-        var explained = send(admin, post(BASE + "/explain?lang=ru"), cell);
+        var explained = send(admin, post(BASE + "/cell/view?lang=ru"), cell);
         assertThat(explained.getStatus()).as(explained.getContentAsString()).isEqualTo(200);
         assertThat((Integer) read(explained, "$.parts[0].n")).isEqualTo(2);
         assertThat((List<Integer>) read(explained, "$.parts[0].rows[*].rowNo")).containsExactly(5, 7);
         assertThat((List<String>) read(explained, "$.parts[0].rows[*].sheet")).containsOnly(SHEET);
         cell.put("rowKey", "нет такой");
-        assertThat(send(admin, post(BASE + "/explain"), cell).getStatus()).isEqualTo(404);
+        assertThat(send(admin, post(BASE + "/cell/view"), cell).getStatus()).isEqualTo(404);
 
         String token = read(counted, "$.token");
         var excel = mvc.perform(get(BASE + "/excel")
@@ -167,12 +171,13 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     }
 
     @Test
-    @DisplayName("оформление: отчёт хранит свои правки поверх вида организации; Excel пишется в виде, отданном с экрана, числа те же; вида, которого сервер уже не помнит, — 404")
+    @DisplayName(
+            "оформление: отчёт хранит свои правки поверх вида организации; Excel пишется в виде, отданном с экрана, числа те же; вида, которого сервер уже не помнит, — 404")
     void keepsItsOwnFormatAndWritesExcelInTheFormatHandedOver(@TempDir Path folder) throws Exception {
         Session admin = login(adminLogin);
         long branches = loadedFile(admin);
         Map<String, Object> spec = spec(String.valueOf(branches), "сони " + suffix);
-        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var counted = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
         String token = read(counted, "$.token");
         assertThat((List<String>) read(counted, "$.table.valueKeys"))
@@ -186,7 +191,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         own.put("font", "comic");
         own.put("parts", Map.of("grand", Map.of("fill", "#E2F0D9"), "nowhere", Map.of("bold", true)));
         var saved = send(admin, post(BASE), Map.of("name", name, "spec", spec, "format", own));
-        assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
+        assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(201);
         long id = ((Number) read(saved, "$.id")).longValue();
         var opened = sendGet(admin, BASE + "/" + id);
         assertThat((Integer) read(opened, "$.format.rowH")).isEqualTo(44);
@@ -194,8 +199,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat((Map<String, Object>) read(opened, "$.format.parts.grand")).isEqualTo(Map.of("fill", "#E2F0D9"));
         assertThat((Map<String, Object>) read(opened, "$.format")).doesNotContainKeys("font", "size");
         var plain = send(admin, post(BASE), Map.of("name", name, "spec", spec));
-        assertThat(plain.getStatus()).as(plain.getContentAsString()).isEqualTo(200);
-        assertThat((Map<String, Object>) read(sendGet(admin, BASE + "/" + id), "$.format")).isEmpty();
+        assertThat(plain.getStatus()).as(plain.getContentAsString()).isEqualTo(201);
+        assertThat((Map<String, Object>) read(sendGet(admin, BASE + "/" + id), "$.format"))
+                .isEmpty();
 
         // Excel in the format of the organization, then in the format handed over from the screen.
         SbpXlsxSheet usual = excel(admin, token, null, folder.resolve("usual.xlsx"));
@@ -205,7 +211,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         shown.put("grid", "full");
         shown.put("parts", Map.of("grand", Map.of("fill", "#FFF2CC", "italic", true)));
         var handed = send(admin, post(BASE + "/excel/format"), Map.of("format", shown));
-        assertThat(handed.getStatus()).as(handed.getContentAsString()).isEqualTo(200);
+        assertThat(handed.getStatus()).as(handed.getContentAsString()).isEqualTo(201);
         String formatToken = read(handed, "$.token");
         SbpXlsxSheet own16 = excel(admin, token, formatToken, folder.resolve("own.xlsx"));
 
@@ -218,13 +224,19 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat(own16.cell(total).text()).isEqualTo("Итого");
         assertThat(own16.cell(total).style().fill()).isEqualTo("FFF2CC");
         assertThat(own16.cell(total).style().italic()).isTrue();
-        assertThat(own16.cell(total).style().bold()).as("a part stands as it is said").isFalse();
+        assertThat(own16.cell(total).style().bold())
+                .as("a part stands as it is said")
+                .isFalse();
         assertThat(own16.cell(total).style().font()).isEqualTo("Times New Roman");
         assertThat(own16.cell(total).style().size()).isEqualTo(12);
-        assertThat(own16.cell(total).style().top().style()).as("lines around every cell").isEqualTo("thin");
+        assertThat(own16.cell(total).style().top().style())
+                .as("lines around every cell")
+                .isEqualTo("thin");
         assertThat(own16.cell("B6").number()).isNotNull();
         // The numbers of the file do not depend on the format.
-        usual.cells().forEach((ref, cell) -> assertThat(own16.cell(ref).number()).as(ref).isEqualTo(cell.number()));
+        usual.cells()
+                .forEach((ref, cell) ->
+                        assertThat(own16.cell(ref).number()).as(ref).isEqualTo(cell.number()));
 
         // The same format handed over again is named the same; a token the server does not keep is refused.
         assertThat((String) read(send(admin, post(BASE + "/excel/format"), Map.of("format", shown)), "$.token"))
@@ -239,7 +251,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat((String) read(gone, "$.messageKey")).isEqualTo("error.sbp.report_count_gone");
         // A reader hands a format over too: it changes nothing that is kept.
         Session reader = login(readerLogin);
-        assertThat(send(reader, post(BASE + "/excel/format"), Map.of("format", shown)).getStatus()).isEqualTo(200);
+        assertThat(send(reader, post(BASE + "/excel/format"), Map.of("format", shown))
+                        .getStatus())
+                .isEqualTo(201);
     }
 
     private SbpXlsxSheet excel(Session session, String token, String format, Path file) throws Exception {
@@ -257,17 +271,19 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     }
 
     @Test
-    @DisplayName("загрузка правится из отчёта от версии, которую отчёт показал: с ней — принято, с устаревшей — отказ 409, без неё — 428")
+    @DisplayName(
+            "загрузка правится из отчёта от версии, которую отчёт показал: с ней — принято, с устаревшей — отказ 409, без неё — 428")
     void loadIsChangedFromTheRevisionTheReportShows() throws Exception {
         Session admin = login(adminLogin);
         long branches = loadedFile(admin);
         Map<String, Object> spec = spec(String.valueOf(branches), "сони " + suffix);
         String mine = "$.sources.list[?(@.file == 'TEST выгрузка " + suffix + ".xlsx')]";
 
-        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var counted = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
         long load = ((List<Number>) read(counted, mine + ".loadId")).getFirst().longValue();
-        long shown = ((List<Number>) read(counted, mine + ".revision")).getFirst().longValue();
+        long shown =
+                ((List<Number>) read(counted, mine + ".revision")).getFirst().longValue();
         long kept = jdbc.sql("select lock_version from sbp_loads where id = :id")
                 .param("id", load)
                 .query(Long.class)
@@ -285,7 +301,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 .as("a change from the revision the load no longer has")
                 .isEqualTo(409);
 
-        var again = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var again = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat((List<String>) read(again, mine + ".period.selected")).containsExactly("load");
         long next = ((List<Number>) read(again, mine + ".revision")).getFirst().longValue();
         assertThat(next).as("the report counted anew shows the new revision").isGreaterThan(shown);
@@ -300,7 +316,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         long branches = loadedFile(admin);
         Map<String, Object> spec = spec(String.valueOf(branches), "сони " + suffix);
         String rows = "$.table.lines[?(@.kind == 'row')]";
-        var before = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var before = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat((List<Number>) read(before, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
 
         Long rowId = jdbc.sql("select id from sbp_ref_rows where ref_id = :ref and code = 'F2'")
@@ -310,7 +326,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         var removed = send(admin, delete(REFS + "/" + branches + "/rows/" + rowId), null);
         assertThat(removed.getStatus()).as(removed.getContentAsString()).isLessThan(300);
 
-        var after = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var after = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat((List<List<String>>) read(after, rows + ".labels"))
                 .as("the row of the removed code is no longer loaded")
                 .containsExactly(List.of("TEST отделение 1 " + suffix));
@@ -325,7 +341,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         String dim = String.valueOf(branches);
         Map<String, Object> spec = spec(dim, "сони " + suffix);
         String rows = "$.table.lines[?(@.kind == 'row')]";
-        var before = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var before = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat((List<Number>) read(before, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
         long builds = data.builds();
         SbpLenta ribbon = data.snapshot().lenta();
@@ -344,10 +360,13 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         book.put("lockVersion", revision);
         book.put("columns", List.of());
         book.put("roles", roles);
-        var renamed = send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REFS + "/" + branches), book);
+        var renamed = send(
+                admin,
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REFS + "/" + branches),
+                book);
         assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
 
-        var after = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
+        var after = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
         assertThat(after.getStatus()).as(after.getContentAsString()).isEqualTo(200);
         assertThat((String) read(after, "$.shelves.rows[0].label"))
                 .as("the field carries the name given to it at the book")
@@ -364,20 +383,26 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 .as("the numbers are the same")
                 .containsExactly(45.0, 20.0);
         assertThat(data.builds()).as("the rows of the loads were not read anew").isEqualTo(builds);
-        assertThat(data.snapshot().lenta()).as("the ribbon is the one built before").isSameAs(ribbon);
+        assertThat(data.snapshot().lenta())
+                .as("the ribbon is the one built before")
+                .isSameAs(ribbon);
 
         Long rowId = jdbc.sql("select id from sbp_ref_rows where ref_id = :ref and code = 'F2'")
                 .param("ref", branches)
                 .query(Long.class)
                 .single();
-        assertThat(send(admin, delete(REFS + "/" + branches + "/rows/" + rowId), null).getStatus())
+        assertThat(send(admin, delete(REFS + "/" + branches + "/rows/" + rowId), null)
+                        .getStatus())
                 .isLessThan(300);
-        send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec));
-        assertThat(data.builds()).as("a changed row of a book is another matter").isEqualTo(builds + 1);
+        send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec));
+        assertThat(data.builds())
+                .as("a changed row of a book is another matter")
+                .isEqualTo(builds + 1);
     }
 
     @Test
-    @DisplayName("связи файла со справочниками: программа сама связь не выбирает — без отметки строки файла в «(не указано)»; отмеченная и названная связь — поле отчёта; связь справочника на себя — тоже; без названия не сохраняется; название у колонки пишет человек")
+    @DisplayName(
+            "связи файла со справочниками: программа сама связь не выбирает — без отметки строки файла в «(не указано)»; отмеченная и названная связь — поле отчёта; связь справочника на себя — тоже; без названия не сохраняется; название у колонки пишет человек")
     @SuppressWarnings("unchecked")
     void linksOfAFileAreTiedByAPerson() throws Exception {
         Session admin = login(adminLogin);
@@ -423,7 +448,10 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         book.put("nameLen", 100);
         book.put("lockVersion", read(sendGet(admin, REFS + "/" + branches), "$.lockVersion"));
         book.put("columns", List.of(toBank, toHead));
-        var changed = send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REFS + "/" + branches), book);
+        var changed = send(
+                admin,
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REFS + "/" + branches),
+                book);
         assertThat(changed.getStatus())
                 .as("a link column may point at its own book: " + changed.getContentAsString())
                 .isEqualTo(200);
@@ -448,7 +476,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         }
 
         Map<String, Object> byBank = spec(String.valueOf(banks), "сони " + suffix);
-        var untied = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", byBank));
+        var untied = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", byBank));
         assertThat((List<List<String>>) read(untied, rows + ".labels"))
                 .as("the book of branches is linked to the bank, yet nobody tied the file: the program ties nothing")
                 .containsExactly(List.of("(не указано)"));
@@ -460,7 +488,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         String url = LOADS + "/" + load + "/links";
         var page = sendGet(admin, url);
         assertThat((List<String>) read(page, "$.columns[*].letters")).containsExactly("B");
-        assertThat((String) read(page, "$.columns[0].field")).as("named as its book").isEqualTo("Отделение (TEST " + suffix + ")");
+        assertThat((String) read(page, "$.columns[0].field"))
+                .as("named as its book")
+                .isEqualTo("Отделение (TEST " + suffix + ")");
         assertThat((List<Object>) read(page, "$.columns[0].links")).isEmpty();
         assertThat((List<String>) read(page, "$.books[?(@.id == " + branches + ")].links[*].name"))
                 .containsExactly("Банк", "Головной офис");
@@ -469,15 +499,29 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 send(
                         admin,
                         SbpTestRequests.put(jdbc, url),
-                        Map.of("columns", List.of(Map.of(
-                                "letters", "B", "field", "", "links", List.of(Map.of("hops", List.of(bankKey), "name", " ")))))),
+                        Map.of(
+                                "columns",
+                                List.of(Map.of(
+                                        "letters",
+                                        "B",
+                                        "field",
+                                        "",
+                                        "links",
+                                        List.of(Map.of("hops", List.of(bankKey), "name", " ")))))),
                 "error.sbp.load_link_name_required");
         assertRefused(
                 send(
                         admin,
                         SbpTestRequests.put(jdbc, url),
-                        Map.of("columns", List.of(Map.of(
-                                "letters", "B", "field", "", "links", List.of(Map.of("hops", List.of("999999"), "name", "TEST")))))),
+                        Map.of(
+                                "columns",
+                                List.of(Map.of(
+                                        "letters",
+                                        "B",
+                                        "field",
+                                        "",
+                                        "links",
+                                        List.of(Map.of("hops", List.of("999999"), "name", "TEST")))))),
                 "error.sbp.load_column_setting_invalid");
         List<String> noStep = new java.util.ArrayList<>();
         noStep.add(null);
@@ -485,17 +529,32 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 send(
                         admin,
                         SbpTestRequests.put(jdbc, url),
-                        Map.of("columns", List.of(Map.of(
-                                "letters", "B", "field", "", "links", List.of(Map.of("hops", noStep, "name", "TEST")))))),
+                        Map.of(
+                                "columns",
+                                List.of(Map.of(
+                                        "letters",
+                                        "B",
+                                        "field",
+                                        "",
+                                        "links",
+                                        List.of(Map.of("hops", noStep, "name", "TEST")))))),
                 "error.sbp.load_column_setting_invalid");
-        // A link of a book to itself is walked once in a way: taken again, alone or with a step after it, it is refused.
+        // A link of a book to itself is walked once in a way: taken again, alone or with a step after it, it is
+        // refused.
         for (List<String> twice : List.of(List.of(headKey, headKey), List.of(headKey, headKey, bankKey))) {
             assertRefused(
                     send(
                             admin,
                             SbpTestRequests.put(jdbc, url),
-                            Map.of("columns", List.of(Map.of(
-                                    "letters", "B", "field", "", "links", List.of(Map.of("hops", twice, "name", "TEST")))))),
+                            Map.of(
+                                    "columns",
+                                    List.of(Map.of(
+                                            "letters",
+                                            "B",
+                                            "field",
+                                            "",
+                                            "links",
+                                            List.of(Map.of("hops", twice, "name", "TEST")))))),
                     "error.sbp.load_link_step_repeated");
         }
         assertThat((List<Object>) read(sendGet(admin, url), "$.columns[0].links"))
@@ -505,22 +564,32 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         var tied = send(
                 admin,
                 SbpTestRequests.put(jdbc, url),
-                Map.of("columns", List.of(Map.of(
-                        "letters", "B",
-                        "field", "Отделение выдачи " + suffix,
-                        "links", List.of(
-                                Map.of("hops", List.of(bankKey), "name", "банк (test " + suffix + ")"),
-                                Map.of("hops", List.of(headKey), "name", "Головной офис банка " + suffix),
-                                Map.of("hops", List.of(headKey, bankKey), "name", "Банк головного " + suffix))))));
+                Map.of(
+                        "columns",
+                        List.of(Map.of(
+                                "letters",
+                                "B",
+                                "field",
+                                "Отделение выдачи " + suffix,
+                                "links",
+                                List.of(
+                                        Map.of("hops", List.of(bankKey), "name", "банк (test " + suffix + ")"),
+                                        Map.of("hops", List.of(headKey), "name", "Головной офис банка " + suffix),
+                                        Map.of(
+                                                "hops",
+                                                List.of(headKey, bankKey),
+                                                "name",
+                                                "Банк головного " + suffix))))));
         assertThat(tied.getStatus()).as(tied.getContentAsString()).isEqualTo(200);
         assertThat((String) read(tied, "$.columns[0].field")).isEqualTo("Отделение выдачи " + suffix);
         assertThat((List<String>) read(tied, "$.columns[0].links[*].name"))
                 .as("the name of the book written in another case is the field named as the book")
-                .containsExactly("Банк (TEST " + suffix + ")", "Головной офис банка " + suffix, "Банк головного " + suffix);
+                .containsExactly(
+                        "Банк (TEST " + suffix + ")", "Головной офис банка " + suffix, "Банк головного " + suffix);
         assertThat((List<String>) read(tied, "$.fields[*].name"))
                 .contains("Отделение выдачи " + suffix, "Банк (TEST " + suffix + ")", "Головной офис банка " + suffix);
 
-        var counted = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", byBank));
+        var counted = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", byBank));
         assertThat((List<List<String>>) read(counted, rows + ".labels"))
                 .containsExactly(List.of("TEST банк B1 " + suffix), List.of("TEST банк B2 " + suffix));
         assertThat((List<Number>) read(counted, rows + ".cells[1][0]")).containsExactly(45.0, 20.0);
@@ -538,10 +607,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                         "Головной офис банка " + suffix,
                         "Банк (TEST " + suffix + ")",
                         "Банк головного " + suffix);
-        String head = ((List<String>) read(
-                        counted, "$.fields[?(@.name == 'Головной офис банка " + suffix + "')].dim"))
+        String head = ((List<String>) read(counted, "$.fields[?(@.name == 'Головной офис банка " + suffix + "')].dim"))
                 .getFirst();
-        var byHead = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", spec(head, "сони " + suffix)));
+        var byHead = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", spec(head, "сони " + suffix)));
         assertThat((List<List<String>>) read(byHead, rows + ".labels"))
                 .as("both branches stand in the row of the head office")
                 .containsExactly(List.of("TEST отделение 1 " + suffix));
@@ -549,32 +617,45 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
 
         // A text column is a field of reports only when a person marks it.
         var texts = sendGet(admin, url);
-        assertThat((List<Boolean>) read(texts, "$.texts[*].inReports")).isNotEmpty().containsOnly(false);
+        assertThat((List<Boolean>) read(texts, "$.texts[*].inReports"))
+                .isNotEmpty()
+                .containsOnly(false);
         assertThat((List<String>) read(counted, "$.fields[?(@.t == 'level')].dim"))
                 .as("no text column is a field until it is marked")
                 .noneMatch(dim -> dim.startsWith("t:"));
         String letters = ((List<String>) read(texts, "$.texts[*].letters")).getFirst();
         assertRefused(
-                send(admin, SbpTestRequests.put(jdbc, url), Map.of("columns", List.of(Map.of("letters", "B", "inReports", true)))),
+                send(
+                        admin,
+                        SbpTestRequests.put(jdbc, url),
+                        Map.of("columns", List.of(Map.of("letters", "B", "inReports", true)))),
                 "error.sbp.load_column_setting_invalid");
         var markedText = send(
-                admin, SbpTestRequests.put(jdbc, url), Map.of("columns", List.of(Map.of("letters", letters, "inReports", true))));
+                admin,
+                SbpTestRequests.put(jdbc, url),
+                Map.of("columns", List.of(Map.of("letters", letters, "inReports", true))));
         assertThat(markedText.getStatus()).as(markedText.getContentAsString()).isEqualTo(200);
         assertThat((List<Boolean>) read(markedText, "$.texts[?(@.letters == '" + letters + "')].inReports"))
                 .containsExactly(true);
-        var withText = send(admin, post(BASE + "/screen?lang=ru"), Map.of("spec", byBank));
+        var withText = send(admin, post(BASE + "/view?lang=ru"), Map.of("spec", byBank));
         assertThat((List<String>) read(withText, "$.fields[?(@.t == 'level')].dim"))
                 .as("the marked text column is a field now")
                 .filteredOn(dim -> dim.startsWith("t:"))
                 .hasSize(1);
         var unmarkedText = send(
-                admin, SbpTestRequests.put(jdbc, url), Map.of("columns", List.of(Map.of("letters", letters, "inReports", false))));
-        assertThat(unmarkedText.getStatus()).as(unmarkedText.getContentAsString()).isEqualTo(200);
+                admin,
+                SbpTestRequests.put(jdbc, url),
+                Map.of("columns", List.of(Map.of("letters", letters, "inReports", false))));
+        assertThat(unmarkedText.getStatus())
+                .as(unmarkedText.getContentAsString())
+                .isEqualTo(200);
         assertThat((List<Boolean>) read(unmarkedText, "$.texts[*].inReports")).containsOnly(false);
 
         // The name of the field of a column is written in the wizard of a new file of the same header too.
-        var request = multipart(LOADS).file(new MockMultipartFile("file", "TEST выгрузка вторая " + suffix + ".xlsx", XLSX, workbook()));
-        request.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());
+        var request = multipart(LOADS)
+                .file(new MockMultipartFile("file", "TEST выгрузка вторая " + suffix + ".xlsx", XLSX, workbook()));
+        request.cookie(admin.session(), admin.csrf())
+                .header("X-XSRF-TOKEN", admin.csrf().getValue());
         var uploaded = mvc.perform(request).andReturn().getResponse();
         assertThat(uploaded.getStatus()).as(uploaded.getContentAsString()).isEqualTo(201);
         long second = ((Number) read(uploaded, "$.id")).longValue();
@@ -588,7 +669,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 Map.of("columns", List.of(Map.of("letters", "B", "field", "Отделение заёмщика " + suffix))));
         assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
         String role = ((List<String>) read(renamed, "$.columns[?(@.letters == 'B')].role")).getFirst();
-        assertThat(role).as("a new name is kept at the book and told as the role of the link").startsWith("ref:" + branches + ":");
+        assertThat(role)
+                .as("a new name is kept at the book and told as the role of the link")
+                .startsWith("ref:" + branches + ":");
         assertThat((List<String>) read(renamed, "$.books[?(@.id == " + branches + ")].roles[*].name"))
                 .contains("Отделение выдачи " + suffix, "Отделение заёмщика " + suffix);
         assertRefused(
@@ -601,9 +684,11 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 send(
                         admin,
                         SbpTestRequests.put(jdbc, LOADS + "/" + second + "/columns"),
-                        Map.of("columns", List.of(
-                                Map.of("letters", "B", "field", "TEST брошенное " + suffix),
-                                Map.of("letters", "C", "unit", 7)))),
+                        Map.of(
+                                "columns",
+                                List.of(
+                                        Map.of("letters", "B", "field", "TEST брошенное " + suffix),
+                                        Map.of("letters", "C", "unit", 7)))),
                 "error.sbp.load_column_setting_invalid");
         assertThat((List<String>) read(sendGet(admin, REFS + "/" + branches), "$.roles[*].name"))
                 .as("a refused change of the columns leaves no name behind at the book")
@@ -611,7 +696,8 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     }
 
     @Test
-    @DisplayName("отчёт сохраняется под названием: новое название — новый отчёт, то же — запись поверх; список, открытие, удаление — автору")
+    @DisplayName(
+            "отчёт сохраняется под названием: новое название — новый отчёт, то же — запись поверх; список, открытие, удаление — автору")
     void savesOpensAndRemoves() throws Exception {
         Session admin = login(adminLogin);
         Session other = login(otherAdminLogin);
@@ -619,7 +705,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         String name = "TEST отчёт " + suffix;
 
         var created = send(admin, post(BASE), Map.of("name", " " + name + " ", "spec", spec));
-        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(200);
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
         long id = ((Number) read(created, "$.id")).longValue();
         assertThat((String) read(created, "$.name")).isEqualTo(name);
         assertThat((Boolean) read(created, "$.mine")).isTrue();
@@ -629,7 +715,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
 
         Map<String, Object> changed = spec("2", "TEST показатель");
         var again = send(admin, post(BASE), Map.of("name", name.toUpperCase(Locale.ROOT), "spec", changed));
-        assertThat(again.getStatus()).as("the same name, whatever the case, writes over").isEqualTo(200);
+        assertThat(again.getStatus())
+                .as("the same name, whatever the case, writes over")
+                .isEqualTo(201);
         assertThat(((Number) read(again, "$.id")).longValue()).isEqualTo(id);
         assertThat((Integer) read(again, "$.revision")).isEqualTo(1);
         assertThat((String) read(again, "$.spec.rows[0].dim")).isEqualTo("2");
@@ -653,8 +741,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                         Map.of("t", "level", "dim", "1", "codes", many),
                         Map.of("t", "level", "dim", "1", "codes", many)));
         var trimmed = send(admin, post(BASE), Map.of("name", name + " большой", "spec", big));
-        assertThat(trimmed.getStatus()).as(trimmed.getContentAsString()).isEqualTo(200);
-        assertThat((Map<String, Object>) read(trimmed, "$.spec.levels['1'].paths")).hasSize(500);
+        assertThat(trimmed.getStatus()).as(trimmed.getContentAsString()).isEqualTo(201);
+        assertThat((Map<String, Object>) read(trimmed, "$.spec.levels['1'].paths"))
+                .hasSize(500);
         assertThat((List<String>) read(trimmed, "$.spec.levels['1'].labels")).containsExactly("code");
         assertThat((List<String>) read(trimmed, "$.spec.filters[0].codes")).containsExactly("K1");
         assertThat((List<String>) read(trimmed, "$.spec.filters[*].codes[*]"))
@@ -666,8 +755,10 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
 
         var list = sendGet(admin, BASE);
         assertThat((List<Integer>) read(list, "$.items[*].id")).contains((int) id);
-        assertThat((List<Boolean>) read(list, "$.items[?(@.id == " + id + ")].mine")).containsExactly(true);
-        assertThat((List<Integer>) read(sendGet(admin, BASE + "?owner=mine"), "$.items[*].id")).contains((int) id);
+        assertThat((List<Boolean>) read(list, "$.items[?(@.id == " + id + ")].mine"))
+                .containsExactly(true);
+        assertThat((List<Integer>) read(sendGet(admin, BASE + "?owner=mine"), "$.items[*].id"))
+                .contains((int) id);
         assertThat((List<Integer>) read(sendGet(admin, BASE + "?owner=shared"), "$.items[*].id"))
                 .doesNotContain((int) id);
         assertRefused(send(admin, get(BASE + "?owner=чужие"), null), "error.sbp.report_owner_invalid");
@@ -681,14 +772,16 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
 
         assertRefused(send(admin, post(BASE), Map.of("name", "  ", "spec", spec)), "error.sbp.report_name_required");
         assertRefused(
-                send(admin, post(BASE), Map.of("name", "я".repeat(201), "spec", spec)), "error.sbp.report_name_too_long");
+                send(admin, post(BASE), Map.of("name", "я".repeat(201), "spec", spec)),
+                "error.sbp.report_name_too_long");
 
         assertThat(send(admin, delete(BASE + "/" + id), null).getStatus()).isEqualTo(204);
         assertThat(send(admin, get(BASE + "/" + id), null).getStatus()).isEqualTo(404);
     }
 
     @Test
-    @DisplayName("доступ по ролям: без ролей отчёт видит только автор; с ролью — её люди открывают, но не меняют и не удаляют")
+    @DisplayName(
+            "доступ по ролям: без ролей отчёт видит только автор; с ролью — её люди открывают, но не меняют и не удаляют")
     void sharesWithRoles() throws Exception {
         Session admin = login(adminLogin);
         Session other = login(otherAdminLogin);
@@ -704,7 +797,8 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat((List<Integer>) read(initial, "$.roleIds")).isEmpty();
         assertThat(initial.getHeader("ETag")).isNotNull();
 
-        assertThat(send(admin, put(sharing), Map.of("roleIds", List.of(userRole))).getStatus())
+        assertThat(send(admin, put(sharing), Map.of("roleIds", List.of(userRole)))
+                        .getStatus())
                 .as("the revision the owner saw is required")
                 .isEqualTo(428);
         assertThat(send(admin, put(sharing).header("If-Match", "\"7\""), Map.of("roleIds", List.of(userRole)))
@@ -722,17 +816,21 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 send(admin, put(sharing).header("If-Match", "\"0\""), Map.of("roleIds", tooMany)),
                 "error.sbp.report_roles_limit");
 
-        var shared = send(admin, put(sharing).header("If-Match", "\"0\""), Map.of("roleIds", List.of(userRole, adminRole)));
+        var shared =
+                send(admin, put(sharing).header("If-Match", "\"0\""), Map.of("roleIds", List.of(userRole, adminRole)));
         assertThat(shared.getStatus()).as(shared.getContentAsString()).isEqualTo(200);
         assertThat((Integer) read(shared, "$.revision")).isEqualTo(1);
-        assertThat((List<Integer>) read(shared, "$.roleIds")).containsExactlyInAnyOrder((int) userRole, (int) adminRole);
+        assertThat((List<Integer>) read(shared, "$.roleIds"))
+                .containsExactlyInAnyOrder((int) userRole, (int) adminRole);
 
         var seen = sendGet(reader, BASE + "/" + id);
         assertThat((Boolean) read(seen, "$.mine")).isFalse();
         assertThat((Boolean) read(seen, "$.shared")).isTrue();
         assertThat((String) read(seen, "$.ownerName")).isEqualTo("TEST " + adminLogin);
-        assertThat((List<Integer>) read(sendGet(reader, BASE + "?owner=shared"), "$.items[*].id")).contains((int) id);
-        assertThat(send(reader, post(BASE), Map.of("name", "TEST свой", "spec", spec("1", "TEST"))).getStatus())
+        assertThat((List<Integer>) read(sendGet(reader, BASE + "?owner=shared"), "$.items[*].id"))
+                .contains((int) id);
+        assertThat(send(reader, post(BASE), Map.of("name", "TEST свой", "spec", spec("1", "TEST")))
+                        .getStatus())
                 .as("a person who may only look saves no report")
                 .isEqualTo(403);
         assertThat(send(reader, delete(BASE + "/" + id), null).getStatus()).isEqualTo(403);
@@ -746,7 +844,9 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
         assertThat((String) read(refused, "$.messageKey")).isEqualTo("error.sbp.report_not_owner");
         assertThat(send(other, get(sharing), null).getStatus()).isEqualTo(403);
         var copy = send(other, post(BASE), Map.of("name", "TEST общий " + suffix, "spec", spec("2", "TEST")));
-        assertThat(copy.getStatus()).as("saving a shared report makes a report of one's own").isEqualTo(200);
+        assertThat(copy.getStatus())
+                .as("saving a shared report makes a report of one's own")
+                .isEqualTo(201);
         assertThat(((Number) read(copy, "$.id")).longValue()).isNotEqualTo(id);
 
         var revoked = send(admin, put(sharing).header("If-Match", "\"1\""), Map.of("roleIds", List.of()));
@@ -760,10 +860,12 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
     @DisplayName("только просмотр: отчёт считается, но не сохраняется; без входа обращения закрыты")
     void rights() throws Exception {
         Session reader = login(readerLogin);
-        var counted = send(reader, post(BASE + "/screen?lang=ru"), Map.of("spec", spec("1", "TEST")));
+        var counted = send(reader, post(BASE + "/view?lang=ru"), Map.of("spec", spec("1", "TEST")));
         assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
         assertThat(mvc.perform(get(BASE)).andReturn().getResponse().getStatus()).isEqualTo(401);
-        assertThat(mvc.perform(post(BASE + "/screen").contentType("application/json").content("{}"))
+        assertThat(mvc.perform(post(BASE + "/view")
+                                .contentType("application/json")
+                                .content("{}"))
                         .andReturn()
                         .getResponse()
                         .getStatus())
@@ -790,8 +892,10 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
             assertThat(row.getStatus()).as(row.getContentAsString()).isEqualTo(201);
         }
 
-        var request = multipart(LOADS).file(new MockMultipartFile("file", "TEST выгрузка " + suffix + ".xlsx", XLSX, workbook()));
-        request.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());
+        var request = multipart(LOADS)
+                .file(new MockMultipartFile("file", "TEST выгрузка " + suffix + ".xlsx", XLSX, workbook()));
+        request.cookie(admin.session(), admin.csrf())
+                .header("X-XSRF-TOKEN", admin.csrf().getValue());
         var uploaded = mvc.perform(request).andReturn().getResponse();
         assertThat(uploaded.getStatus()).as(uploaded.getContentAsString()).isEqualTo(201);
         long load = ((Number) read(uploaded, "$.id")).longValue();
@@ -801,7 +905,7 @@ class SbpReportControllerTest extends EmbeddedPostgresTest {
                 Map.of("columns", List.of(Map.of("letters", "B", "role", "ref:" + branches, "by", "code"))));
         assertThat(linked.getStatus()).as(linked.getContentAsString()).isEqualTo(200);
         var loaded = send(admin, SbpTestRequests.post(jdbc, LOADS + "/" + load + "/load?lang=ru"), null);
-        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(201);
         assertThat((Integer) read(loaded, "$.loaded")).isEqualTo(3);
         return branches;
     }

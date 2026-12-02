@@ -77,9 +77,11 @@ class SbpReportFormatTest {
         assertThat(std.part("head")).isEqualTo(new Paint("#EEF2F7", "#1F2A37", true, null, null, null));
 
         Format sb = preset(SB);
-        assertThat(List.of(sb.font(), sb.grid(), sb.align(), sb.dec())).containsExactly("calibri", "full", "center", "0");
+        assertThat(List.of(sb.font(), sb.grid(), sb.align(), sb.dec()))
+                .containsExactly("calibri", "full", "center", "0");
         assertThat(List.of(sb.size(), sb.titleSize(), sb.rowH())).containsExactly(15, 22, 32);
-        assertThat(List.of(sb.zeroColor(), sb.negColor(), sb.gridColor())).containsExactly("#1F2A37", "#FF0000", "#8C96A3");
+        assertThat(List.of(sb.zeroColor(), sb.negColor(), sb.gridColor()))
+                .containsExactly("#1F2A37", "#FF0000", "#8C96A3");
         assertThat(sb.repeat()).isTrue();
         assertThat(sb.part("head")).isEqualTo(new Paint(null, "#C00000", true, true, null, null));
         assertThat(sb.part("group")).isEqualTo(new Paint("#DAE3F3", null, true, null, null, null));
@@ -114,8 +116,29 @@ class SbpReportFormatTest {
         labels.put("x", new Paint(null, null, null, null, null, 100));
         labels.put("1", new Paint(null, null, null, null, null, null));
         Format dirty = new Format(
-                "comic", 99, 5, 30, "dots", "#12345", "#abcdef", "left", "left", "many", true, null, null, null, "blue",
-                "#FF0000", null, null, parts, Map.of("num", new Paint(null, null, null, null, 1, 500)), measures, null, null,
+                "comic",
+                99,
+                5,
+                30,
+                "dots",
+                "#12345",
+                "#abcdef",
+                "left",
+                "left",
+                "many",
+                true,
+                null,
+                null,
+                null,
+                "blue",
+                "#FF0000",
+                null,
+                null,
+                parts,
+                Map.of("num", new Paint(null, null, null, null, 1, 500)),
+                measures,
+                null,
+                null,
                 labels);
 
         Format clean = SbpReportFormat.clean(dirty);
@@ -147,11 +170,34 @@ class SbpReportFormatTest {
     @DisplayName("правка одного отчёта ложится поверх вида организации: настройка за настройкой, цвет за цветом")
     void aReportIsLaidOverTheOrganization() {
         Format own = new Format(
-                null, 16, null, null, null, null, null, null, null, "2", null, null, null, null, null, null, null, null,
-                Map.of("grand", new Paint("#FFF2CC", null, null, true, null, null), "group", new Paint("", null, false, null, null, null)),
+                null,
+                16,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "2",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Map.of(
+                        "grand",
+                        new Paint("#FFF2CC", null, null, true, null, null),
+                        "group",
+                        new Paint("", null, false, null, null, null)),
                 null,
                 Map.of("m:TEST|sum|1", new Paint(null, null, null, null, 1, 150)),
-                null, null, null);
+                null,
+                null,
+                null);
 
         Format laid = SbpReportFormat.over(SbpReportFormats.standard(), own);
 
@@ -162,7 +208,8 @@ class SbpReportFormatTest {
         assertThat(laid.part("head")).isEqualTo(SbpReportFormats.standard().part("head"));
         assertThat(laid.measure("m:TEST|sum|1")).isEqualTo(new Paint(null, null, null, null, 1, 150));
         // Nothing changed — the format of the organization as it is.
-        assertThat(SbpReportFormat.over(SbpReportFormats.standard(), Format.EMPTY)).isEqualTo(SbpReportFormats.standard());
+        assertThat(SbpReportFormat.over(SbpReportFormats.standard(), Format.EMPTY))
+                .isEqualTo(SbpReportFormats.standard());
         // A format made whole takes the settings it lacks and the parts it does not name, and nothing inside a part.
         Format whole = SbpReportFormats.whole(own);
         assertThat(whole.font()).isEqualTo("std");
@@ -198,13 +245,15 @@ class SbpReportFormatTest {
     // ---- the order of the rules
 
     @Test
-    @DisplayName("порядок правил общий: вид строки → вид показателя → показатель → группа колонок → колонка-итог → строка-подытог → «не из справочника» → отдельная строка")
+    @DisplayName(
+            "порядок правил общий: вид строки → вид показателя → показатель → группа колонок → колонка-итог → строка-подытог → «не из справочника» → отдельная строка")
     void theRulesGoInOneOrder() {
         Form form = form("twocols");
         Result result = SbpReportLookTest.build(form);
         List<String> keys = SbpReportFormat.valueKeys(form.spec().values());
         String firstCut = part(result.cols().getFirst(), 0);
-        Map<String, Paint> parts = new LinkedHashMap<>(SbpReportFormats.standard().parts());
+        Map<String, Paint> parts =
+                new LinkedHashMap<>(SbpReportFormats.standard().parts());
         parts.put("row", fill("#111111"));
         parts.put("subcol", fill("#555555"));
         parts.put("totalcol", fill("#666666"));
@@ -241,7 +290,8 @@ class SbpReportFormatTest {
     }
 
     @Test
-    @DisplayName("строки «не указано / пусто / нет в справочнике» красятся поверх подытога, отдельная строка — поверх них")
+    @DisplayName(
+            "строки «не указано / пусто / нет в справочнике» красятся поверх подытога, отдельная строка — поверх них")
     void theRowsOfWhatIsNotInABookStandOverSubtotals() {
         Form form = form("miss");
         Result result = SbpReportLookTest.build(form);
@@ -281,7 +331,8 @@ class SbpReportFormatTest {
         int count = firstKind(std, "cnt");
         int percent = firstKind(std, "pct");
         int ratio = firstKind(std, "ratio");
-        assertThat(List.of(std.decimals(count), std.decimals(percent), std.decimals(ratio))).containsExactly(0, 1, 2);
+        assertThat(List.of(std.decimals(count), std.decimals(percent), std.decimals(ratio)))
+                .containsExactly(0, 1, 2);
 
         Format format = scalar(
                 with(
@@ -295,10 +346,14 @@ class SbpReportFormatTest {
         assertThat(look.decimals(number)).as("the value itself").isEqualTo(2);
         assertThat(look.decimals(percent)).as("the value over its kind").isEqualTo(2);
         assertThat(look.decimals(count)).as("the kind").isEqualTo(1);
-        assertThat(look.decimals(ratio)).as("a ratio is not a number: the setting of the report is not its").isEqualTo(2);
+        assertThat(look.decimals(ratio))
+                .as("a ratio is not a number: the setting of the report is not its")
+                .isEqualTo(2);
         int other = number + 1;
         assertThat(std.kind(other)).isEqualTo("num");
-        assertThat(look.decimals(other)).as("a number: the setting of the whole report").isEqualTo(1);
+        assertThat(look.decimals(other))
+                .as("a number: the setting of the whole report")
+                .isEqualTo(1);
 
         SbpReportLook asIs = SbpReportService.look(
                 result, form.spec(), SbpReportLookTest.TEXTS, scalar(SbpReportFormats.standard(), "asis"));
@@ -307,7 +362,8 @@ class SbpReportFormatTest {
         assertThat(SbpReportLook.numberText(12.5, "num", SbpReportLook.AS_IS)).isEqualTo("12.5");
         assertThat(SbpReportLook.numberText(1234.0, "num", SbpReportLook.AS_IS)).isEqualTo("1 234");
         assertThat(SbpReportLook.numberText(7.129, "pct", SbpReportLook.AS_IS)).isEqualTo("7.13 %");
-        assertThat(SbpReportExcel.numberFormat(false, SbpReportLook.AS_IS, true)).isEqualTo("#,##0.##;[Red]-#,##0.##");
+        assertThat(SbpReportExcel.numberFormat(false, SbpReportLook.AS_IS, true))
+                .isEqualTo("#,##0.##;[Red]-#,##0.##");
         assertThat(SbpReportExcel.numberFormat(true, SbpReportLook.AS_IS, true)).isEqualTo("0.##%");
         assertThat(SbpReportExcel.numberFormat(false, 1, false)).isEqualTo("#,##0.0");
     }
@@ -315,7 +371,8 @@ class SbpReportFormatTest {
     // ---- Excel in every format
 
     @Test
-    @DisplayName("Excel: каждый из трёх готовых видов на 13 формах — стиль каждой ячейки равен своему счёту теста; числа от вида не зависят")
+    @DisplayName(
+            "Excel: каждый из трёх готовых видов на 13 формах — стиль каждой ячейки равен своему счёту теста; числа от вида не зависят")
     void excelOfEveryPresetOnEveryForm() throws Exception {
         int checked = 0;
         for (Form form : SbpReportLookTest.forms()) {
@@ -327,14 +384,17 @@ class SbpReportFormatTest {
                 if (standard == null) {
                     standard = numbers;
                 }
-                assertThat(numbers).as(form.id() + " in " + preset.id() + ": the numbers").isEqualTo(standard);
+                assertThat(numbers)
+                        .as(form.id() + " in " + preset.id() + ": the numbers")
+                        .isEqualTo(standard);
             }
         }
         assertThat(checked).isGreaterThan(5000);
     }
 
     @Test
-    @DisplayName("Excel: вид с правкой каждого рода — общие настройки, части, вид показателя, показатель, группа колонок, строка, ширины")
+    @DisplayName(
+            "Excel: вид с правкой каждого рода — общие настройки, части, вид показателя, показатель, группа колонок, строка, ширины")
     void excelOfAChangedFormatOnEveryForm() throws Exception {
         int checked = 0;
         for (Form form : SbpReportLookTest.forms()) {
@@ -357,12 +417,30 @@ class SbpReportFormatTest {
         for (Form form : SbpReportLookTest.forms()) {
             String key = SbpReportFormat.valueKeys(form.spec().values()).getFirst();
             Format own = new Format(
-                    null, 12, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    null,
+                    12,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
                     null,
                     Map.of("grand", fill("#FFF2CC")),
                     null,
                     Map.of(key, new Paint(null, "#1F4E79", null, true, 2, null)),
-                    null, null, null);
+                    null,
+                    null,
+                    null);
             Format inForce = SbpReportFormat.over(preset(SB), SbpReportFormat.clean(own));
 
             Sheet sheet = write(form, "sb-own", inForce);
@@ -371,29 +449,40 @@ class SbpReportFormatTest {
             int body = sheet.bodyTop();
             Style total = sheet.xlsx.cell("A" + (body + 1)).style();
             assertThat(total.fill()).as(form.id() + ": the fill of this report").isEqualTo("FFF2CC");
-            assertThat(total.bold()).as(form.id() + ": the bold of the organization").isTrue();
+            assertThat(total.bold())
+                    .as(form.id() + ": the bold of the organization")
+                    .isTrue();
             assertThat(total.font()).as(form.id()).isEqualTo("Calibri");
             assertThat(total.size()).as(form.id() + ": the size of this report").isEqualTo(9);
-            Style value = sheet.xlsx.cell(SbpReportLookTest.letters(sheet.look.labelCols()) + (body + 2)).style();
+            Style value = sheet.xlsx
+                    .cell(SbpReportLookTest.letters(sheet.look.labelCols()) + (body + 2))
+                    .style();
             assertThat(value.italic()).as(form.id()).isTrue();
             assertThat(value.format()).as(form.id()).startsWith("#,##0.00").doesNotContain("0.0%");
-            assertThat(value.align()).as(form.id() + ": the place of the organization").isEqualTo("center");
-            assertThat(value.top().style()).as(form.id() + ": the lines of the organization").isEqualTo("thin");
+            assertThat(value.align())
+                    .as(form.id() + ": the place of the organization")
+                    .isEqualTo("center");
+            assertThat(value.top().style())
+                    .as(form.id() + ": the lines of the organization")
+                    .isEqualTo("thin");
         }
     }
 
     @Test
     @DisplayName("Excel: вид «Стандартный», отданный с экрана целиком, даёт тот же лист, что и без вида")
     void theStandardFormatHandedOverWritesTheSameSheet() throws Exception {
-        Format handed = SbpReportFormats.whole(SbpReportFormat.clean(
-                JsonMapper.shared().readValue(JsonMapper.shared().writeValueAsString(SbpReportFormats.standard()), Format.class)));
+        Format handed = SbpReportFormats.whole(SbpReportFormat.clean(JsonMapper.shared()
+                .readValue(JsonMapper.shared().writeValueAsString(SbpReportFormats.standard()), Format.class)));
         assertThat(handed).isEqualTo(SbpReportFormats.standard());
         for (Form form : SbpReportLookTest.forms()) {
             Result result = SbpReportLookTest.build(form);
             byte[] plain = SbpReportExcel.write(
                     result, SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS), "TEST", "TEST");
             byte[] same = SbpReportExcel.write(
-                    result, SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, handed), "TEST", "TEST");
+                    result,
+                    SbpReportService.look(result, form.spec(), SbpReportLookTest.TEXTS, handed),
+                    "TEST",
+                    "TEST");
             Path one = folder.resolve("plain-" + form.id() + ".xlsx");
             Path other = folder.resolve("handed-" + form.id() + ".xlsx");
             Files.write(one, plain);
@@ -420,7 +509,8 @@ class SbpReportFormatTest {
         }
 
         boolean subLine() {
-            return !Boolean.FALSE.equals(format.showSub()) && !result.periodLine().isEmpty();
+            return !Boolean.FALSE.equals(format.showSub())
+                    && !result.periodLine().isEmpty();
         }
 
         /** The numbers of the sheet by their places in the table: the row from the total, the column. */
@@ -428,7 +518,8 @@ class SbpReportFormatTest {
             Map<String, Double> numbers = new LinkedHashMap<>();
             for (int at = 0; at < look.rows().size(); at++) {
                 for (int column = look.labelCols(); column < look.width(); column++) {
-                    Double number = xlsx.cell(SbpReportLookTest.letters(column) + (bodyTop() + at + 1)).number();
+                    Double number = xlsx.cell(SbpReportLookTest.letters(column) + (bodyTop() + at + 1))
+                            .number();
                     if (number != null) {
                         numbers.put(at + ":" + column, number);
                     }
@@ -449,7 +540,14 @@ class SbpReportFormatTest {
             // The title and the line of the periods under it.
             Cell title = xlsx.cell("A1");
             assertThat(title.text()).as(what + "title").isEqualTo("TEST " + form.id());
-            expect(what + "title", title.style(), fold(format.part("title")), font, points(format.titleSize()), "General", "left");
+            expect(
+                    what + "title",
+                    title.style(),
+                    fold(format.part("title")),
+                    font,
+                    points(format.titleSize()),
+                    "General",
+                    "left");
             assertThat(xlsx.height(1)).as(what + "title").isCloseTo(points(format.titleSize()) * 1.7, within(CLOSE));
             if (subLine()) {
                 Cell sub = xlsx.cell("A2");
@@ -457,7 +555,9 @@ class SbpReportFormatTest {
                 expect(what + "sub", sub.style(), fold(format.part("sub")), font, size, "General", "left");
                 assertThat(xlsx.height(2)).as(what + "sub").isCloseTo(size * 1.8, within(CLOSE));
             } else {
-                assertThat(xlsx.cell("A2").text()).as(what + "no line of periods").isNotEqualTo(result.periodLine());
+                assertThat(xlsx.cell("A2").text())
+                        .as(what + "no line of periods")
+                        .isNotEqualTo(result.periodLine());
             }
             checked += 2;
 
@@ -470,7 +570,9 @@ class SbpReportFormatTest {
                 boolean label = cell.type() == HeadType.LABEL;
                 boolean first = !label && cell.at() > 0 && (cell.type() == HeadType.GROUP || cell.value() == 0);
                 boolean last = label && cell.at() == labels - 1;
-                String align = label || cell.upper() ? "left" : cell.type() == HeadType.GROUP ? format.headAlign() : format.align();
+                String align = label || cell.upper()
+                        ? "left"
+                        : cell.type() == HeadType.GROUP ? format.headAlign() : format.align();
                 Paint paint = fold(format.part(cell.type() == HeadType.VALUE ? "head2" : "head"));
                 String ref = SbpReportLookTest.letters(cell.col()) + (headTop() + cell.row() + 1);
                 Cell written = xlsx.cell(ref);
@@ -478,7 +580,15 @@ class SbpReportFormatTest {
                 assertThat(written.text()).as(what + "head " + ref).isEqualTo(text.isEmpty() ? null : text);
                 expect(what + "head " + ref, written.style(), paint, font, size, "General", align);
                 assertThat(written.style().wrap()).as(what + "head " + ref).isTrue();
-                edges(what + "head " + ref, written.style(), full, grid, separator, first, last, first && heavy(cell.at()));
+                edges(
+                        what + "head " + ref,
+                        written.style(),
+                        full,
+                        grid,
+                        separator,
+                        first,
+                        last,
+                        first && heavy(cell.at()));
                 checked++;
             }
 
@@ -492,10 +602,14 @@ class SbpReportFormatTest {
             for (int at = 0; at < look.rows().size(); at++) {
                 Row row = look.rows().get(at);
                 int line = bodyTop() + at + 1;
-                boolean top = row.kind().equals(SbpReportLook.ROW_GRAND) || row.kind().equals(SbpReportLook.ROW_GROUP);
+                boolean top =
+                        row.kind().equals(SbpReportLook.ROW_GRAND) || row.kind().equals(SbpReportLook.ROW_GROUP);
                 String rowPart = row.kind().equals(SbpReportLook.ROW_PLAIN) ? "row" : row.kind();
-                Paint labelPaint =
-                        fold(format.part("label"), format.part(rowPart), row.miss() ? format.part("miss") : null, format.row(row.key()));
+                Paint labelPaint = fold(
+                        format.part("label"),
+                        format.part(rowPart),
+                        row.miss() ? format.part("miss") : null,
+                        format.row(row.key()));
                 for (int col = 0; col < labels; col++) {
                     String ref = SbpReportLookTest.letters(col) + line;
                     Cell written = xlsx.cell(ref);
@@ -504,15 +618,27 @@ class SbpReportFormatTest {
                     expect(what + "label " + ref, written.style(), labelPaint, font, size, "General", "left");
                     assertThat(written.style().wrap()).as(what + "label " + ref).isEqualTo(wrapLabels && !top);
                     boolean indented = col == 0 && row.kind().equals(SbpReportLook.ROW_NESTED);
-                    assertThat(written.style().indent()).as(what + "label " + ref).isEqualTo(indented ? 2 : 0);
-                    edges(what + "label " + ref, written.style(), full, grid, separator, false, col == labels - 1, false);
+                    assertThat(written.style().indent())
+                            .as(what + "label " + ref)
+                            .isEqualTo(indented ? 2 : 0);
+                    edges(
+                            what + "label " + ref,
+                            written.style(),
+                            full,
+                            grid,
+                            separator,
+                            false,
+                            col == labels - 1,
+                            false);
                     checked++;
                 }
                 above = top ? null : row.labels();
                 if (!wrapLabels || top) {
                     assertThat(xlsx.height(line)).as(what + "row " + line).isCloseTo(format.rowH() * PT, within(CLOSE));
                 } else {
-                    assertThat(xlsx.height(line)).as(what + "row " + line).isGreaterThanOrEqualTo(format.rowH() * PT - CLOSE);
+                    assertThat(xlsx.height(line))
+                            .as(what + "row " + line)
+                            .isGreaterThanOrEqualTo(format.rowH() * PT - CLOSE);
                 }
                 int column = labels;
                 for (int col = 0; col < look.cols().size(); col++) {
@@ -545,15 +671,26 @@ class SbpReportFormatTest {
                         layers.add(format.row(row.key()));
                         Paint paint = fold(layers.toArray(Paint[]::new));
                         if (value != null && value == 0 && paint.color() == null) {
-                            paint = new Paint(paint.fill(), format.zeroColor(), paint.bold(), paint.italic(), null, null);
+                            paint = new Paint(
+                                    paint.fill(), format.zeroColor(), paint.bold(), paint.italic(), null, null);
                         }
                         boolean percent = kind.equals("pct");
                         String number = numberFormat(percent, decimals(kind, keys.get(vi), vi), red);
                         expect(what + "number " + ref, written.style(), paint, font, size, number, format.align());
                         boolean first = vi == 0 && col > 0;
-                        edges(what + "number " + ref, written.style(), full, grid, separator, first, false, first && heavy(col));
+                        edges(
+                                what + "number " + ref,
+                                written.style(),
+                                full,
+                                grid,
+                                separator,
+                                first,
+                                false,
+                                first && heavy(col));
                         if (value == null) {
-                            assertThat(written.number()).as(what + "number " + ref).isNull();
+                            assertThat(written.number())
+                                    .as(what + "number " + ref)
+                                    .isNull();
                         } else {
                             double wanted = percent ? value / 100 : value;
                             assertThat(written.number())
@@ -624,7 +761,8 @@ class SbpReportFormatTest {
                 return false;
             }
             Col here = look.cols().get(col);
-            return here.key().equals(TOTAL) || !part(here, 0).equals(part(look.cols().get(col - 1), 0));
+            return here.key().equals(TOTAL)
+                    || !part(here, 0).equals(part(look.cols().get(col - 1), 0));
         }
     }
 
@@ -688,9 +826,14 @@ class SbpReportFormatTest {
         return new Paint(fill, color, bold, italic, null, null);
     }
 
-    private static void expect(String what, Style style, Paint paint, String font, double size, String format, String align) {
-        assertThat(style.fill()).as(what + ": fill").isEqualTo(paint.fill() == null || paint.fill().isEmpty() ? null : hex(paint.fill()));
-        assertThat(style.color()).as(what + ": colour").isEqualTo(paint.color() == null ? "000000" : hex(paint.color()));
+    private static void expect(
+            String what, Style style, Paint paint, String font, double size, String format, String align) {
+        assertThat(style.fill())
+                .as(what + ": fill")
+                .isEqualTo(paint.fill() == null || paint.fill().isEmpty() ? null : hex(paint.fill()));
+        assertThat(style.color())
+                .as(what + ": colour")
+                .isEqualTo(paint.color() == null ? "000000" : hex(paint.color()));
         assertThat(style.bold()).as(what + ": bold").isEqualTo(Boolean.TRUE.equals(paint.bold()));
         assertThat(style.italic()).as(what + ": italic").isEqualTo(Boolean.TRUE.equals(paint.italic()));
         assertThat(style.font()).as(what + ": font").isEqualTo(font);
@@ -700,7 +843,14 @@ class SbpReportFormatTest {
     }
 
     private static void edges(
-            String what, Style style, boolean full, String grid, String separator, boolean first, boolean last, boolean heavy) {
+            String what,
+            Style style,
+            boolean full,
+            String grid,
+            String separator,
+            boolean first,
+            boolean last,
+            boolean heavy) {
         assertThat(style.bottom()).as(what + ": line under").isEqualTo(new Edge("thin", grid));
         if (full) {
             assertThat(style.top()).as(what + ": line above").isEqualTo(new Edge("thin", grid));
@@ -709,7 +859,9 @@ class SbpReportFormatTest {
             return;
         }
         assertThat(style.top()).as(what + ": line above").isEqualTo(Edge.NONE);
-        assertThat(style.left()).as(what + ": line left").isEqualTo(first ? new Edge(heavy ? "medium" : "thin", separator) : Edge.NONE);
+        assertThat(style.left())
+                .as(what + ": line left")
+                .isEqualTo(first ? new Edge(heavy ? "medium" : "thin", separator) : Edge.NONE);
         assertThat(style.right()).as(what + ": line right").isEqualTo(last ? new Edge("thin", separator) : Edge.NONE);
     }
 
@@ -722,7 +874,10 @@ class SbpReportFormatTest {
     }
 
     private static Form form(String id) {
-        return SbpReportLookTest.forms().stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
+        return SbpReportLookTest.forms().stream()
+                .filter(one -> one.id().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static Paint fill(String color) {
@@ -742,19 +897,58 @@ class SbpReportFormatTest {
             Map<String, Paint> rows) {
         Format std = SbpReportFormats.standard();
         return new Format(
-                std.font(), std.size(), std.titleSize(), std.rowH(), std.grid(), std.gridColor(), std.sepColor(),
-                std.align(), std.headAlign(), std.dec(), std.upper(), std.wrap(), std.showSub(), std.stickyTotal(),
-                std.zeroColor(), std.negColor(), std.repeat(), std.wrapLabels(), parts, kinds, measures, groups, rows,
+                std.font(),
+                std.size(),
+                std.titleSize(),
+                std.rowH(),
+                std.grid(),
+                std.gridColor(),
+                std.sepColor(),
+                std.align(),
+                std.headAlign(),
+                std.dec(),
+                std.upper(),
+                std.wrap(),
+                std.showSub(),
+                std.stickyTotal(),
+                std.zeroColor(),
+                std.negColor(),
+                std.repeat(),
+                std.wrapLabels(),
+                parts,
+                kinds,
+                measures,
+                groups,
+                rows,
                 Map.of());
     }
 
     /** A format with other decimals of the numbers. */
     private static Format scalar(Format format, String decimals) {
         return new Format(
-                format.font(), format.size(), format.titleSize(), format.rowH(), format.grid(), format.gridColor(),
-                format.sepColor(), format.align(), format.headAlign(), decimals, format.upper(), format.wrap(),
-                format.showSub(), format.stickyTotal(), format.zeroColor(), format.negColor(), format.repeat(),
-                format.wrapLabels(), format.parts(), format.kinds(), format.measures(), format.groups(), format.rows(),
+                format.font(),
+                format.size(),
+                format.titleSize(),
+                format.rowH(),
+                format.grid(),
+                format.gridColor(),
+                format.sepColor(),
+                format.align(),
+                format.headAlign(),
+                decimals,
+                format.upper(),
+                format.wrap(),
+                format.showSub(),
+                format.stickyTotal(),
+                format.zeroColor(),
+                format.negColor(),
+                format.repeat(),
+                format.wrapLabels(),
+                format.parts(),
+                format.kinds(),
+                format.measures(),
+                format.groups(),
+                format.rows(),
                 format.labelW());
     }
 
@@ -794,8 +988,29 @@ class SbpReportFormatTest {
         rows.put(std.rows().get(1).key(), new Paint("#DBDBDB", "#111827", true, false, null, null));
         rows.put(std.rows().getLast().key(), new Paint(null, "#6D28D9", null, null, null, null));
         return new Format(
-                "times", 16, 24, 40, "full", "#112233", "#445566", "center", "left", "1", true, false, false, false,
-                "#777777", "#000080", true, true, parts, kinds, measures, groups, rows,
+                "times",
+                16,
+                24,
+                40,
+                "full",
+                "#112233",
+                "#445566",
+                "center",
+                "left",
+                "1",
+                true,
+                false,
+                false,
+                false,
+                "#777777",
+                "#000080",
+                true,
+                true,
+                parts,
+                kinds,
+                measures,
+                groups,
+                rows,
                 Map.of("0", new Paint(null, null, null, null, null, 222)));
     }
 
@@ -847,9 +1062,13 @@ class SbpReportFormatTest {
             described.put("tableCols", result.cols());
             described.put("widths", widths);
             described.put("headHeights", look.headHeights(widths));
-            described.put("rowHeights", look.rows().stream().map(row -> look.rowHeight(row, widths)).toList());
+            described.put(
+                    "rowHeights",
+                    look.rows().stream().map(row -> look.rowHeight(row, widths)).toList());
             described.put("frozen", look.frozenLabels());
-            Files.writeString(dir.resolve("TEST-" + name + "-" + form.id() + ".json"), JsonMapper.shared().writeValueAsString(described));
+            Files.writeString(
+                    dir.resolve("TEST-" + name + "-" + form.id() + ".json"),
+                    JsonMapper.shared().writeValueAsString(described));
         }
         return new Sheet(form, name, format, result, look, SbpXlsxSheet.read(file));
     }

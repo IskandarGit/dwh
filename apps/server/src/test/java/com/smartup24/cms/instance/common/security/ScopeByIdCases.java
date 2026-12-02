@@ -508,6 +508,18 @@ final class ScopeByIdCases {
                     "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
                             + " (SbpLoadControllerTest)"),
             Map.entry(
+                    "SbpLoadController#setMeasure",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#links",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#setLinks",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
                     "SbpReportController#get",
                     "a saved report id: answered only when the reader owns it or a role shares it, another id"
                             + " answers 404; only its owner removes or shares it"

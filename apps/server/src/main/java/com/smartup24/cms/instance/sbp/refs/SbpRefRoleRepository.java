@@ -61,7 +61,8 @@ public class SbpRefRoleRepository {
                 .param("actor", actor)
                 .query(Long.class)
                 .optional()
-                .orElseGet(() -> jdbc.sql("select id from sbp_ref_roles where ref_id = :refId and lower(name) = lower(:name)")
+                .orElseGet(() -> jdbc.sql(
+                                "select id from sbp_ref_roles where ref_id = :refId and lower(name) = lower(:name)")
                         .param("refId", refId)
                         .param("name", name)
                         .query(Long.class)
@@ -109,10 +110,7 @@ public class SbpRefRoleRepository {
                         update sbp_refs
                         set lock_version = lock_version + 1, modified_at = now(), modified_by = :actor
                         where id = :id
-                        """)
-                .param("id", refId)
-                .param("actor", actor)
-                .update();
+                        """).param("id", refId).param("actor", actor).update();
     }
 
     /** The name of the main role of the book; an empty text means "no name". */

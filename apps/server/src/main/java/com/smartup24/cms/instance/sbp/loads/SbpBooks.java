@@ -60,7 +60,8 @@ public final class SbpBooks {
      * @param key the key of the column's value in a row
      * @param target the book a REF column points at
      */
-    public record BookCol(String key, String name, Kind kind, @Nullable Long target) {}
+    public record BookCol(
+            String key, String name, Kind kind, @Nullable Long target) {}
 
     /** A row of a book; {@code vals} holds the values of its columns as texts. */
     public record BookRow(String code, String name, Map<String, String> vals) {}
@@ -123,7 +124,8 @@ public final class SbpBooks {
         return byId.get(id);
     }
 
-    @Nullable BookRow row(Book book, String code) {
+    @Nullable
+    BookRow row(Book book, String code) {
         return SbpMemo.of(rowsByCode, book.id(), () -> {
                     Map<String, BookRow> rows = new HashMap<>();
                     for (BookRow row : book.rows()) {
@@ -135,7 +137,8 @@ public final class SbpBooks {
     }
 
     /** The value of a column of the row with this code; null — the book has no such row. */
-    @Nullable String value(Book book, String code, String colKey) {
+    @Nullable
+    String value(Book book, String code, String colKey) {
         BookRow row = row(book, code);
         return row == null ? null : SbpText.trim(row.vals().getOrDefault(colKey, ""));
     }
@@ -208,7 +211,8 @@ public final class SbpBooks {
         return null;
     }
 
-    @Nullable Hit lookup(Book book, String value, By by) {
+    @Nullable
+    Hit lookup(Book book, String value, By by) {
         return lookup(book, value, by, null);
     }
 
@@ -218,7 +222,8 @@ public final class SbpBooks {
      * @param kind the key of the column of the book that holds the kind of code the value is written in; null — the
      *     own code of the book
      */
-    @Nullable Hit lookup(Book book, String value, By by, @Nullable String kind) {
+    @Nullable
+    Hit lookup(Book book, String value, By by, @Nullable String kind) {
         Index index = SbpMemo.of(indexes, book.id(), () -> new Index(book));
         return index.lookup(value, by, kind);
     }
@@ -452,7 +457,8 @@ public final class SbpBooks {
             return out;
         }
 
-        @Nullable Hit lookup(String value, By by, @Nullable String kind) {
+        @Nullable
+        Hit lookup(String value, By by, @Nullable String kind) {
             if (by != By.NAME) {
                 Hit hit = kind == null ? null : ofKind(kinds.get(kind), value);
                 if (hit == null && (kind == null || by != By.CODE)) {

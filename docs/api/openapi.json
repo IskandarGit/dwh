@@ -14812,7 +14812,7 @@
           }
         } ],
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -14820,10 +14820,16 @@
                 }
               }
             },
-            "description" : "OK",
+            "description" : "Created",
             "headers" : {
               "ETag" : {
                 "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
                 "schema" : {
                   "type" : "string"
                 }
@@ -15198,7 +15204,7 @@
         "tags" : [ "sbp-load-controller" ]
       }
     },
-    "/api/v1/sbp/ref-merge" : {
+    "/api/v1/sbp/ref-merge/apply" : {
       "post" : {
         "description" : "Takes one reference book into another, all or nothing: its codes become another kind of code of the book that stays, and loads, saved reports and other books that pointed at it point at that book. The book taken away goes to the archive.",
         "operationId" : "merge",
@@ -15706,7 +15712,7 @@
           }
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -15714,7 +15720,15 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created",
+            "headers" : {
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
           },
           "default" : {
             "content" : {
@@ -15825,7 +15839,7 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -15833,7 +15847,15 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created",
+            "headers" : {
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
           },
           "default" : {
             "content" : {
@@ -16435,11 +16457,76 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ReportView"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetailRecord"
+                }
+              }
+            },
+            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
+          }
+        },
+        "summary" : "Save a report",
+        "tags" : [ "sbp-report-controller" ]
+      }
+    },
+    "/api/v1/sbp/reports/cell/view" : {
+      "post" : {
+        "description" : "The entries a value of a cell is counted from: the file, the sheet, the row, the column and the number; the first ones when there are many. A ratio lists both its parts.",
+        "operationId" : "explain",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExplainRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExplainView"
                 }
               }
             },
@@ -16456,7 +16543,7 @@
             "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
           }
         },
-        "summary" : "Save a report",
+        "summary" : "Tell what a cell of a report is made of",
         "tags" : [ "sbp-report-controller" ]
       }
     },
@@ -16538,7 +16625,7 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -16546,7 +16633,15 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created",
+            "headers" : {
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
           },
           "default" : {
             "content" : {
@@ -16560,63 +16655,6 @@
           }
         },
         "summary" : "Hand over the format to download a report in",
-        "tags" : [ "sbp-report-controller" ]
-      }
-    },
-    "/api/v1/sbp/reports/explain" : {
-      "post" : {
-        "description" : "The entries a value of a cell is counted from: the file, the sheet, the row, the column and the number; the first ones when there are many. A ratio lists both its parts.",
-        "operationId" : "explain",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "lang",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "description" : "A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again",
-          "in" : "header",
-          "name" : "Idempotency-Key",
-          "required" : false,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ExplainRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExplainView"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "default" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetailRecord"
-                }
-              }
-            },
-            "description" : "Problem details (RFC 9457): code, catalog key, parameters and the rendered text"
-          }
-        },
-        "summary" : "Tell what a cell of a report is made of",
         "tags" : [ "sbp-report-controller" ]
       }
     },
@@ -16681,7 +16719,7 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -16689,10 +16727,16 @@
                 }
               }
             },
-            "description" : "OK",
+            "description" : "Created",
             "headers" : {
               "ETag" : {
                 "description" : "The revision of the record, the value a following change sends in If-Match",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "Location" : {
+                "description" : "Path of the created resource, when it has one",
                 "schema" : {
                   "type" : "string"
                 }
@@ -16799,7 +16843,7 @@
         "tags" : [ "sbp-report-format-controller" ]
       }
     },
-    "/api/v1/sbp/reports/screen" : {
+    "/api/v1/sbp/reports/view" : {
       "post" : {
         "description" : "Takes a report as it is laid out — the fields of its rows, columns, values and filters — and answers with everything the screen shows: the fields a report may take, the chips of the shelves with what their setting needs, the table counted from the loaded files, and how every load reached the cuts of the report.",
         "operationId" : "screen",

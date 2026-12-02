@@ -127,7 +127,9 @@ final class SbpXlsxSheet {
 
     private void fill(Document doc, List<Style> styles, List<String> shared) {
         for (Element col : all(doc, "col")) {
-            for (int at = Integer.parseInt(col.getAttribute("min")); at <= Integer.parseInt(col.getAttribute("max")); at++) {
+            for (int at = Integer.parseInt(col.getAttribute("min"));
+                    at <= Integer.parseInt(col.getAttribute("max"));
+                    at++) {
                 widths.add(Double.parseDouble(col.getAttribute("width")));
             }
         }
@@ -196,7 +198,9 @@ final class SbpXlsxSheet {
                     rgb(attribute(child(font, "color"), "rgb", BLACK)),
                     solid && fillColor != null ? rgb(fillColor.getAttribute("rgb")) : null,
                     formats.getOrDefault(xf.getAttribute("numFmtId"), GENERAL),
-                    alignment == null || !alignment.hasAttribute("horizontal") ? null : alignment.getAttribute("horizontal"),
+                    alignment == null || !alignment.hasAttribute("horizontal")
+                            ? null
+                            : alignment.getAttribute("horizontal"),
                     alignment != null && alignment.getAttribute("wrapText").equals("true"),
                     alignment == null || !alignment.hasAttribute("indent") ? 0 : number(alignment, "indent"),
                     edge(border, "left"),

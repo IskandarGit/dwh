@@ -64,6 +64,7 @@ class SbpReportEngineTest {
     private static final String TO_BANK = "21";
     /** The link a person marks at a column of branches: the bank of the branch, a field named as its book. */
     private static final Link BANK_OF_BRANCH = new Link(List.of(TO_BANK), BANK, 0);
+
     private static final String DIM_BANK = "1";
     private static final String DIM_BRANCH = "2";
     private static final String DIM_DISTRICT = "3";
@@ -77,7 +78,17 @@ class SbpReportEngineTest {
     private static final long PLAN_YEAR = 13;
     private static final String PLAN_YEAR_FILE = "TEST план на год.xlsx";
     private static final List<String> MONTH_NAMES = List.of(
-            "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь",
+            "Январь",
+            "Февраль",
+            "Март",
+            "Апрель",
+            "Май",
+            "Июнь",
+            "Июль",
+            "Август",
+            "Сентябрь",
+            "Октябрь",
+            "Ноябрь",
             "Декабрь");
 
     @TempDir
@@ -210,7 +221,8 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("«строки данных»: строка файла считается за одну, сколько бы чисел в ней ни было — в ячейке, в «Итого» и в промежуточном итоге")
+    @DisplayName(
+            "«строки данных»: строка файла считается за одну, сколько бы чисел в ней ни было — в ячейке, в «Итого» и в промежуточном итоге")
     void rowsOfDataCountRowsOfFilesNotNumbers() {
         // A row of the fact holds two numbers (the sum and the contract), a row of the year plan holds twelve.
         Spec byBranch = spec(
@@ -249,19 +261,23 @@ class SbpReportEngineTest {
                         List.of(),
                         List.of(rowsOf(DIM_BANK)),
                         List.of(new Filter("period", null, null, "2026-02", "2026-03"))));
-        assertThat(cells(march, "F1")).as("the row of the plan: two of its numbers pass the filter").containsExactly(1d);
+        assertThat(cells(march, "F1"))
+                .as("the row of the plan: two of its numbers pass the filter")
+                .containsExactly(1d);
         assertThat(cells(march, "F2")).containsExactly(2d);
         assertThat(cells(march, SbpReportBuilder.TOTAL)).containsExactly(4d);
     }
 
     @Test
-    @DisplayName("«строки данных» с периодом в колонках: строка файла считается один раз в каждой ячейке, куда попала, и один раз в «Итого»")
+    @DisplayName(
+            "«строки данных» с периодом в колонках: строка файла считается один раз в каждой ячейке, куда попала, и один раз в «Итого»")
     void rowsOfDataCountOnceInEveryCellOfPeriods() {
         List<Field> rows = List.of(level(DIM_BRANCH));
         List<Field> cols = List.of(period());
         List<Value> values = List.of(rowsOf(DIM_BANK));
 
-        Result months = build(List.of(fact, planYear), new Spec(rows, cols, values, List.of(), Map.of(), "month", true, true));
+        Result months =
+                build(List.of(fact, planYear), new Spec(rows, cols, values, List.of(), Map.of(), "month", true, true));
         assertThat(months.cols()).hasSize(13);
         assertThat(months.cols().getLast().key()).isEqualTo(SbpReportBuilder.TOTAL);
         assertThat(cells(months, "F1")).containsExactly(3d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 1d, 3d);
@@ -271,7 +287,8 @@ class SbpReportEngineTest {
         assertThat(cells(months, SbpReportBuilder.TOTAL))
                 .containsExactly(4d, 4d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 2d, 6d);
 
-        Result running = build(List.of(fact, planYear), new Spec(rows, cols, values, List.of(), Map.of(), "ytd", true, true));
+        Result running =
+                build(List.of(fact, planYear), new Spec(rows, cols, values, List.of(), Map.of(), "ytd", true, true));
         assertThat(cells(running, "F1"))
                 .as("a running total: the rows of January stand in every month after it, once in each")
                 .containsExactly(3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d, 3d);
@@ -282,7 +299,8 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("«строки данных», «из чего сложилось»: в списке строки файлов, каждая один раз, и их столько же, сколько в ячейке")
+    @DisplayName(
+            "«строки данных», «из чего сложилось»: в списке строки файлов, каждая один раз, и их столько же, сколько в ячейке")
     void rowsOfDataExplainListsRowsOfFiles() {
         Spec spec = spec(List.of(level(DIM_BRANCH)), List.of(), List.of(rowsOf(DIM_BANK)), List.of());
         Snapshot data = SbpReportFixtures.snapshot(books, List.of(fact, planYear));
@@ -323,7 +341,10 @@ class SbpReportEngineTest {
         Spec spec = spec(
                 List.of(level(DIM_BRANCH)),
                 List.of(),
-                List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE), new Value("ratio", null, null, null, null, 1, 0, true)),
+                List.of(
+                        measure(PLAN_MEASURE),
+                        measure(FACT_MEASURE),
+                        new Value("ratio", null, null, null, null, 1, 0, true)),
                 List.of());
         Result result = build(List.of(fact, plan), spec);
 
@@ -360,7 +381,11 @@ class SbpReportEngineTest {
     void cutThroughLinkOfBooks() {
         Result result = build(
                 List.of(fact, plan),
-                spec(List.of(level(DIM_BANK)), List.of(), List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE)), List.of()));
+                spec(
+                        List.of(level(DIM_BANK)),
+                        List.of(),
+                        List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE)),
+                        List.of()));
 
         assertThat(labels(result)).containsExactly("Итого", "TEST банк Альфа", "TEST банк Бета");
         assertThat(cells(result, "B1")).containsExactly(300d, 80d);
@@ -369,24 +394,34 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("файл без колонки разреза не пропадает: его числа в строке «(не указано)», над таблицей предупреждение")
+    @DisplayName(
+            "файл без колонки разреза не пропадает: его числа в строке «(не указано)», над таблицей предупреждение")
     void loadWithoutColumnGoesToNotSet() {
         Result result = build(
                 List.of(fact, plan),
-                spec(List.of(level(DIM_DISTRICT)), List.of(), List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE)), List.of()));
+                spec(
+                        List.of(level(DIM_DISTRICT)),
+                        List.of(),
+                        List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE)),
+                        List.of()));
 
-        assertThat(labels(result)).containsExactly("Итого", "TEST округ Север", "TEST округ Юг", "(пусто)", "(не указано)");
+        assertThat(labels(result))
+                .containsExactly("Итого", "TEST округ Север", "TEST округ Юг", "(пусто)", "(не указано)");
         assertThat(cells(result, "R1")).containsExactly(null, 80d);
         assertThat(cells(result, "__empty")).containsExactly(null, 120d);
         assertThat(cells(result, "__unset")).containsExactly(1000d, null);
         assertThat(result.lines().get(4).miss()).isTrue();
         assertThat(result.warnings()).hasSize(1);
-        assertThat(result.warnings().getFirst()).contains("TEST план 2026.xlsx").contains("где выдан").contains("(не указано)");
+        assertThat(result.warnings().getFirst())
+                .contains("TEST план 2026.xlsx")
+                .contains("где выдан")
+                .contains("(не указано)");
         assertThat(use(result, PLAN).unsetRows).hasSize(2);
     }
 
     @Test
-    @DisplayName("«строк данных» в строке «(не указано)»: у файла без колонки разреза считать нечего — ячейка пустая, а не 0")
+    @DisplayName(
+            "«строк данных» в строке «(не указано)»: у файла без колонки разреза считать нечего — ячейка пустая, а не 0")
     void rowsOfDataAreEmptyWhereNoRowIsCounted() {
         // The plan has no column of districts: its numbers stand in the row "not set", and no row of it is counted
         // over the districts. The fact has one, its rows are counted where they stand.
@@ -402,7 +437,8 @@ class SbpReportEngineTest {
                                 new Value("ratio", null, null, null, null, 1, 0, false)),
                         List.of()));
 
-        assertThat(labels(result)).containsExactly("Итого", "TEST округ Север", "TEST округ Юг", "(пусто)", "(не указано)");
+        assertThat(labels(result))
+                .containsExactly("Итого", "TEST округ Север", "TEST округ Юг", "(пусто)", "(не указано)");
         assertThat(cells(result, "__unset"))
                 .as("the sum of the plan stands, the counts over the districts have nothing to count: empty, not 0;"
                         + " the ratio of the rows to the plan is empty with them")
@@ -444,17 +480,20 @@ class SbpReportEngineTest {
         List<Field> rows = List.of(period());
         List<Value> values = List.of(measure(FACT_MEASURE));
 
-        Result months = build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "month", true, true));
+        Result months =
+                build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "month", true, true));
         assertThat(labels(months)).containsExactly("Итого", "Январь 2026", "Февраль 2026");
 
-        Result quarters = build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "quarter", true, true));
+        Result quarters =
+                build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "quarter", true, true));
         assertThat(labels(quarters)).containsExactly("Итого", "I квартал 2026");
         assertThat(cells(quarters, "2026-Q1")).containsExactly(280d);
 
         Result years = build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "year", true, true));
         assertThat(labels(years)).containsExactly("Итого", "2026");
 
-        Result running = build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "ytd", true, true));
+        Result running =
+                build(List.of(fact), new Spec(rows, List.of(), values, List.of(), Map.of(), "ytd", true, true));
         assertThat(labels(running)).containsExactly("Итого", "Январь 2026", "Январь–февраль 2026");
         assertThat(cells(running, "2026-01")).containsExactly(80d);
         assertThat(cells(running, "2026-02")).containsExactly(280d);
@@ -469,7 +508,8 @@ class SbpReportEngineTest {
         List<Value> values = List.of(measure(PLAN_MEASURE));
         Result across = build(
                 List.of(plan),
-                new Spec(List.of(level(DIM_BRANCH)), List.of(period()), values, List.of(), Map.of(), "ytd", true, true));
+                new Spec(
+                        List.of(level(DIM_BRANCH)), List.of(period()), values, List.of(), Map.of(), "ytd", true, true));
         assertThat(across.cols()).extracting("label").containsExactly("Январь 2026", "Январь–февраль 2026", "Итого");
         assertThat(cells(across, "F1")).containsExactly(100d, 300d, 300d);
         assertThat(cells(across, SbpReportBuilder.TOTAL)).containsExactly(400d, 1000d, 1000d);
@@ -477,17 +517,27 @@ class SbpReportEngineTest {
         Result down = build(
                 List.of(plan),
                 new Spec(
-                        List.of(level(DIM_BRANCH), period()), List.of(), values, List.of(), Map.of(), "ytd", true, true));
+                        List.of(level(DIM_BRANCH), period()),
+                        List.of(),
+                        values,
+                        List.of(),
+                        Map.of(),
+                        "ytd",
+                        true,
+                        true));
         List<Line> subtotals =
                 down.lines().stream().filter(line -> line.kind().equals("sub")).toList();
         assertThat(subtotals).hasSize(2);
-        assertThat(subtotals.get(0).cells().getFirst()).as("the plan of F1 for the year").containsExactly(300d);
+        assertThat(subtotals.get(0).cells().getFirst())
+                .as("the plan of F1 for the year")
+                .containsExactly(300d);
         assertThat(subtotals.get(1).cells().getFirst()).containsExactly(700d);
         assertThat(cells(down, SbpReportBuilder.TOTAL)).containsExactly(1000d);
     }
 
     @Test
-    @DisplayName("две строки с одинаковой подписью остаются двумя группами: у каждой свои строки и один промежуточный итог")
+    @DisplayName(
+            "две строки с одинаковой подписью остаются двумя группами: у каждой свои строки и один промежуточный итог")
     void rowsSignedAlikeStayTogether() throws Exception {
         Path file = folder.resolve("TEST факт (два отделения).xlsx");
         write(file, "Факт", sheet -> {
@@ -512,36 +562,50 @@ class SbpReportEngineTest {
                         true,
                         true));
 
-        assertThat(result.lines()).extracting("kind").containsExactly("total", "row", "row", "sub", "row", "row", "sub");
+        assertThat(result.lines())
+                .extracting("kind")
+                .containsExactly("total", "row", "row", "sub", "row", "row", "sub");
         assertThat(result.lines()).extracting(line -> line.labels().getFirst()).contains("TEST банк Альфа");
-        assertThat(result.lines().get(3).cells().getFirst()).as("the subtotal of F1").containsExactly(40d);
-        assertThat(result.lines().get(6).cells().getFirst()).as("the subtotal of F3").containsExactly(60d);
+        assertThat(result.lines().get(3).cells().getFirst())
+                .as("the subtotal of F1")
+                .containsExactly(40d);
+        assertThat(result.lines().get(6).cells().getFirst())
+                .as("the subtotal of F3")
+                .containsExactly(60d);
     }
 
     @Test
-    @DisplayName("новый файл той же формы заменяет старый в тех месяцах, которые в нём есть; остальные месяцы старого остаются")
+    @DisplayName(
+            "новый файл той же формы заменяет старый в тех месяцах, которые в нём есть; остальные месяцы старого остаются")
     void newerFileShadowsOlderByMonths() {
         Result result = build(
-                List.of(factNew, fact),
-                spec(List.of(period()), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
+                List.of(factNew, fact), spec(List.of(period()), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
 
-        assertThat(cells(result, "2026-01")).as("January is in the older file only").containsExactly(80d);
-        assertThat(cells(result, "2026-02")).as("February is taken from the newer file").containsExactly(500d);
+        assertThat(cells(result, "2026-01"))
+                .as("January is in the older file only")
+                .containsExactly(80d);
+        assertThat(cells(result, "2026-02"))
+                .as("February is taken from the newer file")
+                .containsExactly(500d);
         assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(580d);
 
-        ScreenView screen = screen(List.of(factNew, fact), spec(List.of(period()), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
+        ScreenView screen = screen(
+                List.of(factNew, fact), spec(List.of(period()), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
         SourceView older = screen.sources().list().get(1);
         assertThat(older.shadow()).contains("Февраль 2026").contains("TEST факт (новый).xlsx");
         assertThat(screen.sources().list().get(0).shadow()).isNull();
     }
 
     @Test
-    @DisplayName("два названия у одного справочника: «где выдан» и «куда выдан» — разные поля отчёта, в «Полях» простым списком")
+    @DisplayName(
+            "два названия у одного справочника: «где выдан» и «куда выдан» — разные поля отчёта, в «Полях» простым списком")
     void rolesOfOneBook() {
         Result where = build(
-                List.of(fact), spec(List.of(level(DIM_DISTRICT)), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
+                List.of(fact),
+                spec(List.of(level(DIM_DISTRICT)), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
         Result whereTo = build(
-                List.of(fact), spec(List.of(level(DIM_DISTRICT_TO)), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
+                List.of(fact),
+                spec(List.of(level(DIM_DISTRICT_TO)), List.of(), List.of(measure(FACT_MEASURE)), List.of()));
         assertThat(cells(where, "R1")).containsExactly(80d);
         assertThat(cells(whereTo, "R1")).containsExactly(200d);
         assertThat(cells(whereTo, "R2")).containsExactly(80d);
@@ -555,8 +619,13 @@ class SbpReportEngineTest {
                 .extracting("dim")
                 .containsExactly(DIM_DISTRICT, DIM_DISTRICT_TO);
         assertThat(districts).extracting("name").containsExactly("где выдан", "куда выдан");
-        assertThat(districts).as("the fields stand in one plain list").extracting("sub").containsOnly(false);
-        assertThat(districts.get(0).roleText()).as("the book of a field is told beside its name").isEqualTo("Округ (TEST)");
+        assertThat(districts)
+                .as("the fields stand in one plain list")
+                .extracting("sub")
+                .containsOnly(false);
+        assertThat(districts.get(0).roleText())
+                .as("the book of a field is told beside its name")
+                .isEqualTo("Округ (TEST)");
         assertThat(screen.fields().stream().map(FieldView::dim).toList())
                 .as("no field of a book without a name of its own, and none the files are not tied to")
                 .doesNotContain(DIM_DISTRICT + ":all");
@@ -597,8 +666,8 @@ class SbpReportEngineTest {
     @Test
     @DisplayName("два разреза на строках: промежуточный итог по первому; без него — только строки")
     void subtotalsOfFirstCut() {
-        Spec two = spec(
-                List.of(level(DIM_BANK), level(DIM_BRANCH)), List.of(), List.of(measure(PLAN_MEASURE)), List.of());
+        Spec two =
+                spec(List.of(level(DIM_BANK), level(DIM_BRANCH)), List.of(), List.of(measure(PLAN_MEASURE)), List.of());
         Result grouped = build(List.of(plan), two);
         assertThat(grouped.lines()).extracting("kind").containsExactly("total", "row", "sub", "row", "sub");
         assertThat(grouped.lines().get(2).labels()).containsExactly("Итого: TEST банк Альфа", "");
@@ -611,12 +680,16 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("«из чего сложилось»: строки файла с листом, номером строки, колонкой и значением; у отношения — обе части")
+    @DisplayName(
+            "«из чего сложилось»: строки файла с листом, номером строки, колонкой и значением; у отношения — обе части")
     void explainCell() {
         Spec spec = spec(
                 List.of(level(DIM_BRANCH)),
                 List.of(),
-                List.of(measure(PLAN_MEASURE), measure(FACT_MEASURE), new Value("ratio", null, null, null, null, 1, 0, true)),
+                List.of(
+                        measure(PLAN_MEASURE),
+                        measure(FACT_MEASURE),
+                        new Value("ratio", null, null, null, null, 1, 0, true)),
                 List.of());
         Snapshot data = SbpReportFixtures.snapshot(books, List.of(fact, plan));
         SbpReportBuilder builder = new SbpReportBuilder(data, SbpReportSpec.clean(spec), TEXTS);
@@ -634,7 +707,8 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("«весь файл относится к»: у файла нет колонки разреза, но ключ задан — числа идут в строку справочника")
+    @DisplayName(
+            "«весь файл относится к»: у файла нет колонки разреза, но ключ задан — числа идут в строку справочника")
     void wholeFileBelongsToRow() {
         Loaded keyed = SbpReportFixtures.load(
                 PLAN,
@@ -652,13 +726,15 @@ class SbpReportEngineTest {
 
         assertThat(labels(result)).containsExactly("Итого", "TEST округ Юг");
         assertThat(result.warnings()).isEmpty();
-        DimLine line = screen(List.of(keyed), spec).sources().list().getFirst().dims().getFirst();
+        DimLine line =
+                screen(List.of(keyed), spec).sources().list().getFirst().dims().getFirst();
         assertThat(line.state()).isEqualTo("const");
         assertThat(line.constLabel()).isEqualTo("R2 · TEST округ Юг");
     }
 
     @Test
-    @DisplayName("подмены «офис → филиал отчёта» нет: офис считается в своей строке, как бы ни называлась колонка справочника")
+    @DisplayName(
+            "подмены «офис → филиал отчёта» нет: офис считается в своей строке, как бы ни называлась колонка справочника")
     void officeCountsInItsOwnRow() throws Exception {
         long offices = 7;
         SbpBooks withOffices = new SbpBooks(List.of(new Book(
@@ -708,13 +784,18 @@ class SbpReportEngineTest {
 
         assertThat(labels(result))
                 .containsExactly("Итого", "TEST офис без филиала", "TEST офис первый", "TEST филиал головной");
-        assertThat(cells(result, "F1")).as("the head branch counts its own row only").containsExactly(10d);
-        assertThat(cells(result, "O1")).as("the office is counted in its own row").containsExactly(5d);
+        assertThat(cells(result, "F1"))
+                .as("the head branch counts its own row only")
+                .containsExactly(10d);
+        assertThat(cells(result, "O1"))
+                .as("the office is counted in its own row")
+                .containsExactly(5d);
         assertThat(cells(result, "O2")).containsExactly(7d);
     }
 
     @Test
-    @DisplayName("«Головной офис»: связь справочника на себя — поле под названием человека; офис стоит в строке своего головного, со «всеми строками справочника» — тоже")
+    @DisplayName(
+            "«Головной офис»: связь справочника на себя — поле под названием человека; офис стоит в строке своего головного, со «всеми строками справочника» — тоже")
     void headOfficeIsALinkOfTheBookToItself() throws Exception {
         long offices = 7;
         long headName = 77;
@@ -771,20 +852,26 @@ class SbpReportEngineTest {
 
         Result byHead = new SbpReportBuilder(
                         snapshot,
-                        SbpReportSpec.clean(spec(List.of(level(head)), List.of(), List.of(measure(FACT_MEASURE)), List.of())),
+                        SbpReportSpec.clean(
+                                spec(List.of(level(head)), List.of(), List.of(measure(FACT_MEASURE)), List.of())),
                         TEXTS)
                 .build();
         assertThat(byHead.rowHeads()).containsExactly("Головной офис банка");
         assertThat(labels(byHead)).containsExactly("Итого", "TEST офис сам себе", "TEST филиал головной");
-        assertThat(cells(byHead, "F1")).as("the office stands in the row of its head office").containsExactly(15d);
+        assertThat(cells(byHead, "F1"))
+                .as("the office stands in the row of its head office")
+                .containsExactly(15d);
         assertThat(cells(byHead, "O2")).containsExactly(7d);
 
         Result byOwn = new SbpReportBuilder(
                         snapshot,
-                        SbpReportSpec.clean(spec(List.of(level(own)), List.of(), List.of(measure(FACT_MEASURE)), List.of())),
+                        SbpReportSpec.clean(
+                                spec(List.of(level(own)), List.of(), List.of(measure(FACT_MEASURE)), List.of())),
                         TEXTS)
                 .build();
-        assertThat(cells(byOwn, "F1")).as("the field named as the book goes by the own code").containsExactly(10d);
+        assertThat(cells(byOwn, "F1"))
+                .as("the field named as the book goes by the own code")
+                .containsExactly(10d);
         assertThat(cells(byOwn, "O1")).containsExactly(5d);
 
         Result nested = new SbpReportBuilder(
@@ -812,7 +899,8 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("текстовая колонка файла без справочника — поле отчёта как есть, но только по отметке человека: без отметки поля нет; с отметкой значения колонки идут строками, поле стоит в списке после полей справочников")
+    @DisplayName(
+            "текстовая колонка файла без справочника — поле отчёта как есть, но только по отметке человека: без отметки поля нет; с отметкой значения колонки идут строками, поле стоит в списке после полей справочников")
     void textColumnIsAFieldOnceAPersonMarkedIt() {
         Header header = new Header(0, 0, 0);
         SbpReportFixtures.Read read = SbpReportFixtures.read(
@@ -839,8 +927,8 @@ class SbpReportEngineTest {
                         .map(column -> column.letters().equals("D") ? column.reporting(true) : column)
                         .toList(),
                 read.rows());
-        Loaded texted =
-                SbpReportFixtures.load(FACT, "TEST факт.xlsx", "Факт", header, marked, when, FACT, "B", List.of(), books);
+        Loaded texted = SbpReportFixtures.load(
+                FACT, "TEST факт.xlsx", "Факт", header, marked, when, FACT, "B", List.of(), books);
         String dim = SbpDims.textKey(texted.source().columns().stream()
                 .filter(column -> column.letters().equals("D"))
                 .findFirst()
@@ -859,12 +947,19 @@ class SbpReportEngineTest {
                 .filter(field -> field.t().equals("level"))
                 .map(FieldView::dim)
                 .toList();
-        assertThat(dims).as("the fields of the books first, the text column after them").containsExactly(DIM_BANK, DIM_BRANCH, dim);
-        assertThat(SbpReportSpec.clean(spec).rows().getFirst().dim()).as("the key is kept as a report is saved").isEqualTo(dim);
+        assertThat(dims)
+                .as("the fields of the books first, the text column after them")
+                .containsExactly(DIM_BANK, DIM_BRANCH, dim);
+        assertThat(SbpReportSpec.clean(spec).rows().getFirst().dim())
+                .as("the key is kept as a report is saved")
+                .isEqualTo(dim);
         Filter one = new Filter("level", dim, List.of("K-3"), null, null);
         Result filtered = build(
-                List.of(texted), spec(List.of(level(DIM_BRANCH)), List.of(), List.of(measure(FACT_MEASURE)), List.of(one)));
-        assertThat(cells(filtered, SbpReportBuilder.TOTAL)).as("a text field filters as any other").containsExactly(200d);
+                List.of(texted),
+                spec(List.of(level(DIM_BRANCH)), List.of(), List.of(measure(FACT_MEASURE)), List.of(one)));
+        assertThat(cells(filtered, SbpReportBuilder.TOTAL))
+                .as("a text field filters as any other")
+                .containsExactly(200d);
     }
 
     @Test
@@ -895,7 +990,8 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("два способа с одним названием в одном файле: ошибки нет, строка берёт первый непустой; под названием отчёта про путь ничего не пишется")
+    @DisplayName(
+            "два способа с одним названием в одном файле: ошибки нет, строка берёт первый непустой; под названием отчёта про путь ничего не пишется")
     void twoWaysUnderOneNameTakeTheFirstThatIsNotEmpty() throws Exception {
         Header header = new Header(0, 0, 0);
         // The fact with both its columns of districts under one name: "E" stands first, "F" is taken when "E" is empty.
@@ -923,18 +1019,26 @@ class SbpReportEngineTest {
         Spec spec = spec(List.of(level(DIM_DISTRICT)), List.of(), List.of(measure(FACT_MEASURE)), List.of());
         Result result = build(List.of(both), spec);
 
-        assertThat(labels(result)).as("no row is left empty: the second way fills it").containsExactly(
-                "Итого", "TEST округ Север", "TEST округ Юг");
-        assertThat(cells(result, "R1")).as("50 and 30 by the first way, 120 by the second").containsExactly(200d);
+        assertThat(labels(result))
+                .as("no row is left empty: the second way fills it")
+                .containsExactly("Итого", "TEST округ Север", "TEST округ Юг");
+        assertThat(cells(result, "R1"))
+                .as("50 and 30 by the first way, 120 by the second")
+                .containsExactly(200d);
         assertThat(cells(result, "R2")).containsExactly(80d);
         assertThat(result.warnings()).isEmpty();
         assertThat(result.pathLines()).isEmpty();
         assertThat(use(result, FACT).paths.get(DIM_DISTRICT).letter()).isEqualTo("E");
         assertThat(use(result, FACT).paths.get(DIM_DISTRICT).next()).isNotNull();
 
-        DimLine line = screen(List.of(both), spec).sources().list().getFirst().dims().getFirst();
-        assertThat(line.paths()).as("nothing to choose: the card is for reading").isEmpty();
-        assertThat(line.text()).startsWith("берётся первый непустой: из колонки E").contains("если пусто — из колонки F");
+        DimLine line =
+                screen(List.of(both), spec).sources().list().getFirst().dims().getFirst();
+        assertThat(line.paths())
+                .as("nothing to choose: the card is for reading")
+                .isEmpty();
+        assertThat(line.text())
+                .startsWith("берётся первый непустой: из колонки E")
+                .contains("если пусто — из колонки F");
 
         // The whole file tied to a row by a person is the last way: a row that has a bank by its branch keeps it.
         Loaded keyed = SbpReportFixtures.load(
@@ -977,8 +1081,10 @@ class SbpReportEngineTest {
                         "План",
                         header,
                         Map.of(
-                                "A", new Left(role, null, SbpColumns.BY_CODE, true, "", 1),
-                                "B", Left.of(SbpColumns.ROLE_NUM)),
+                                "A",
+                                new Left(role, null, SbpColumns.BY_CODE, true, "", 1),
+                                "B",
+                                Left.of(SbpColumns.ROLE_NUM)),
                         books),
                 Instant.parse("2026-03-03T10:00:00Z"),
                 id,
@@ -988,7 +1094,8 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("одно название — колонкам разных файлов: два плана стоят в одной строке округа; под другим названием второй план — в «(не указано)»; программа сама поля без названия не строит")
+    @DisplayName(
+            "одно название — колонкам разных файлов: два плана стоят в одной строке округа; под другим названием второй план — в «(не указано)»; программа сама поля без названия не строит")
     void oneNameForColumnsOfDifferentFilesIsOneField() throws Exception {
         String where = SbpColumns.ROLE_REF + DISTRICT;
         String to = SbpColumns.ROLE_REF + DISTRICT + ":" + ROLE_TO;
@@ -1003,10 +1110,12 @@ class SbpReportEngineTest {
         assertThat(cells(together, "R1")).containsExactly(100d, 10d);
         assertThat(cells(together, "R2")).containsExactly(200d, 20d);
         assertThat(together.warnings()).isEmpty();
-        assertThat(together.rowHeads()).as("the field is named as a person named it").containsExactly("где выдан");
+        assertThat(together.rowHeads())
+                .as("the field is named as a person named it")
+                .containsExactly("где выдан");
 
-        Result byName = build(
-                List.of(planTo, planWhere), spec(List.of(level(DIM_DISTRICT_TO)), List.of(), both, List.of()));
+        Result byName =
+                build(List.of(planTo, planWhere), spec(List.of(level(DIM_DISTRICT_TO)), List.of(), both, List.of()));
         assertThat(labels(byName))
                 .as("a field under one name does not see the column that stands under another")
                 .contains("(не указано)");
@@ -1025,17 +1134,21 @@ class SbpReportEngineTest {
     }
 
     @Test
-    @DisplayName("«все строки справочника»: видны и строки, которых нет в файлах, с пустыми ячейками; банк — его отделения по связи справочников; фильтр и период на строках")
+    @DisplayName(
+            "«все строки справочника»: видны и строки, которых нет в файлах, с пустыми ячейками; банк — его отделения по связи справочников; фильтр и период на строках")
     void everyRowOfTheBook() {
         List<Value> planned = List.of(measure(PLAN_MEASURE));
         Spec branches = new Spec(
                 List.of(level(DIM_BRANCH)), List.of(), planned, List.of(), Map.of(), "month", true, true, true);
         Result all = build(List.of(plan), branches);
-        assertThat(labels(all))
-                .containsExactly("Итого", "TEST отделение 1", "TEST отделение 2", "TEST отделение 3");
-        assertThat(cells(all, "F3")).as("no file holds the branch: its cell is empty").containsExactly((Double) null);
+        assertThat(labels(all)).containsExactly("Итого", "TEST отделение 1", "TEST отделение 2", "TEST отделение 3");
+        assertThat(cells(all, "F3"))
+                .as("no file holds the branch: its cell is empty")
+                .containsExactly((Double) null);
         assertThat(cells(all, "F1")).containsExactly(300d);
-        assertThat(cells(all, SbpReportBuilder.TOTAL)).as("an empty row adds nothing to the total").containsExactly(1000d);
+        assertThat(cells(all, SbpReportBuilder.TOTAL))
+                .as("an empty row adds nothing to the total")
+                .containsExactly(1000d);
         assertThat(labels(build(List.of(plan), spec(List.of(level(DIM_BRANCH)), List.of(), planned, List.of()))))
                 .as("without the mark the report shows the rows the files hold")
                 .containsExactly("Итого", "TEST отделение 1", "TEST отделение 2");
@@ -1043,8 +1156,15 @@ class SbpReportEngineTest {
         Result nested = build(
                 List.of(plan),
                 new Spec(
-                        List.of(level(DIM_BANK), level(DIM_BRANCH)), List.of(), planned, List.of(), Map.of(), "month",
-                        false, true, true));
+                        List.of(level(DIM_BANK), level(DIM_BRANCH)),
+                        List.of(),
+                        planned,
+                        List.of(),
+                        Map.of(),
+                        "month",
+                        false,
+                        true,
+                        true));
         assertThat(nested.lines().stream().map(Line::labels).toList())
                 .as("a branch stands under the bank its row of the book names")
                 .containsExactly(
@@ -1057,7 +1177,14 @@ class SbpReportEngineTest {
         Result filtered = build(
                 List.of(plan),
                 new Spec(
-                        List.of(level(DIM_BRANCH)), List.of(), planned, List.of(beta), Map.of(), "month", true, true,
+                        List.of(level(DIM_BRANCH)),
+                        List.of(),
+                        planned,
+                        List.of(beta),
+                        Map.of(),
+                        "month",
+                        true,
+                        true,
                         true));
         assertThat(labels(filtered))
                 .as("a row of the book the filter leaves out is not added")
@@ -1066,8 +1193,15 @@ class SbpReportEngineTest {
         Result counted = build(
                 List.of(plan),
                 new Spec(
-                        List.of(level(DIM_BRANCH)), List.of(), List.of(rowsOf(DIM_BRANCH)), List.of(), Map.of(),
-                        "month", true, true, true));
+                        List.of(level(DIM_BRANCH)),
+                        List.of(),
+                        List.of(rowsOf(DIM_BRANCH)),
+                        List.of(),
+                        Map.of(),
+                        "month",
+                        true,
+                        true,
+                        true));
         assertThat(labels(counted))
                 .as("the list of the book needs no measure: the rows of data are counted")
                 .containsExactly("Итого", "TEST отделение 1", "TEST отделение 2", "TEST отделение 3");
@@ -1076,9 +1210,18 @@ class SbpReportEngineTest {
         Result byMonths = build(
                 List.of(plan),
                 new Spec(
-                        List.of(level(DIM_BRANCH), period()), List.of(), planned, List.of(), Map.of(), "month", false,
-                        true, true));
-        assertThat(byMonths.lines().stream().map(line -> line.labels().getFirst()).toList())
+                        List.of(level(DIM_BRANCH), period()),
+                        List.of(),
+                        planned,
+                        List.of(),
+                        Map.of(),
+                        "month",
+                        false,
+                        true,
+                        true));
+        assertThat(byMonths.lines().stream()
+                        .map(line -> line.labels().getFirst())
+                        .toList())
                 .as("with the period on the rows no row is added: a row no file holds has no period")
                 .doesNotContain("TEST отделение 3");
     }
@@ -1100,7 +1243,14 @@ class SbpReportEngineTest {
                                 "C", Left.of(SbpColumns.ROLE_NUM),
                                 "D", Left.of(SbpColumns.ROLE_ID),
                                 "E", Left.link(DISTRICT, SbpColumns.BY_CODE, false),
-                                "F", new Left(SbpColumns.ROLE_REF + DISTRICT + ":" + ROLE_TO, null, SbpColumns.BY_CODE, false, "", 1)),
+                                "F",
+                                        new Left(
+                                                SbpColumns.ROLE_REF + DISTRICT + ":" + ROLE_TO,
+                                                null,
+                                                SbpColumns.BY_CODE,
+                                                false,
+                                                "",
+                                                1)),
                         books),
                 when,
                 FACT,
@@ -1200,7 +1350,8 @@ class SbpReportEngineTest {
                 return out;
             }
         }
-        throw new AssertionError("no row " + key + " among " + result.lines().stream().map(Line::key).toList());
+        throw new AssertionError("no row " + key + " among "
+                + result.lines().stream().map(Line::key).toList());
     }
 
     private static List<String> labels(Result result) {
@@ -1242,7 +1393,14 @@ class SbpReportEngineTest {
     }
 
     private static void fact(
-            Worksheet sheet, int at, String branch, LocalDate day, int sum, String contract, @Nullable String where, String to) {
+            Worksheet sheet,
+            int at,
+            String branch,
+            LocalDate day,
+            int sum,
+            String contract,
+            @Nullable String where,
+            String to) {
         sheet.value(at, 0, branch);
         sheet.value(at, 1, day);
         sheet.style(at, 1).format("dd.MM.yyyy").set();

@@ -121,8 +121,7 @@ public class SbpRefRowService {
             }
         }
         if (!users.isEmpty()) {
-            throw SbpRefErrors.rowInUse(
-                    Map.of("code", current.code(), "users", String.join(", ", users)));
+            throw SbpRefErrors.rowInUse(Map.of("code", current.code(), "users", String.join(", ", users)));
         }
         rows.delete(refId, rowId);
         refs.touch(refId, actor.name());

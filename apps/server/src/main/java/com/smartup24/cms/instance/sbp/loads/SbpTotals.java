@@ -70,7 +70,10 @@ public final class SbpTotals {
         final int rowNo;
         final @Nullable Cell[] cells;
         boolean total;
-        @Nullable Why why;
+
+        @Nullable
+        Why why;
+
         int blockFrom = -1;
         boolean blockAbove;
         int cut;

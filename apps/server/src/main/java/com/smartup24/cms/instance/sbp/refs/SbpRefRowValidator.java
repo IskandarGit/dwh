@@ -86,8 +86,7 @@ public class SbpRefRowValidator {
         }
         if (errors.isEmpty()) {
             findTwin(ref, columns, name, vals, rowId)
-                    .ifPresent(twin ->
-                            errors.add(SbpRefErrors.field("name", "row_twin", Map.of("code", twin.code()))));
+                    .ifPresent(twin -> errors.add(SbpRefErrors.field("name", "row_twin", Map.of("code", twin.code()))));
         }
         if (!errors.isEmpty()) {
             throw SbpRefErrors.rowInvalid(errors);
@@ -104,7 +103,9 @@ public class SbpRefRowValidator {
             for (Column c : columns) {
                 if (part.matcher(c.name()).find()) {
                     Object value = vals.get(c.key());
-                    if (value != null && !(value instanceof Boolean) && !String.valueOf(value).isBlank()) {
+                    if (value != null
+                            && !(value instanceof Boolean)
+                            && !String.valueOf(value).isBlank()) {
                         return true;
                     }
                     break;
@@ -163,7 +164,9 @@ public class SbpRefRowValidator {
         for (String code : codes) {
             if (code.length() > SbpPref.CODE_LEN_MAX) {
                 errors.add(SbpRefErrors.field(
-                        field, "val_code_too_long", Map.of("name", c.name(), "code", code, "len", SbpPref.CODE_LEN_MAX)));
+                        field,
+                        "val_code_too_long",
+                        Map.of("name", c.name(), "code", code, "len", SbpPref.CODE_LEN_MAX)));
                 continue;
             }
             rows.findByKindCode(ref.id(), c.key(), code, rowId)
@@ -223,14 +226,13 @@ public class SbpRefRowValidator {
      * A link holds the code of a row of the book it points at. A column that points at its own book may hold the
      * code of the very row it stands in: a head office is its own head office.
      */
-    private Object checkLink(
-            Ref ref, Column c, String text, String code, String field, List<FieldErrorItem> errors) {
+    private Object checkLink(Ref ref, Column c, String text, String code, String field, List<FieldErrorItem> errors) {
         long target = c.targetRefId() == null ? -1 : c.targetRefId();
         boolean itself = target == ref.id() && text.equals(code);
         if (!itself && rows.findByCode(target, text).isEmpty()) {
             String book = refs.find(target).map(Ref::name).orElse("?");
-            errors.add(SbpRefErrors.field(
-                    field, "val_ref_missing", Map.of("name", c.name(), "value", text, "ref", book)));
+            errors.add(
+                    SbpRefErrors.field(field, "val_ref_missing", Map.of("name", c.name(), "value", text, "ref", book)));
         }
         return text;
     }

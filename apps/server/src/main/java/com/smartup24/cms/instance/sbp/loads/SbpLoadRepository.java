@@ -310,7 +310,10 @@ public class SbpLoadRepository {
 
     /** Holds a load till the end of the transaction, so that nobody else changes or removes it meanwhile. */
     public void lock(long id) {
-        jdbc.sql("select id from sbp_loads where id = :id for update").param("id", id).query(Long.class).optional();
+        jdbc.sql("select id from sbp_loads where id = :id for update")
+                .param("id", id)
+                .query(Long.class)
+                .optional();
     }
 
     /** How many files that are not loaded yet are brought to take the place of a load. */
@@ -339,7 +342,8 @@ public class SbpLoadRepository {
 
     private Load map(ResultSet rs, int rowNum) throws SQLException {
         int top = rs.getInt("header_top");
-        Header header = rs.wasNull() ? null : new Header(top - 1, rs.getInt("header_bottom") - 1, rs.getInt("header_left"));
+        Header header =
+                rs.wasNull() ? null : new Header(top - 1, rs.getInt("header_bottom") - 1, rs.getInt("header_left"));
         String markup = rs.getString("columns");
         int cut = rs.getInt("cut");
         boolean noCut = rs.wasNull();

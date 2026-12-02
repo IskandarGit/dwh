@@ -79,8 +79,7 @@ final class SbpSheetMerges {
             XMLStreamReader xml = factory().createXMLStreamReader(content);
             try {
                 while (xml.hasNext()) {
-                    if (xml.next() != XMLStreamConstants.START_ELEMENT
-                            || !"Relationship".equals(xml.getLocalName())) {
+                    if (xml.next() != XMLStreamConstants.START_ELEMENT || !"Relationship".equals(xml.getLocalName())) {
                         continue;
                     }
                     Relation relation = new Relation(

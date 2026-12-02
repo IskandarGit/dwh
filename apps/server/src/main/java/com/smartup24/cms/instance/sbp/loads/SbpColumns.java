@@ -87,7 +87,13 @@ public final class SbpColumns {
      * @param rows in how many rows they were compared
      */
     public record Formula(
-            String kind, List<String> cols, @Nullable String a, @Nullable String b, boolean pct, int ok, int rows) {}
+            String kind,
+            List<String> cols,
+            @Nullable String a,
+            @Nullable String b,
+            boolean pct,
+            int ok,
+            int rows) {}
 
     /** Why the program decided so: a reason the screen shows in the reader's language. */
     public record Note(String code, Map<String, Object> args) {}
@@ -177,8 +183,29 @@ public final class SbpColumns {
                 @Nullable String measure,
                 @Nullable List<Link> links) {
             this(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links, null);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    links,
+                    null);
         }
 
         /** A column that ties the file to no book further than its own. */
@@ -205,8 +232,28 @@ public final class SbpColumns {
                 @Nullable String kind,
                 @Nullable String measure) {
             this(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, null);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    null);
         }
 
         /** A column whose measure is the one its header names. */
@@ -232,36 +279,138 @@ public final class SbpColumns {
                 @Nullable Note junk,
                 @Nullable String kind) {
             this(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null, null);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    null,
+                    null);
         }
 
         /** The column as a person set it, without the values of the file shown as its examples. */
         public Column withoutExamples() {
             return new Column(
-                    index, letters, fileName, name, List.of(), role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links, inReports);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    List.of(),
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    links,
+                    inReports);
         }
 
         /** The same column pointing elsewhere: at another book or role, by another kind of code. */
         public Column pointing(String role, @Nullable String kind) {
             return new Column(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    links);
         }
 
         /** The same column pointing at its book under another name, with other links further on. */
         public Column linked(String role, List<Link> links) {
             return new Column(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links.isEmpty() ? null : links);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    links.isEmpty() ? null : links);
         }
 
         /** The same text column marked, or not, as a field of reports. */
         public Column reporting(boolean on) {
             return new Column(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, links, on ? Boolean.TRUE : null);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    links,
+                    on ? Boolean.TRUE : null);
         }
 
         /** A text column that is loaded and that a person marked as a field of reports. */
@@ -277,8 +426,28 @@ public final class SbpColumns {
         /** The same column with its measure as the header names it. */
         public Column headerMeasured() {
             return new Column(
-                    index, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req,
-                    reqSet, unit, fb, fbAuto, fbSet, sibling, junk, kind, null, links);
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    null,
+                    links);
         }
 
         public boolean link() {
@@ -294,7 +463,8 @@ public final class SbpColumns {
             if (!parts.matches()) {
                 return null;
             }
-            return new Target(Long.parseLong(parts.group(1)), parts.group(2) == null ? 0 : Long.parseLong(parts.group(2)));
+            return new Target(
+                    Long.parseLong(parts.group(1)), parts.group(2) == null ? 0 : Long.parseLong(parts.group(2)));
         }
     }
 
@@ -347,7 +517,9 @@ public final class SbpColumns {
                     continue;
                 }
                 for (int row = merge.firstRow(); row <= Math.min(merge.lastRow(), rows.size() - 1); row++) {
-                    for (int column = merge.firstColumn(); column <= Math.min(merge.lastColumn(), width - 1); column++) {
+                    for (int column = merge.firstColumn();
+                            column <= Math.min(merge.lastColumn(), width - 1);
+                            column++) {
                         if (cells[row][column] == null) {
                             cells[row][column] = value;
                         }
@@ -384,7 +556,8 @@ public final class SbpColumns {
             return cells.length;
         }
 
-        @Nullable Cell at(int row, int column) {
+        @Nullable
+        Cell at(int row, int column) {
             return cells[row][column];
         }
 
@@ -418,22 +591,44 @@ public final class SbpColumns {
         List<String> examples;
         String role = ROLE_TEXT;
         boolean hidden;
-        @Nullable Formula formula;
-        @Nullable Note note;
+
+        @Nullable
+        Formula formula;
+
+        @Nullable
+        Note note;
+
         List<String> formulaSheets = List.of();
-        @Nullable String by;
-        @Nullable Boolean req;
+
+        @Nullable
+        String by;
+
+        @Nullable
+        Boolean req;
+
         boolean reqSet;
         int unit = 1;
         String fb = "";
         boolean fbAuto;
         boolean fbSet;
-        @Nullable Note sibling;
-        @Nullable Note junk;
-        @Nullable String kind;
-        @Nullable String measure;
-        @Nullable List<Link> links;
-        @Nullable Boolean inReports;
+
+        @Nullable
+        Note sibling;
+
+        @Nullable
+        Note junk;
+
+        @Nullable
+        String kind;
+
+        @Nullable
+        String measure;
+
+        @Nullable
+        List<Link> links;
+
+        @Nullable
+        Boolean inReports;
 
         Col(int j, String fileName) {
             this.j = j;
@@ -473,8 +668,28 @@ public final class SbpColumns {
 
         Column column() {
             return new Column(
-                    j, letters, fileName, name, examples, role, hidden, formula, note, formulaSheets, by, req, reqSet,
-                    unit, fb, fbAuto, fbSet, sibling, junk, kind, measure, link() ? links : null,
+                    j,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    link() ? links : null,
                     role.equals(ROLE_TEXT) && Boolean.TRUE.equals(inReports) ? Boolean.TRUE : null);
         }
     }
@@ -607,7 +822,8 @@ public final class SbpColumns {
         }
         Target target = Target.of(role);
         Book book = target == null ? null : books.book(target.bookId());
-        return book != null && SbpBooks.kinds(book).stream().anyMatch(col -> col.key().equals(kind));
+        return book != null
+                && SbpBooks.kinds(book).stream().anyMatch(col -> col.key().equals(kind));
     }
 
     /**
@@ -995,7 +1211,10 @@ public final class SbpColumns {
         for (Col col : links) {
             Found mine = found.get(col);
             Book book = bookOf(col, books);
-            if (mine == null || book == null || mine.codeKey() || (mine.byCode() > 0 && mine.byCode() >= mine.byName())) {
+            if (mine == null
+                    || book == null
+                    || mine.codeKey()
+                    || (mine.byCode() > 0 && mine.byCode() >= mine.byName())) {
                 continue;
             }
             Col key = null;
@@ -1110,7 +1329,8 @@ public final class SbpColumns {
             if (!key.fb.isEmpty() || key.fbSet || keyBook == null) {
                 continue;
             }
-            List<Integer> empty = rows.stream().filter(row -> sheet.at(row, key.j) == null).toList();
+            List<Integer> empty =
+                    rows.stream().filter(row -> sheet.at(row, key.j) == null).toList();
             if (empty.isEmpty()) {
                 continue;
             }

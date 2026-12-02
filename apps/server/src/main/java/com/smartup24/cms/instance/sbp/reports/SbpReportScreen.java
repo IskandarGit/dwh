@@ -3,9 +3,6 @@ package com.smartup24.cms.instance.sbp.reports;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks.BookCol;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck;
-import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
-import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
-import com.smartup24.cms.instance.sbp.reports.SbpDims.Dim;
 import com.smartup24.cms.instance.sbp.reports.SbpDims.Path;
 import com.smartup24.cms.instance.sbp.reports.SbpLenta.DateCol;
 import com.smartup24.cms.instance.sbp.reports.SbpLenta.Entry;
@@ -23,10 +20,8 @@ import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Spec;
 import com.smartup24.cms.instance.sbp.reports.SbpReportSpec.Value;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.DimLine;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.FieldView;
-import com.smartup24.cms.instance.sbp.reports.SbpReportViews.Fit;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.ItemView;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.Option;
-import com.smartup24.cms.instance.sbp.reports.SbpReportViews.PathOption;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.PeriodLine;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.ScreenView;
 import com.smartup24.cms.instance.sbp.reports.SbpReportViews.Shelves;
@@ -211,7 +206,16 @@ final class SbpReportScreen {
         String dim = field.dim();
         if (SbpReportSpec.T_PERIOD.equals(field.t()) || dim == null) {
             String kind = spec.periodKind() == null ? SbpReportSpec.KIND_MONTH : spec.periodKind();
-            return new ItemView(label, texts.of("kind." + kind), List.of(), List.of(), List.of(), List.of(), false, false, List.of());
+            return new ItemView(
+                    label,
+                    texts.of("kind." + kind),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    false,
+                    false,
+                    List.of());
         }
         Book book = dims.book(dim);
         List<Option> labels = new ArrayList<>();
@@ -222,7 +226,8 @@ final class SbpReportScreen {
                 labels.add(new Option(col.key(), col.name()));
             }
         }
-        return new ItemView(label, levelHint(dim, book), List.of(), noPath(dim), labels, List.of(), false, false, List.of());
+        return new ItemView(
+                label, levelHint(dim, book), List.of(), noPath(dim), labels, List.of(), false, false, List.of());
     }
 
     private String levelHint(String dim, @Nullable Book book) {
@@ -429,7 +434,8 @@ final class SbpReportScreen {
                     held.add(texts.fill(key, Map.of("name", name, "cols", lettersText(letters))));
                 }
             }
-            String totalState = !info.hasTotal ? "none" : info.totalCols == 0 ? "empty" : info.totalBad > 0 ? "bad" : "ok";
+            String totalState =
+                    !info.hasTotal ? "none" : info.totalCols == 0 ? "empty" : info.totalBad > 0 ? "bad" : "ok";
             views.add(new SourceView(
                     source.id(),
                     source.load().revision(),
@@ -466,7 +472,20 @@ final class SbpReportScreen {
         boolean named = !SbpDims.text(dk) && SbpDims.parse(dk).roleId() != 0;
         if (paths.isEmpty()) {
             return new DimLine(
-                    dk, name, named, STATE_NONE, List.of(), null, null, bookId, null, null, null, false, List.of(), null);
+                    dk,
+                    name,
+                    named,
+                    STATE_NONE,
+                    List.of(),
+                    null,
+                    null,
+                    bookId,
+                    null,
+                    null,
+                    null,
+                    false,
+                    List.of(),
+                    null);
         }
         List<String> said = new ArrayList<>();
         for (Path path : paths) {
@@ -513,7 +532,9 @@ final class SbpReportScreen {
         if (spare == null || at == null) {
             return way;
         }
-        return texts.fill("path.spare", Map.of("path", way, "col", spare + " «" + info.columns.get(at).name() + "»"));
+        return texts.fill(
+                "path.spare",
+                Map.of("path", way, "col", spare + " «" + info.columns.get(at).name() + "»"));
     }
 
     private PeriodLine periodLine(Info info) {
@@ -523,7 +544,8 @@ final class SbpReportScreen {
         }
         for (DateCol col : info.dateCols) {
             options.add(new Option(
-                    col.letter(), texts.fill("period.source.column", Map.of("letters", col.letter(), "name", col.name()))));
+                    col.letter(),
+                    texts.fill("period.source.column", Map.of("letters", col.letter(), "name", col.name()))));
         }
         options.add(new Option(SbpCheck.PERIOD_LOAD, texts.of("period.source.load")));
         String selected = info.periodSource();
@@ -540,7 +562,8 @@ final class SbpReportScreen {
         String text = "";
         if (!sorted.isEmpty()) {
             boolean months = sorted.stream().allMatch(key -> key.matches("\\d{4}-\\d{2}"));
-            String year = sorted.getFirst().substring(0, Math.min(4, sorted.getFirst().length()));
+            String year =
+                    sorted.getFirst().substring(0, Math.min(4, sorted.getFirst().length()));
             boolean sameYear = sorted.stream().allMatch(key -> key.startsWith(year));
             boolean inARow = months;
             for (int at = 1; inARow && at < sorted.size(); at++) {

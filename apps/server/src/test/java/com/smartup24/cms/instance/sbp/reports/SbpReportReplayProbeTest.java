@@ -130,7 +130,8 @@ class SbpReportReplayProbeTest {
             one.put("explains", explains);
         }
         List<Object> fields = new ArrayList<>();
-        for (FieldView field : new SbpReportScreen(snapshot, spec, texts, builder).view(result).fields()) {
+        for (FieldView field :
+                new SbpReportScreen(snapshot, spec, texts, builder).view(result).fields()) {
             if (!field.sub()) {
                 Map<String, Object> line = new LinkedHashMap<>();
                 line.put("t", field.t());
@@ -210,7 +211,8 @@ class SbpReportReplayProbeTest {
             line.put("name", part.name());
             line.put("n", part.n());
             List<Object> rows = new ArrayList<>();
-            for (ExplainRow row : part.rows().subList(0, Math.min(EXPLAIN_ROWS, part.rows().size()))) {
+            for (ExplainRow row :
+                    part.rows().subList(0, Math.min(EXPLAIN_ROWS, part.rows().size()))) {
                 Map<String, Object> cell = new LinkedHashMap<>();
                 cell.put("file", row.file());
                 cell.put("sheet", row.sheet());
@@ -248,7 +250,8 @@ class SbpReportReplayProbeTest {
             int cut = recorded.get("cut").asInt();
             List<Above> above = new ArrayList<>();
             for (JsonNode cell : recorded.get("above")) {
-                above.add(new Above(cell.get("cell").asString(), cell.get("text").asString()));
+                above.add(
+                        new Above(cell.get("cell").asString(), cell.get("text").asString()));
             }
             JsonNode psrc = recorded.get("psrc");
             Load load = new Load(
@@ -260,7 +263,10 @@ class SbpReportReplayProbeTest {
                     0,
                     List.of(recorded.get("sheet").asString()),
                     recorded.get("sheet").asString(),
-                    new Header(header.get("top").asInt(), header.get("bottom").asInt(), header.get("left").asInt()),
+                    new Header(
+                            header.get("top").asInt(),
+                            header.get("bottom").asInt(),
+                            header.get("left").asInt()),
                     when,
                     read.columns(),
                     cut == 0 ? null : cut,
@@ -279,7 +285,8 @@ class SbpReportReplayProbeTest {
                 if (entry.getKey().contains(":")) {
                     unsupported.add(entry.getKey());
                 } else {
-                    keys.add(new Key(id, Long.parseLong(entry.getKey()), entry.getValue().asString(), null));
+                    keys.add(new Key(
+                            id, Long.parseLong(entry.getKey()), entry.getValue().asString(), null));
                 }
             }
             for (JsonNode declined : recorded.get("declined")) {
@@ -311,8 +318,8 @@ class SbpReportReplayProbeTest {
     /** Reads the sheet of a recorded load with the columns as the record leaves them. */
     private Read read(String booksFile, SbpBooks books, JsonNode recorded) {
         JsonNode header = recorded.get("header");
-        String key = booksFile + "|" + recorded.get("path").asString() + "|" + recorded.get("sheet").asString() + "|"
-                + header + "|" + recorded.get("cols");
+        String key = booksFile + "|" + recorded.get("path").asString() + "|"
+                + recorded.get("sheet").asString() + "|" + header + "|" + recorded.get("cols");
         Read known = reads.get(key);
         if (known != null) {
             return known;
@@ -320,7 +327,10 @@ class SbpReportReplayProbeTest {
         Path file = Path.of(recorded.get("path").asString());
         Sheet sheet = Sheet.of(
                 reader.full(file, recorded.get("sheet").asString()),
-                new Header(header.get("top").asInt(), header.get("bottom").asInt(), header.get("left").asInt()));
+                new Header(
+                        header.get("top").asInt(),
+                        header.get("bottom").asInt(),
+                        header.get("left").asInt()));
         Map<String, JsonNode> left = new HashMap<>();
         for (JsonNode col : recorded.get("cols")) {
             left.put(col.get("letter").asString(), col);
@@ -329,7 +339,9 @@ class SbpReportReplayProbeTest {
         for (Column guessed : SbpColumns.guess(sheet, books)) {
             columns.add(as(guessed, left.remove(guessed.letters())));
         }
-        assertThat(left).as("columns of the record the sheet has not: " + recorded.get("file")).isEmpty();
+        assertThat(left)
+                .as("columns of the record the sheet has not: " + recorded.get("file"))
+                .isEmpty();
         Read read = new Read(columns, SbpTotals.prepare(columns, sheet).data());
         reads.put(key, read);
         return read;
@@ -396,7 +408,9 @@ class SbpReportReplayProbeTest {
                     type,
                     text(value.get("name")),
                     text(value.get("agg")),
-                    value.has("div") && !value.get("div").isNull() ? value.get("div").asInt() : null,
+                    value.has("div") && !value.get("div").isNull()
+                            ? value.get("div").asInt()
+                            : null,
                     text(value.get("refId")),
                     value.has("a") ? value.get("a").asInt() : null,
                     value.has("b") ? value.get("b").asInt() : null,
@@ -409,7 +423,11 @@ class SbpReportReplayProbeTest {
                 filter.get("codes").forEach(code -> codes.add(code.asString()));
             }
             filters.add(new Filter(
-                    filter.get("t").asString(), text(filter.get("refId")), codes, text(filter.get("from")), text(filter.get("to"))));
+                    filter.get("t").asString(),
+                    text(filter.get("refId")),
+                    codes,
+                    text(filter.get("from")),
+                    text(filter.get("to"))));
         }
         Map<String, Level> levels = new LinkedHashMap<>();
         for (Map.Entry<String, JsonNode> entry : recorded.get("levels").properties()) {

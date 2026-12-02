@@ -50,7 +50,8 @@ public final class SbpReportRepoint {
             String dim = value.dim();
             String moved = dim == null ? null : dim(dim, change);
             touched[0] |= dim != null && !dim.equals(moved);
-            values.add(new Value(value.t(), value.name(), value.agg(), value.div(), moved, value.a(), value.b(), value.pct()));
+            values.add(new Value(
+                    value.t(), value.name(), value.agg(), value.div(), moved, value.a(), value.b(), value.pct()));
         }
         List<Filter> filters = new ArrayList<>();
         List<String> seen = new ArrayList<>();

@@ -1,12 +1,13 @@
 package com.smartup24.cms.instance.sbp.api;
 
-import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnEdit;
+import com.smartup24.cms.instance.common.web.Revisioned;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Item;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.KeyView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCardService.Origin;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.ColumnEdit;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.Edit;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadLinksService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadLinksService;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadService.LoadView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadViews.Column;
@@ -16,7 +17,6 @@ import com.smartup24.cms.instance.sbp.loads.SbpSheet;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import java.time.Instant;
 import java.util.List;
-import com.smartup24.cms.instance.common.web.Revisioned;
 import org.jspecify.annotations.Nullable;
 
 /** Requests and responses of the data load API. */
@@ -83,7 +83,8 @@ public final class SbpLoadDtos {
      * @param firstCell the first cell of the header as Excel names it, "B3"
      * @param lastRow the last row of the header as Excel numbers it
      */
-    public record HeaderRequest(@Nullable String firstCell, @Nullable Integer lastRow) {}
+    public record HeaderRequest(
+            @Nullable String firstCell, @Nullable Integer lastRow) {}
 
     /**
      * What a person changed in a column of a load; a field left out stays as it is.
@@ -129,7 +130,8 @@ public final class SbpLoadDtos {
      * @param letters the letters of the column
      * @param measure one of the measures the files have; an empty text or left out — the one the header names
      */
-    public record MeasureRequest(@Nullable String letters, @Nullable String measure) {}
+    public record MeasureRequest(
+            @Nullable String letters, @Nullable String measure) {}
 
     /**
      * The links of a loaded load to the reference books as a person left them on the page of links.
@@ -145,13 +147,18 @@ public final class SbpLoadDtos {
      * @param cut the cut of the sheet to load, from 1; left out — as it was
      * @param columns the changed columns
      */
-    public record ColumnsRequest(@Nullable Integer cut, @Nullable List<ColumnChange> columns) {
+    public record ColumnsRequest(
+            @Nullable Integer cut, @Nullable List<ColumnChange> columns) {
 
         public Edit edit() {
-            return new Edit(cut, columns == null ? List.of() : columns.stream()
-                            .filter(java.util.Objects::nonNull)
-                            .map(ColumnChange::edit)
-                            .toList());
+            return new Edit(
+                    cut,
+                    columns == null
+                            ? List.of()
+                            : columns.stream()
+                                    .filter(java.util.Objects::nonNull)
+                                    .map(ColumnChange::edit)
+                                    .toList());
         }
     }
 

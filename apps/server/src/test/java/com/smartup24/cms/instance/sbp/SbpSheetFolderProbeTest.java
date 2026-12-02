@@ -58,7 +58,9 @@ class SbpSheetFolderProbeTest {
             Path folder = Path.of(dir.strip());
             List<Path> files;
             try (Stream<Path> listed = Files.list(folder)) {
-                files = listed.filter(SbpSheetFolderProbeTest::isWorkbook).sorted().toList();
+                files = listed.filter(SbpSheetFolderProbeTest::isWorkbook)
+                        .sorted()
+                        .toList();
             }
             for (Path file : files) {
                 for (String sheet : reader.sheets(file)) {
@@ -114,7 +116,9 @@ class SbpSheetFolderProbeTest {
             Path folder = Path.of(dir.strip());
             List<Path> files;
             try (Stream<Path> listed = Files.list(folder)) {
-                files = listed.filter(SbpSheetFolderProbeTest::isWorkbook).sorted().toList();
+                files = listed.filter(SbpSheetFolderProbeTest::isWorkbook)
+                        .sorted()
+                        .toList();
             }
             for (Path file : files) {
                 for (String sheet : reader.sheets(file)) {
@@ -124,11 +128,14 @@ class SbpSheetFolderProbeTest {
             }
         }
         Files.writeString(
-                Path.of(out), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result), StandardCharsets.UTF_8);
+                Path.of(out),
+                mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result),
+                StandardCharsets.UTF_8);
         assertThat(result).as("no xlsx file in " + dirs).isNotEmpty();
     }
 
-    private static Map<String, Object> probeColumns(SbpLoadSheetReader reader, Path file, String sheetName, SbpBooks books) {
+    private static Map<String, Object> probeColumns(
+            SbpLoadSheetReader reader, Path file, String sheetName, SbpBooks books) {
         Scan scan = reader.scan(file, sheetName, null);
         Header header = SbpHeaderGuess.guess(scan.window(), scan.merges());
         Map<String, Object> one = new LinkedHashMap<>();
@@ -196,7 +203,13 @@ class SbpSheetFolderProbeTest {
                 rows.add(new BookRow(row.get("code").asString(), row.get("name").asString(), vals));
             }
             books.add(new Book(
-                    ref.get("id").asLong(), ref.get("name").asString(), ref.get("codeLen").asInt(), "", false, cols, rows,
+                    ref.get("id").asLong(),
+                    ref.get("name").asString(),
+                    ref.get("codeLen").asInt(),
+                    "",
+                    false,
+                    cols,
+                    rows,
                     List.of()));
         }
         return new SbpBooks(books);

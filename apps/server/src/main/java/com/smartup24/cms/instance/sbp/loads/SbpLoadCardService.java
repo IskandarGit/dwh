@@ -10,11 +10,11 @@ import com.smartup24.cms.instance.sbp.loads.SbpColumns.Above;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpFileKeys.Candidate;
+import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.MeasuresView;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Counts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.StoredCounts;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
-import com.smartup24.cms.instance.sbp.loads.SbpLoadColumnsService.MeasuresView;
 import com.smartup24.cms.instance.sbp.loads.SbpMeasures.Known;
 import com.smartup24.cms.instance.sbp.loads.SbpMeasures.MeasureLine;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
@@ -80,10 +80,16 @@ public class SbpLoadCardService {
      * @param name the full name of the row; empty — the book has no row with this code any more
      * @param auto where the program found the key; null — a person set it
      */
-    public record KeyView(long bookId, String bookName, String code, String name, @Nullable List<String> auto) {}
+    public record KeyView(
+            long bookId,
+            String bookName,
+            String code,
+            String name,
+            @Nullable List<String> auto) {}
 
     /** The load a file is brought for. */
-    public record Origin(long id, String kind, String fileName, @Nullable String sheet) {}
+    public record Origin(
+            long id, String kind, String fileName, @Nullable String sheet) {}
 
     /**
      * A load in the list.
@@ -102,7 +108,11 @@ public class SbpLoadCardService {
 
     /** A loaded column on the card: the book and the role of a link in words. */
     public record ColumnLine(
-            String letters, String name, String role, @Nullable String bookName, @Nullable String roleName) {}
+            String letters,
+            String name,
+            String role,
+            @Nullable String bookName,
+            @Nullable String roleName) {}
 
     /** The rows of a book that fit the load, while it has no key in that book. */
     public record Hint(long bookId, String bookName, List<Candidate> candidates) {}
@@ -185,7 +195,8 @@ public class SbpLoadCardService {
     }
 
     /** The load a draft is brought for; null — for none, or it is gone. */
-    @Nullable Origin origin(Load load) {
+    @Nullable
+    Origin origin(Load load) {
         Long originId = load.originId();
         String kind = load.originKind();
         if (originId == null || kind == null) {
@@ -389,7 +400,9 @@ public class SbpLoadCardService {
         for (Book book : books.all()) {
             feed(digest, "book", Long.toString(book.id()), book.name(), Integer.toString(book.codeLen()));
             feed(digest, book.mainRole(), Boolean.toString(book.rolesOn()));
-            book.cols().forEach(col -> feed(digest, "col", col.key(), col.name(), col.kind().name(), String.valueOf(col.target())));
+            book.cols()
+                    .forEach(col -> feed(
+                            digest, "col", col.key(), col.name(), col.kind().name(), String.valueOf(col.target())));
             book.roles().forEach(role -> feed(digest, "role", Long.toString(role.id()), role.name()));
             for (BookRow row : book.rows()) {
                 feed(digest, "row", row.code(), row.name());

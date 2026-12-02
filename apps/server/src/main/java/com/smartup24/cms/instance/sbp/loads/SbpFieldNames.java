@@ -39,7 +39,9 @@ public class SbpFieldNames {
      * @param actor who writes the name; a new name is kept as made by them
      */
     public long id(long bookId, @Nullable String name, String letters, String actor) {
-        Ref book = refs.find(bookId).filter(ref -> !ref.archived()).orElseThrow(() -> SbpLoadErrors.columnRoleInvalid(letters));
+        Ref book = refs.find(bookId)
+                .filter(ref -> !ref.archived())
+                .orElseThrow(() -> SbpLoadErrors.columnRoleInvalid(letters));
         String clean = name == null ? "" : SbpSheet.clean(name);
         if (clean.length() > NAME_MAX) {
             throw SbpLoadErrors.fieldNameTooLong(letters, NAME_MAX);

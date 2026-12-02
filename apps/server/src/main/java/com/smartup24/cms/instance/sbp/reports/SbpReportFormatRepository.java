@@ -100,10 +100,7 @@ public class SbpReportFormatRepository {
                         insert into sbp_report_format_active (id, preset, format_id, lock_version)
                         values (1, :preset, :formatId, 1)
                         on conflict (id) do nothing
-                        """)
-                .param("preset", preset)
-                .param("formatId", formatId)
-                .update();
+                        """).param("preset", preset).param("formatId", formatId).update();
     }
 
     /** Sets another format in force, when the choice still stands at {@code revision}. */

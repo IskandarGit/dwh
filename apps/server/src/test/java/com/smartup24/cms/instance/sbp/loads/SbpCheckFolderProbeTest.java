@@ -68,7 +68,9 @@ class SbpCheckFolderProbeTest {
             Path folder = Path.of(dir.strip());
             List<Path> files;
             try (Stream<Path> listed = Files.list(folder)) {
-                files = listed.filter(SbpCheckFolderProbeTest::isWorkbook).sorted().toList();
+                files = listed.filter(SbpCheckFolderProbeTest::isWorkbook)
+                        .sorted()
+                        .toList();
             }
             for (Path file : files) {
                 for (String sheet : reader.sheets(file)) {
@@ -78,7 +80,9 @@ class SbpCheckFolderProbeTest {
             }
         }
         Files.writeString(
-                Path.of(out), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result), StandardCharsets.UTF_8);
+                Path.of(out),
+                mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result),
+                StandardCharsets.UTF_8);
         assertThat(result).as("no xlsx file in " + dirs).isNotEmpty();
     }
 
@@ -107,11 +111,13 @@ class SbpCheckFolderProbeTest {
         Result first = SbpCheck.check(columns, prepared.data(), cuts == 0 ? 0 : 1, null, books);
         variants.put("1:", variant(first, cuts == 0 ? 0 : 1, books, texts));
         for (int cut = 2; cut <= cuts; cut++) {
-            variants.put(cut + ":", variant(SbpCheck.check(columns, prepared.data(), cut, null, books), cut, books, texts));
+            variants.put(
+                    cut + ":", variant(SbpCheck.check(columns, prepared.data(), cut, null, books), cut, books, texts));
         }
         for (Column column : loaded) {
             String letters = column.letters();
-            if (column.role().equals(SbpColumns.ROLE_DATE) && !letters.equals(first.period().selected())) {
+            if (column.role().equals(SbpColumns.ROLE_DATE)
+                    && !letters.equals(first.period().selected())) {
                 Result byDate = SbpCheck.check(columns, prepared.data(), cuts == 0 ? 0 : 1, letters, books);
                 variants.put("1:" + letters, variant(byDate, cuts == 0 ? 0 : 1, books, texts));
             }
@@ -177,7 +183,13 @@ class SbpCheckFolderProbeTest {
                 rows.add(new BookRow(row.get("code").asString(), row.get("name").asString(), vals));
             }
             books.add(new Book(
-                    ref.get("id").asLong(), ref.get("name").asString(), ref.get("codeLen").asInt(), "", false, cols, rows,
+                    ref.get("id").asLong(),
+                    ref.get("name").asString(),
+                    ref.get("codeLen").asInt(),
+                    "",
+                    false,
+                    cols,
+                    rows,
                     List.of()));
         }
         return new SbpBooks(books);

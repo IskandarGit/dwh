@@ -89,7 +89,8 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
     }
 
     @Test
-    @DisplayName("два справочника становятся одним с двумя видами кода: загрузки, отчёт, роли и ссылки переходят, числа те же")
+    @DisplayName(
+            "два справочника становятся одним с двумя видами кода: загрузки, отчёт, роли и ссылки переходят, числа те же")
     void twoBooksBecomeOneWithTwoKindsOfCode() throws Exception {
         Session admin = login(adminLogin);
         Books books = books(admin);
@@ -145,22 +146,28 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
                 .isEqualTo("TEST Район (код B) " + suffix);
 
         Session reader = login(readerLogin);
-        assertThat(send(reader, post(MERGE), merge(admin, books, "Код B", null)).getStatus())
+        assertThat(send(reader, post(MERGE + "/apply"), merge(admin, books, "Код B", null))
+                        .getStatus())
                 .as("a person who may only look merges nothing")
                 .isEqualTo(403);
-        assertThat(send(admin, post(MERGE), Map.of("keepId", books.shortId(), "absorbId", books.shortId(), "kindName", "x"))
+        assertThat(send(
+                                admin,
+                                post(MERGE + "/apply"),
+                                Map.of("keepId", books.shortId(), "absorbId", books.shortId(), "kindName", "x"))
                         .getStatus())
                 .as("a book is not merged with itself")
                 .isEqualTo(409);
-        var unnamed = send(admin, post(MERGE), merge(admin, books, " ", null));
+        var unnamed = send(admin, post(MERGE + "/apply"), merge(admin, books, " ", null));
         assertThat(unnamed.getStatus()).as(unnamed.getContentAsString()).isEqualTo(422);
         assertThat((List<String>) read(unnamed, "$.errors[*].messageKey"))
                 .containsExactly("error.sbp.merge_kind_name_required");
         Map<String, Object> stale = new LinkedHashMap<>(merge(admin, books, "Код B", null));
         stale.put("keepVersion", 0);
-        assertThat(send(admin, post(MERGE), stale).getStatus()).as("the book has moved on").isEqualTo(409);
+        assertThat(send(admin, post(MERGE + "/apply"), stale).getStatus())
+                .as("the book has moved on")
+                .isEqualTo(409);
 
-        var merged = send(admin, post(MERGE), merge(admin, books, "Код B", "TEST Район " + suffix));
+        var merged = send(admin, post(MERGE + "/apply"), merge(admin, books, "Код B", "TEST Район " + suffix));
         assertThat(merged.getStatus()).as(merged.getContentAsString()).isEqualTo(200);
         assertThat((String) read(merged, "$.ref.name")).isEqualTo("TEST Район " + suffix);
         assertThat((Integer) read(merged, "$.paired")).isEqualTo(2);
@@ -172,14 +179,18 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         assertThat((List<String>) read(merged, "$.ref.roles[*].name"))
                 .containsExactly("TEST офиса", "TEST выдачи", "TEST заёмщика");
         Number kind = ((List<Number>) read(merged, "$.ref.columns[?(@.type == 'code')].id")).getFirst();
-        assertThat((List<String>) read(merged, "$.ref.columns[?(@.type == 'code')].name")).containsExactly("Код B");
+        assertThat((List<String>) read(merged, "$.ref.columns[?(@.type == 'code')].name"))
+                .containsExactly("Код B");
         assertThat((List<Boolean>) read(merged, "$.ref.columns[?(@.name == 'Код (B)')].hidden"))
                 .containsExactly(true);
 
         var rows = sendGet(admin, REFS + "/" + books.shortId() + "/rows?limit=50");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '1')].vals." + kind)).containsExactly("0101");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '2')].vals." + kind)).containsExactly("0102");
-        assertThat((List<Object>) read(rows, "$.items[?(@.code == '9')].vals." + kind)).isEmpty();
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1')].vals." + kind))
+                .containsExactly("0101");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '2')].vals." + kind))
+                .containsExactly("0102");
+        assertThat((List<Object>) read(rows, "$.items[?(@.code == '9')].vals." + kind))
+                .isEmpty();
         assertThat((Boolean) read(sendGet(admin, REFS + "/" + books.longId()), "$.archived"))
                 .as("the absorbed book goes to the archive with everything it held")
                 .isTrue();
@@ -188,8 +199,7 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         assertThat((List<Boolean>) read(offices, "$.columns[?(@.name == 'Район B')].hidden"))
                 .as("the offices now have two links to one book holding the same: one of them is hidden")
                 .containsExactly(true);
-        assertThat((List<Integer>) read(offices, "$.columns[*].targetRefId"))
-                .containsOnly((int) books.shortId());
+        assertThat((List<Integer>) read(offices, "$.columns[*].targetRefId")).containsOnly((int) books.shortId());
 
         List<Map<String, Object>> columns = jdbc.sql(
                         "select c ->> 'letters' as letters, c ->> 'role' as role, coalesce(c ->> 'kind', '') as kind"
@@ -226,11 +236,14 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         var reportNow = screen(admin, read(report, "$.spec"));
         assertThat((List<Number>) read(reportNow, ROWS + ".cells[1][0]")).containsExactly(55.0);
 
-        assertThat((List<?>) read(sendGet(admin, MERGE + "/pairs"), mine)).as("the pair is no more").isEmpty();
+        assertThat((List<?>) read(sendGet(admin, MERGE + "/pairs"), mine))
+                .as("the pair is no more")
+                .isEmpty();
     }
 
     @Test
-    @DisplayName("строки без пары переносятся отдельными строками; строка, которую перенести нельзя, названа и останавливает объединение")
+    @DisplayName(
+            "строки без пары переносятся отдельными строками; строка, которую перенести нельзя, названа и останавливает объединение")
     void rowsWithoutAPairAreCarriedOrStopTheMerge() throws Exception {
         Session admin = login(adminLogin);
         Books books = books(admin);
@@ -248,7 +261,7 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         assertThat((List<String>) read(stopped, "$.blocked[*].why")).containsExactly("code_taken");
         Map<String, Object> request = new LinkedHashMap<>(reverse);
         request.put("kindName", "Код A");
-        var refused = send(admin, post(MERGE), request);
+        var refused = send(admin, post(MERGE + "/apply"), request);
         assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(409);
         assertThat((String) read(refused, "$.messageKey")).isEqualTo("error.sbp.merge_blocked");
         assertThat((Boolean) read(sendGet(admin, REFS + "/" + books.shortId()), "$.archived"))
@@ -259,13 +272,10 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
                 .param("ref", books.longId())
                 .query(Long.class)
                 .single();
-        var removed = send(
-                admin,
-                SbpTestRequests.delete(jdbc, REFS + "/" + books.longId() + "/rows/" + rowId),
-                null);
+        var removed = send(admin, SbpTestRequests.delete(jdbc, REFS + "/" + books.longId() + "/rows/" + rowId), null);
         assertThat(removed.getStatus()).as(removed.getContentAsString()).isLessThan(300);
 
-        var merged = send(admin, post(MERGE), request);
+        var merged = send(admin, post(MERGE + "/apply"), request);
         assertThat(merged.getStatus()).as(merged.getContentAsString()).isEqualTo(200);
         assertThat((Integer) read(merged, "$.carried")).isEqualTo(1);
         Number kind = ((List<Number>) read(merged, "$.ref.columns[?(@.type == 'code')].id")).getFirst();
@@ -274,12 +284,16 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         assertThat((List<String>) read(rows, "$.items[?(@.code == '9')].vals." + kind))
                 .as("the carried row goes by its own code in the new kind too")
                 .containsExactly("9");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '0102')].vals." + kind)).containsExactly("2");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '0102')].vals." + kind))
+                .containsExactly("2");
         assertThat((List<String>) read(merged, "$.ref.roles[*].name"))
                 .as("the kept book had no name of the main role: it takes the one of the absorbed book")
                 .containsExactly("TEST офиса", "TEST выдачи", "TEST заёмщика");
 
-        var taken = send(admin, post(REFS + "/" + books.longId() + "/rows"), row("0103", "TEST район три", Map.of(String.valueOf(kind), "2")));
+        var taken = send(
+                admin,
+                post(REFS + "/" + books.longId() + "/rows"),
+                row("0103", "TEST район три", Map.of(String.valueOf(kind), "2")));
         assertThat(taken.getStatus()).as(taken.getContentAsString()).isEqualTo(422);
         assertThat((List<String>) read(taken, "$.errors[*].messageKey"))
                 .as("a code of a kind belongs to one row of the book")
@@ -304,7 +318,7 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         Number toLong = read(changed, "$.columns[0].id");
         Number issuedRole = read(changed, "$.roles[1].id");
         var withRole = send(admin, post(REFS + "/" + longId + "/roles"), Map.of("name", "TEST заёмщика"));
-        assertThat(withRole.getStatus()).as(withRole.getContentAsString()).isEqualTo(200);
+        assertThat(withRole.getStatus()).as(withRole.getContentAsString()).isEqualTo(201);
         Number borrowerRole = read(withRole, "$.roles[1].id");
 
         long one = addRow(admin, shortId, row("1", "TEST район один " + suffix, Map.of()));
@@ -321,8 +335,14 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
         var card = sendGet(admin, REFS + "/" + offices);
         Number districtA = read(card, "$.columns[0].id");
         Number districtB = read(card, "$.columns[1].id");
-        addRow(admin, offices, row("O1", "TEST офис 1", Map.of(String.valueOf(districtA), "1", String.valueOf(districtB), "0101")));
-        addRow(admin, offices, row("O2", "TEST офис 2", Map.of(String.valueOf(districtA), "2", String.valueOf(districtB), "0102")));
+        addRow(
+                admin,
+                offices,
+                row("O1", "TEST офис 1", Map.of(String.valueOf(districtA), "1", String.valueOf(districtB), "0101")));
+        addRow(
+                admin,
+                offices,
+                row("O2", "TEST офис 2", Map.of(String.valueOf(districtA), "2", String.valueOf(districtB), "0102")));
         addRow(admin, offices, row("O3", "TEST офис 3", Map.of(String.valueOf(districtB), "0102")));
         // Several offices stand in one district: the books of offices and of districts are not the same things.
         for (int office = 4; office <= 6; office++) {
@@ -331,7 +351,10 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
             addRow(
                     admin,
                     offices,
-                    row("O" + office, "TEST офис " + office, Map.of(String.valueOf(districtA), a, String.valueOf(districtB), b)));
+                    row(
+                            "O" + office,
+                            "TEST офис " + office,
+                            Map.of(String.valueOf(districtA), a, String.valueOf(districtB), b)));
         }
         return new Books(shortId, longId, offices, issuedRole, borrowerRole);
     }
@@ -343,8 +366,10 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
 
     /** Three rows: the district of issue by short codes, the district of the borrower by long ones, a count. */
     private long loadedFile(Session admin, Books books) throws Exception {
-        var request = multipart(LOADS).file(new MockMultipartFile("file", "TEST выдача " + suffix + ".xlsx", XLSX, workbook()));
-        request.cookie(admin.session(), admin.csrf()).header("X-XSRF-TOKEN", admin.csrf().getValue());
+        var request = multipart(LOADS)
+                .file(new MockMultipartFile("file", "TEST выдача " + suffix + ".xlsx", XLSX, workbook()));
+        request.cookie(admin.session(), admin.csrf())
+                .header("X-XSRF-TOKEN", admin.csrf().getValue());
         var uploaded = mvc.perform(request).andReturn().getResponse();
         assertThat(uploaded.getStatus()).as(uploaded.getContentAsString()).isEqualTo(201);
         long load = ((Number) read(uploaded, "$.id")).longValue();
@@ -354,11 +379,23 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
                 Map.of(
                         "columns",
                         List.of(
-                                Map.of("letters", "B", "role", "ref:" + books.shortId() + ":" + books.issuedRole(), "by", "code"),
-                                Map.of("letters", "C", "role", "ref:" + books.longId() + ":" + books.borrowerRole(), "by", "code"))));
+                                Map.of(
+                                        "letters",
+                                        "B",
+                                        "role",
+                                        "ref:" + books.shortId() + ":" + books.issuedRole(),
+                                        "by",
+                                        "code"),
+                                Map.of(
+                                        "letters",
+                                        "C",
+                                        "role",
+                                        "ref:" + books.longId() + ":" + books.borrowerRole(),
+                                        "by",
+                                        "code"))));
         assertThat(linked.getStatus()).as(linked.getContentAsString()).isEqualTo(200);
         var loaded = send(admin, SbpTestRequests.post(jdbc, LOADS + "/" + load + "/load?lang=ru"), null);
-        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(200);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(201);
         assertThat((Integer) read(loaded, "$.loaded")).isEqualTo(3);
         return load;
     }
@@ -396,7 +433,7 @@ class SbpRefMergeTest extends EmbeddedPostgresTest {
     }
 
     private MockHttpServletResponse screen(Session admin, Object spec) throws Exception {
-        var counted = send(admin, post(REPORTS + "/screen?lang=ru"), Map.of("spec", spec));
+        var counted = send(admin, post(REPORTS + "/view?lang=ru"), Map.of("spec", spec));
         assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
         return counted;
     }

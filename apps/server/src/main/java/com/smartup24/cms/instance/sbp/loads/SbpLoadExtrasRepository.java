@@ -38,7 +38,11 @@ public class SbpLoadExtrasRepository {
      * @param code the code of the row of the book; null — a person took the key away, and the program sets none
      * @param auto where the program found the key; null — a person set it
      */
-    public record Key(long loadId, long bookId, @Nullable String code, @Nullable List<String> auto) {
+    public record Key(
+            long loadId,
+            long bookId,
+            @Nullable String code,
+            @Nullable List<String> auto) {
 
         public boolean declined() {
             return code == null;
@@ -78,7 +82,8 @@ public class SbpLoadExtrasRepository {
                             auto == null ? null : json.read(auto, TEXTS));
                 })
                 .list()
-                .forEach(key -> byLoad.computeIfAbsent(key.loadId(), id -> new ArrayList<>()).add(key));
+                .forEach(key -> byLoad.computeIfAbsent(key.loadId(), id -> new ArrayList<>())
+                        .add(key));
         return byLoad;
     }
 
@@ -108,10 +113,7 @@ public class SbpLoadExtrasRepository {
                         insert into sbp_load_keys (load_id, ref_id, code, declined, auto)
                         select :to, ref_id, code, declined, auto from sbp_load_keys where load_id = :from
                         on conflict (load_id, ref_id) do nothing
-                        """)
-                .param("from", fromLoadId)
-                .param("to", toLoadId)
-                .update();
+                        """).param("from", fromLoadId).param("to", toLoadId).update();
     }
 
     /** What was left in the columns of a header with this signature. */

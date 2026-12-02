@@ -111,7 +111,12 @@ public class SbpReportService {
      * builder).
      */
     private record Counted(
-            String token, Snapshot snapshot, Spec spec, SbpReportTexts texts, SbpReportBuilder builder, Result result) {}
+            String token,
+            Snapshot snapshot,
+            Spec spec,
+            SbpReportTexts texts,
+            SbpReportBuilder builder,
+            Result result) {}
 
     /**
      * A saved report in a list.
@@ -119,7 +124,8 @@ public class SbpReportService {
      * @param mine the reader owns it
      * @param shared it is shared with at least one role
      */
-    public record ReportItem(long id, String name, boolean mine, boolean shared, String ownerName, Instant modifiedAt) {}
+    public record ReportItem(
+            long id, String name, boolean mine, boolean shared, String ownerName, Instant modifiedAt) {}
 
     /**
      * A saved report with its layout.

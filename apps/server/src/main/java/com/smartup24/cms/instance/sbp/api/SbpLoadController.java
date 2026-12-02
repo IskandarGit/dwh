@@ -127,8 +127,8 @@ public class SbpLoadController {
 
     @Operation(
             summary = "Choose the sheet of a data load",
-            description = "Chooses a sheet of the file and looks for its header. A sheet that holds nothing is "
-                    + "refused.")
+            description =
+                    "Chooses a sheet of the file and looks for its header. A sheet that holds nothing is " + "refused.")
     @PutMapping("/{id}/sheet")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     public ResponseEntity<LoadResponse> chooseSheet(
@@ -215,8 +215,8 @@ public class SbpLoadController {
             @RequestBody PeriodRequest request,
             @RequestParam(required = false) @Nullable String lang,
             @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
-        return ResponseEntity.ok(checks.setPeriod(
-                id, request.source(), Revisions.required(ifMatch), lang, SbpRefController.userId()));
+        return ResponseEntity.ok(
+                checks.setPeriod(id, request.source(), Revisions.required(ifMatch), lang, SbpRefController.userId()));
     }
 
     @Operation(
@@ -225,11 +225,13 @@ public class SbpLoadController {
                     + "After that the load cannot be set up anew; its check stays true to the reference books.")
     @PostMapping("/{id}/load")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<CheckView> load(
             @PathVariable long id,
             @RequestParam(required = false) @Nullable String lang,
             @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
-        return ResponseEntity.ok(checks.load(id, Revisions.required(ifMatch), lang, SbpRefController.userId()));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(checks.load(id, Revisions.required(ifMatch), lang, SbpRefController.userId()));
     }
 
     @Operation(
@@ -298,8 +300,7 @@ public class SbpLoadController {
             @PathVariable long id,
             @PathVariable long bookId,
             @RequestHeader(name = Revisions.IF_MATCH, required = false) @Nullable String ifMatch) {
-        return ResponseEntity.ok(
-                cards.clearKey(id, bookId, Revisions.required(ifMatch), SbpRefController.userId()));
+        return ResponseEntity.ok(cards.clearKey(id, bookId, Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
     @Operation(
@@ -344,7 +345,9 @@ public class SbpLoadController {
                 links.change(id, request.columns(), Revisions.required(ifMatch), SbpRefController.userId()));
     }
 
-    @Operation(summary = "Remove a data load", description = "Removes a load with its rows and, while it is a draft, its file.")
+    @Operation(
+            summary = "Remove a data load",
+            description = "Removes a load with its rows and, while it is a draft, its file.")
     @DeleteMapping("/{id}")
     @RequiresPermission(form = SbpPref.FORM_LOADS, action = SbpPref.ACTION_EDIT)
     @ResponseStatus(HttpStatus.NO_CONTENT)

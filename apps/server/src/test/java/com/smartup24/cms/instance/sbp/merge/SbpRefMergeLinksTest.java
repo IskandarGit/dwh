@@ -24,13 +24,32 @@ class SbpRefMergeLinksTest {
 
     private static Column link(String letters, long bookId, Link... links) {
         Column column = new Column(
-                0, letters, "TEST", "TEST", List.of(), SbpColumns.ROLE_REF + bookId, false, null, null, List.of(),
-                SbpColumns.BY_CODE, true, false, 1, "", false, false, null, null, null);
+                0,
+                letters,
+                "TEST",
+                "TEST",
+                List.of(),
+                SbpColumns.ROLE_REF + bookId,
+                false,
+                null,
+                null,
+                List.of(),
+                SbpColumns.BY_CODE,
+                true,
+                false,
+                1,
+                "",
+                false,
+                false,
+                null,
+                null,
+                null);
         return links.length == 0 ? column : column.linked(column.role(), List.of(links));
     }
 
     @Test
-    @DisplayName("объединение справочников: связь файла через колонку поглощённого справочника идёт через его колонку в оставшемся; шаг между двумя справочниками исчезает; связь «один в другой» пропадает")
+    @DisplayName(
+            "объединение справочников: связь файла через колонку поглощённого справочника идёт через его колонку в оставшемся; шаг между двумя справочниками исчезает; связь «один в другой» пропадает")
     void linksGoThroughTheColumnsOfTheKeptBook() {
         // Column 81 of the absorbed book (its district) became column 71 of the kept one; 79 tied the kept book to
         // the absorbed one.
@@ -38,7 +57,11 @@ class SbpRefMergeLinksTest {
         Set<String> goneHops = Set.of("79");
         List<Column> columns = List.of(
                 link("A", ABSORB, new Link(List.of("81"), DISTRICT, 15)),
-                link("B", OFFICE, new Link(List.of("31", "79", "81"), DISTRICT, 0), new Link(List.of("32"), ABSORB, 16)),
+                link(
+                        "B",
+                        OFFICE,
+                        new Link(List.of("31", "79", "81"), DISTRICT, 0),
+                        new Link(List.of("32"), ABSORB, 16)),
                 link("C", KEEP, new Link(List.of("79"), ABSORB, 17), new Link(List.of("72"), DISTRICT, 0)),
                 link("D", OFFICE, new Link(List.of("33"), DISTRICT, 0)));
 
@@ -56,8 +79,11 @@ class SbpRefMergeLinksTest {
         assertThat(turned.get(2).links())
                 .as("a link that only led from the kept book to the absorbed one is gone")
                 .containsExactly(new Link(List.of("72"), DISTRICT, 0));
-        assertThat(turned.get(3)).as("a column the merge does not touch stays the very same").isSameAs(columns.get(3));
-        assertThat(SbpRefMergeService.turned(List.of(columns.get(3)), KEEP, ABSORB, "90", Map.of(), columnKeys, goneHops))
+        assertThat(turned.get(3))
+                .as("a column the merge does not touch stays the very same")
+                .isSameAs(columns.get(3));
+        assertThat(SbpRefMergeService.turned(
+                        List.of(columns.get(3)), KEEP, ABSORB, "90", Map.of(), columnKeys, goneHops))
                 .as("nothing names the two books: nothing to write")
                 .isNull();
     }

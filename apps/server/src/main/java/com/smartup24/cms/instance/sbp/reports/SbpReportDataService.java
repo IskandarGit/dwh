@@ -71,7 +71,10 @@ public class SbpReportDataService {
         if (known != null && known.dataStamp().equals(dataStamp)) {
             Snapshot renamed = known.renamed(stamp, columns.books());
             kept = renamed;
-            log.info("sbp_report_names loads={} ms={}", renamed.sources().size(), (System.nanoTime() - started) / 1_000_000);
+            log.info(
+                    "sbp_report_names loads={} ms={}",
+                    renamed.sources().size(),
+                    (System.nanoTime() - started) / 1_000_000);
             return renamed;
         }
         builds++;
@@ -116,7 +119,8 @@ public class SbpReportDataService {
             }
             before = page.getLast().id();
         }
-        loaded.sort(Comparator.comparing(SbpReportDataService::when).reversed()
+        loaded.sort(Comparator.comparing(SbpReportDataService::when)
+                .reversed()
                 .thenComparing(Comparator.comparingLong(Load::id).reversed()));
         return loaded;
     }

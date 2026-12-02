@@ -222,7 +222,12 @@ final class SbpReportLook {
             }
             if (line.kind().equals(SbpReportBuilder.KIND_TOTAL)) {
                 rows.add(new Row(
-                        ROW_GRAND, SbpReportBuilder.TOTAL, List.of(totalWord), List.of(totalWord), false, line.cells()));
+                        ROW_GRAND,
+                        SbpReportBuilder.TOTAL,
+                        List.of(totalWord),
+                        List.of(totalWord),
+                        false,
+                        line.cells()));
                 above = null;
                 continue;
             }
@@ -234,8 +239,7 @@ final class SbpReportLook {
                     Line sub = subs.get(group + SbpReportBuilder.SEP + SbpReportBuilder.SUB);
                     if (sub != null) {
                         List<String> name = List.of(labels.getFirst());
-                        rows.add(
-                                new Row(ROW_GROUP, group, name, name, SbpReportBuilder.missKey(group), sub.cells()));
+                        rows.add(new Row(ROW_GROUP, group, name, name, SbpReportBuilder.missKey(group), sub.cells()));
                         above = null;
                     }
                 }
@@ -318,7 +322,8 @@ final class SbpReportLook {
                 int column = from + at * valueCount;
                 if (col.key().equals(SbpReportBuilder.TOTAL)) {
                     if (cut == 0) {
-                        head.add(new HeadCell(0, column, valueCount, colCuts, totalWord, HeadType.GROUP, at, -1, false));
+                        head.add(
+                                new HeadCell(0, column, valueCount, colCuts, totalWord, HeadType.GROUP, at, -1, false));
                     }
                     at++;
                     continue;
@@ -449,9 +454,8 @@ final class SbpReportLook {
 
     /** What the labels of a row are painted with: the columns of labels, the kind of the row, the row itself. */
     Paint labelPaint(Row row) {
-        Paint paint = Paint.NONE
-                .painted(format.part(SbpReportFormat.PART_LABEL))
-                .painted(format.part(rowPart(row)));
+        Paint paint =
+                Paint.NONE.painted(format.part(SbpReportFormat.PART_LABEL)).painted(format.part(rowPart(row)));
         if (row.miss()) {
             paint = paint.painted(format.part(SbpReportFormat.PART_MISS));
         }
@@ -494,7 +498,8 @@ final class SbpReportLook {
                 if (row.top() && (heads.size() > 1 || at > 0)) {
                     continue;
                 }
-                String label = row.top() ? row.labels().getFirst() : row.labels().get(at);
+                String label =
+                        row.top() ? row.labels().getFirst() : row.labels().get(at);
                 double indent = at == 0 && row.kind().equals(ROW_NESTED) ? INDENT_PX : 0;
                 widest = Math.max(widest, width(label, row.top()) + indent);
             }
@@ -617,7 +622,9 @@ final class SbpReportLook {
 
     private String leaf(int col) {
         Col column = cols.get(col);
-        boolean total = column.sub() || column.key().equals(SbpReportBuilder.TOTAL) || column.labels().isEmpty();
+        boolean total = column.sub()
+                || column.key().equals(SbpReportBuilder.TOTAL)
+                || column.labels().isEmpty();
         return total ? totalWord : column.labels().getLast();
     }
 

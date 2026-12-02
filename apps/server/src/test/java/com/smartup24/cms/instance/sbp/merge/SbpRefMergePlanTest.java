@@ -63,13 +63,17 @@ class SbpRefMergePlanTest {
                 shortBook(SHORT_TO_LONG, SHORT_REGION), longBook(LONG_TO_SHORT, LONG_REGION, LONG_NOTE));
 
         assertThat(plan.how()).isEqualTo(SbpRefMergePlan.HOW_LINK);
-        assertThat(plan.pairs()).containsExactly(Map.entry("0101", "1"), Map.entry("0102", "2"), Map.entry("0103", "2"));
-        assertThat(plan.kindCodes()).containsExactly(Map.entry("1", List.of("0101")), Map.entry("2", List.of("0102", "0103")));
+        assertThat(plan.pairs())
+                .containsExactly(Map.entry("0101", "1"), Map.entry("0102", "2"), Map.entry("0103", "2"));
+        assertThat(plan.kindCodes())
+                .containsExactly(Map.entry("1", List.of("0101")), Map.entry("2", List.of("0102", "0103")));
         assertThat(plan.keptWithCode()).isEqualTo(2);
         assertThat(plan.carried()).isEmpty();
         assertThat(plan.possible()).isTrue();
         assertThat(plan.codeAfter("0103")).isEqualTo("2");
-        assertThat(plan.codeAfter("7777")).as("the absorbed book had no such row").isNull();
+        assertThat(plan.codeAfter("7777"))
+                .as("the absorbed book had no such row")
+                .isNull();
         assertThat(plan.nameDiffs())
                 .as("names compare without case; a different name is listed, the kept one stays")
                 .containsExactly(
@@ -78,7 +82,8 @@ class SbpRefMergePlanTest {
     }
 
     @Test
-    @DisplayName("колонки: та же — по виду и названию, ссылка — по справочнику; остальные добавляются, занятое имя уточняется")
+    @DisplayName(
+            "колонки: та же — по виду и названию, ссылка — по справочнику; остальные добавляются, занятое имя уточняется")
     void columnsGoOnOrAreAdded() {
         SbpRefMergePlan plan = new SbpRefMergePlan(
                 shortBook(SHORT_TO_LONG, SHORT_REGION), longBook(LONG_TO_SHORT, LONG_REGION, LONG_NOTE));
@@ -92,7 +97,8 @@ class SbpRefMergePlanTest {
     }
 
     @Test
-    @DisplayName("роли: одноимённая роль (без регистра и пробелов) сливается, другая переходит; основная остаётся у первого")
+    @DisplayName(
+            "роли: одноимённая роль (без регистра и пробелов) сливается, другая переходит; основная остаётся у первого")
     void rolesMoveOrMerge() {
         SbpRefMergePlan plan = new SbpRefMergePlan(shortBook(SHORT_TO_LONG), longBook(LONG_TO_SHORT));
 
@@ -106,7 +112,8 @@ class SbpRefMergePlanTest {
     }
 
     @Test
-    @DisplayName("строка без пары переносится отдельной строкой под своим кодом; занятый или длинный код — в список и стоп")
+    @DisplayName(
+            "строка без пары переносится отдельной строкой под своим кодом; занятый или длинный код — в список и стоп")
     void rowsWithoutAPairAreCarriedOrStop() {
         SbpRefMergePlan carried = new SbpRefMergePlan(longBook(LONG_TO_SHORT), shortBook(SHORT_TO_LONG));
         assertThat(carried.pairs()).containsExactly(Map.entry("1", "0101"), Map.entry("2", "0102"));
@@ -117,7 +124,9 @@ class SbpRefMergePlanTest {
         Side taken = new Side(
                 ref(LONG, "TEST район (код B)", 4, ""),
                 List.of(LONG_TO_SHORT),
-                List.of(row(21, LONG, "0101", "TEST район один", Map.of("20", "1")), row(22, LONG, "9", "TEST чужая", Map.of())),
+                List.of(
+                        row(21, LONG, "0101", "TEST район один", Map.of("20", "1")),
+                        row(22, LONG, "9", "TEST чужая", Map.of())),
                 List.of());
         SbpRefMergePlan stopped = new SbpRefMergePlan(taken, shortBook());
         assertThat(stopped.blocked()).containsExactly(new RowLine("9", "9", SbpRefMergePlan.WHY_CODE_TAKEN));
@@ -131,7 +140,8 @@ class SbpRefMergePlanTest {
     }
 
     @Test
-    @DisplayName("связь есть только у первого справочника: строка второго, на которую смотрят две строки первого, — в список и стоп")
+    @DisplayName(
+            "связь есть только у первого справочника: строка второго, на которую смотрят две строки первого, — в список и стоп")
     void ambiguousBackLinkStops() {
         Side kept = new Side(
                 ref(SHORT, "TEST район (код A)", 4, ""),
@@ -163,7 +173,9 @@ class SbpRefMergePlanTest {
         Side absorbed = new Side(
                 ref(LONG, "TEST район (код B)", 4, ""),
                 List.of(),
-                List.of(row(21, LONG, "0101", "«test  РАЙОН один»", Map.of()), row(22, LONG, "0102", "TEST центр", Map.of())),
+                List.of(
+                        row(21, LONG, "0101", "«test  РАЙОН один»", Map.of()),
+                        row(22, LONG, "0102", "TEST центр", Map.of())),
                 List.of());
         SbpRefMergePlan plan = new SbpRefMergePlan(kept, absorbed);
 
@@ -179,7 +191,8 @@ class SbpRefMergePlanTest {
     }
 
     private static Column column(long id, long refId, String name, ColType type, @Nullable Long target) {
-        return new Column(id, refId, (int) id, name, type, type == ColType.TEXT ? 50 : null, target, List.of(), false, false);
+        return new Column(
+                id, refId, (int) id, name, type, type == ColType.TEXT ? 50 : null, target, List.of(), false, false);
     }
 
     private static Row row(long id, long refId, String code, String name, Map<String, Object> vals) {

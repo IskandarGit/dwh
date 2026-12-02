@@ -66,12 +66,17 @@ public final class SbpMeasures {
             String name = name(column);
             String key = key(name);
             boolean kindMet = elsewhere.stream().anyMatch(one -> one.id() == id);
-            boolean met = elsewhere.stream().anyMatch(one -> one.id() == id && key(one.name()).equals(key));
+            boolean met = elsewhere.stream()
+                    .anyMatch(one -> one.id() == id && key(one.name()).equals(key));
             lines.merge(
                     id + "|" + key(header),
                     new MeasureLine(column.letters(), header, name, id, 1, kindMet && !met),
                     (first, next) -> new MeasureLine(
-                            first.letters(), first.header(), first.name(), first.id(), first.columns() + 1,
+                            first.letters(),
+                            first.header(),
+                            first.name(),
+                            first.id(),
+                            first.columns() + 1,
                             first.alone()));
         }
         return List.copyOf(lines.values());

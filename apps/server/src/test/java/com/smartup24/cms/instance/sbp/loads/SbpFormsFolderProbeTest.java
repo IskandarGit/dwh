@@ -38,7 +38,8 @@ class SbpFormsFolderProbeTest {
     static final String RENAMED = "TEST ";
 
     @Test
-    @DisplayName("подпись шапки, «весь файл относится к» и память колонок всех листов всех файлов названных папок — в файл для сверки")
+    @DisplayName(
+            "подпись шапки, «весь файл относится к» и память колонок всех листов всех файлов названных папок — в файл для сверки")
     void formsOfFolders() throws Exception {
         String dirs = System.getProperty("sbp.probe.dirs", "");
         String booksFile = System.getProperty("sbp.probe.books", "");
@@ -56,7 +57,9 @@ class SbpFormsFolderProbeTest {
             Path folder = Path.of(dir.strip());
             List<Path> files;
             try (Stream<Path> listed = Files.list(folder)) {
-                files = listed.filter(SbpCheckFolderProbeTest::isWorkbook).sorted().toList();
+                files = listed.filter(SbpCheckFolderProbeTest::isWorkbook)
+                        .sorted()
+                        .toList();
             }
             for (Path file : files) {
                 for (String sheet : reader.sheets(file)) {
@@ -66,7 +69,9 @@ class SbpFormsFolderProbeTest {
             }
         }
         Files.writeString(
-                Path.of(out), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result), StandardCharsets.UTF_8);
+                Path.of(out),
+                mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result),
+                StandardCharsets.UTF_8);
         assertThat(result).as("no xlsx file in " + dirs).isNotEmpty();
     }
 
@@ -89,9 +94,15 @@ class SbpFormsFolderProbeTest {
         }
         List<SbpFileKeys.Place> places =
                 SbpFileKeys.places(file.getFileName().toString(), sheetName, loaded, sheet.above());
-        one.put("places", places.stream().map(place -> List.of(place.where(), place.text())).toList());
+        one.put(
+                "places",
+                places.stream()
+                        .map(place -> List.of(place.where(), place.text()))
+                        .toList());
         List<Candidate> candidates = SbpFileKeys.candidates(places, books);
-        one.put("candidates", candidates.stream().map(SbpFormsFolderProbeTest::line).toList());
+        one.put(
+                "candidates",
+                candidates.stream().map(SbpFormsFolderProbeTest::line).toList());
         one.put(
                 "keys",
                 SbpFileKeys.guess(loaded, candidates, Set.of(), books).stream()
@@ -111,7 +122,9 @@ class SbpFormsFolderProbeTest {
             line.put("req", column.link() && !column.hidden() ? column.req() : null);
             line.put("fb", column.fb());
             line.put("unit", column.unit());
-            line.put("formula", column.formula() == null ? null : column.formula().kind());
+            line.put(
+                    "formula",
+                    column.formula() == null ? null : column.formula().kind());
             remembered.add(line);
         }
         one.put("remembered", remembered);

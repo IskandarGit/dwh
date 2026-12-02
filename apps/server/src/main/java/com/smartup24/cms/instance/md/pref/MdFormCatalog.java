@@ -70,6 +70,7 @@ public final class MdFormCatalog {
         putCommunicationForms(forms);
         putStudioForms(forms);
         putPlatformForms(forms);
+        putSbpForms(forms);
         return Map.copyOf(forms);
     }
 
@@ -284,7 +285,10 @@ public final class MdFormCatalog {
                         ordered(
                                 "view", "md.navigation.rights.view",
                                 "manage", "md.navigation.rights.manage")));
+    }
 
+    /** Module sbp: reference books, data loads and reports. */
+    private static void putSbpForms(Map<String, FormMeta> forms) {
         forms.put(
                 "sbp.refs",
                 new FormMeta(
@@ -309,7 +313,8 @@ public final class MdFormCatalog {
                         "sbp.reports.rights.form",
                         ordered(
                                 "view", "sbp.reports.rights.view",
-                                "edit", "sbp.reports.rights.edit")));
+                                "edit", "sbp.reports.rights.edit",
+                                "format", "sbp.reports.rights.format")));
     }
 
     private static Map<String, String> ordered(String... keyValues) {

@@ -67,7 +67,10 @@ public class SbpReportController {
      *
      * @param format what the report changes over the format of the organization; absent — nothing
      */
-    public record SaveRequest(@Nullable String name, @Nullable Spec spec, @Nullable Format format) {}
+    public record SaveRequest(
+            @Nullable String name,
+            @Nullable Spec spec,
+            @Nullable Format format) {}
 
     /** The format the screen shows a report in: the one of the organization with what the report changes over it. */
     public record ExcelFormatRequest(@Nullable Format format) {}
@@ -83,7 +86,7 @@ public class SbpReportController {
                     + "and answers with everything the screen shows: the fields a report may take, the chips of "
                     + "the shelves with what their setting needs, the table counted from the loaded files, and "
                     + "how every load reached the cuts of the report.")
-    @PostMapping("/screen")
+    @PostMapping("/view")
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<ScreenView> screen(
             @RequestBody ScreenRequest request, @RequestParam(required = false) @Nullable String lang) {
@@ -94,7 +97,7 @@ public class SbpReportController {
             summary = "Tell what a cell of a report is made of",
             description = "The entries a value of a cell is counted from: the file, the sheet, the row, the column "
                     + "and the number; the first ones when there are many. A ratio lists both its parts.")
-    @PostMapping("/explain")
+    @PostMapping("/cell/view")
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<ExplainView> explain(
             @RequestBody ExplainRequest request, @RequestParam(required = false) @Nullable String lang) {
@@ -138,8 +141,10 @@ public class SbpReportController {
                     + "not say is taken from the standard format; what is out of place is left out.")
     @PostMapping("/excel/format")
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_VIEW)
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ExcelFormatToken> excelFormat(@RequestBody ExcelFormatRequest request) {
-        return ResponseEntity.ok(new ExcelFormatToken(service.keepFormat(request.format())));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new ExcelFormatToken(service.keepFormat(request.format())));
     }
 
     @Operation(
@@ -171,8 +176,10 @@ public class SbpReportController {
                     + "With the layout the report keeps what it changes over the format of the organization.")
     @PostMapping
     @RequiresPermission(form = FORM, action = SbpPref.ACTION_EDIT)
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ReportView> save(@RequestBody SaveRequest request) {
-        return ResponseEntity.ok(service.save(request.name(), request.spec(), request.format(), userId()));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.save(request.name(), request.spec(), request.format(), userId()));
     }
 
     @Operation(summary = "Remove a saved report", description = "Removes a report; only its owner may.")

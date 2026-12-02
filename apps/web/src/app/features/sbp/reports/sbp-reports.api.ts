@@ -323,7 +323,7 @@ export class SbpReportsApiService {
 
   /** Counts a report: the fields, the shelves, the table and where its data is from. */
   screen(spec: SbpReportSpec, lang: string): Observable<SbpScreenView> {
-    return this.api.post<SbpScreenView>(`${REPORTS}/screen?lang=${encodeURIComponent(lang)}`, { spec }, QUIET);
+    return this.api.post<SbpScreenView>(`${REPORTS}/view?lang=${encodeURIComponent(lang)}`, { spec }, QUIET);
   }
 
   /** What a value of a cell is made of. */
@@ -335,7 +335,7 @@ export class SbpReportsApiService {
     lang: string,
   ): Observable<SbpExplainView> {
     return this.api.post<SbpExplainView>(
-      `${REPORTS}/explain?lang=${encodeURIComponent(lang)}`,
+      `${REPORTS}/cell/view?lang=${encodeURIComponent(lang)}`,
       { spec, rowKey, colKey, value },
       QUIET,
     );

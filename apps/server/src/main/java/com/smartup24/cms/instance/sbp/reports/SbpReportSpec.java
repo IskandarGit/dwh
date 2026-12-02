@@ -92,7 +92,11 @@ public final class SbpReportSpec {
 
     /** A filter: the codes of a cut that stay ({@code codes}; none — all), or the months "yyyy-mm" from and to. */
     public record Filter(
-            String t, @Nullable String dim, @Nullable List<String> codes, @Nullable String from, @Nullable String to) {
+            String t,
+            @Nullable String dim,
+            @Nullable List<String> codes,
+            @Nullable String from,
+            @Nullable String to) {
 
         public List<String> codesOrNone() {
             return codes == null ? List.of() : codes;
@@ -256,7 +260,9 @@ public final class SbpReportSpec {
             if (value == null || out.size() >= SHELF_MAX) {
                 continue;
             }
-            if (T_MEASURE.equals(value.t()) && value.name() != null && !value.name().isEmpty()) {
+            if (T_MEASURE.equals(value.t())
+                    && value.name() != null
+                    && !value.name().isEmpty()) {
                 String agg = value.agg() != null && AGGS.contains(value.agg()) ? value.agg() : AGG_SUM;
                 int div = value.div() != null && DIVS.contains(value.div()) ? value.div() : 1;
                 out.add(new Value(T_MEASURE, cut(value.name()), agg, div, null, null, null, null));
@@ -282,7 +288,10 @@ public final class SbpReportSpec {
     }
 
     private static boolean part(List<Value> values, @Nullable Integer at) {
-        return at != null && at >= 0 && at < values.size() && !T_RATIO.equals(values.get(at).t());
+        return at != null
+                && at >= 0
+                && at < values.size()
+                && !T_RATIO.equals(values.get(at).t());
     }
 
     private static List<Filter> filters(@Nullable List<Filter> filters) {

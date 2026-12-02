@@ -82,7 +82,8 @@ class SbpColumnsGuessTest {
     }
 
     @Test
-    @DisplayName("процент — текст; слово-показатель верхнего этажа даёт число; номер — считать разные; без названия — не грузить")
+    @DisplayName(
+            "процент — текст; слово-показатель верхнего этажа даёт число; номер — считать разные; без названия — не грузить")
     void rolesByFloors() {
         SbpBooks books = new SbpBooks(List.of(BANK, BRANCH));
 
@@ -96,7 +97,8 @@ class SbpColumnsGuessTest {
                 .as("the floors above the lowest give a measure, never a book")
                 .isEqualTo("text");
 
-        Sheet sheet = sheet(Map.of(), row("Банк", null, "Изоҳ"), row("001", "TEST хвост", "TEST а"), row("002", null, null));
+        Sheet sheet =
+                sheet(Map.of(), row("Банк", null, "Изоҳ"), row("001", "TEST хвост", "TEST а"), row("002", null, null));
         List<Column> columns = SbpColumns.guess(sheet, books);
         assertThat(columns.get(1).hidden()).isTrue();
         assertThat(columns.get(1).junk()).isNotNull();
@@ -104,7 +106,8 @@ class SbpColumnsGuessTest {
     }
 
     @Test
-    @DisplayName("ссылка по названию при колонке-коде того же справочника — текст; числа с формулами другого листа — текст")
+    @DisplayName(
+            "ссылка по названию при колонке-коде того же справочника — текст; числа с формулами другого листа — текст")
     void demotions() {
         Sheet sheet = sheet(
                 Map.of(2, new FormulaStat(3, 3, List.of("TEST база"))),
@@ -153,7 +156,12 @@ class SbpColumnsGuessTest {
     @DisplayName("на листе без слова-итога итог — только последняя строка, равная сумме остальных")
     void totalOnlyAtTheEnd() {
         Sheet sheet = sheet(
-                Map.of(), row("Ҳудуд", "Кредит сони"), row("TEST а", 1), row("TEST б", 1), row("TEST в", 2), row("TEST г", 4));
+                Map.of(),
+                row("Ҳудуд", "Кредит сони"),
+                row("TEST а", 1),
+                row("TEST б", 1),
+                row("TEST в", 2),
+                row("TEST г", 4));
 
         Prepared prepared = SbpTotals.prepare(SbpColumns.guess(sheet, new SbpBooks(List.of())), sheet);
 
@@ -164,7 +172,8 @@ class SbpColumnsGuessTest {
     }
 
     @Test
-    @DisplayName("значение ищется по коду, по коду с нулями впереди, по названию и по названию с именем родителя; правила «Другие коды» нет")
+    @DisplayName(
+            "значение ищется по коду, по коду с нулями впереди, по названию и по названию с именем родителя; правила «Другие коды» нет")
     void lookup() {
         SbpBooks books = new SbpBooks(List.of(BANK, BRANCH));
 
@@ -182,7 +191,8 @@ class SbpColumnsGuessTest {
     }
 
     @Test
-    @DisplayName("вид кода: значение ищется по коду вида, названного колонкой; мастер сам берёт вид, по которому находится больше значений")
+    @DisplayName(
+            "вид кода: значение ищется по коду вида, названного колонкой; мастер сам берёт вид, по которому находится больше значений")
     void kindsOfCode() {
         Book district = new Book(
                 3,
@@ -226,7 +236,9 @@ class SbpColumnsGuessTest {
         List<Column> columns = SbpColumns.guess(sheet, books);
 
         assertThat(columns.stream().map(Column::role)).containsExactly("ref:3", "ref:3", "num");
-        assertThat(columns.get(0).kind()).as("four values of four are codes of the kind").isEqualTo("k");
+        assertThat(columns.get(0).kind())
+                .as("four values of four are codes of the kind")
+                .isEqualTo("k");
         assertThat(columns.get(0).by()).isEqualTo("code");
         assertThat(columns.get(1).kind()).as("the own codes of the book").isNull();
         assertThat(SbpColumns.kindKnown("ref:3", "k", books)).isTrue();

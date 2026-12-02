@@ -146,7 +146,8 @@ public class SbpLoadService {
                 ? null
                 : upload.replaceOf() != null ? SbpLoadRepository.ORIGIN_REPLACE : SbpLoadRepository.ORIGIN_PERIOD;
         // A file is brought only for a load whose rows are in: there is nothing to take over from a draft.
-        if (originId != null && loads.find(originId).filter(origin -> !origin.draft()).isEmpty()) {
+        if (originId != null
+                && loads.find(originId).filter(origin -> !origin.draft()).isEmpty()) {
             throw SbpLoadErrors.originMissing();
         }
         try (Spooled file = spool(upload.content())) {
@@ -159,7 +160,13 @@ public class SbpLoadService {
                     userId,
                     actor -> loads.insert(
                             new NewLoad(
-                                    stored.id(), name, stored.sha256(), stored.sizeBytes(), sheets, originId, originKind),
+                                    stored.id(),
+                                    name,
+                                    stored.sha256(),
+                                    stored.sizeBytes(),
+                                    sheets,
+                                    originId,
+                                    originKind),
                             actor.name()));
             if (scan.lastRow() > 0) {
                 Header guess = SbpHeaderGuess.guess(SbpLoadViews.head(scan), scan.merges());
@@ -185,8 +192,7 @@ public class SbpLoadService {
                 throw SbpLoadErrors.sheetEmpty(sheet);
             }
             Header guess = SbpHeaderGuess.guess(SbpLoadViews.head(scan), scan.merges());
-            SbpLoadErrors.saved(
-                    inTransaction(userId, actor -> loads.place(id, sheet, guess, revision, actor.name())));
+            SbpLoadErrors.saved(inTransaction(userId, actor -> loads.place(id, sheet, guess, revision, actor.name())));
             return view(require(id), file.path());
         }
     }
@@ -208,7 +214,8 @@ public class SbpLoadService {
         try (Spooled file = stored(load)) {
             Scan scan = scan(file.path(), sheet, null);
             if (header.top() >= scan.lastRow() || header.left() >= scan.width()) {
-                throw SbpLoadErrors.headerOutside(SbpSheet.columnLetters(Math.max(0, scan.width() - 1)) + scan.lastRow());
+                throw SbpLoadErrors.headerOutside(
+                        SbpSheet.columnLetters(Math.max(0, scan.width() - 1)) + scan.lastRow());
             }
             List<String> names = SbpHeaderGuess.names(SbpLoadViews.head(scan), scan.merges(), header);
             if (names.stream().allMatch(String::isEmpty)) {
@@ -383,7 +390,8 @@ public class SbpLoadService {
         try (FileDownloadStream file = files.downloadFile(fileId)) {
             return Spooled.of(file.inputStream());
         } catch (IOException failure) {
-            throw new UncheckedIOException("The file of load " + load.id() + " cannot be read from the storage", failure);
+            throw new UncheckedIOException(
+                    "The file of load " + load.id() + " cannot be read from the storage", failure);
         }
     }
 

@@ -84,13 +84,17 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         String roles = BASE + "/" + bank + "/roles";
         Number revision = read(sendGet(admin, BASE + "/" + bank), "$.lockVersion");
 
-        assertThat(send(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles + "/0"), Map.of("name", "TEST плательщик"))
+        assertThat(send(
+                                admin,
+                                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles + "/0"),
+                                Map.of("name", "TEST плательщик"))
                         .getStatus())
                 .as("no revision named")
                 .isEqualTo(428);
         var renamed = send(
                 admin,
-                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles + "/0").header("If-Match", "\"" + revision + "\""),
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles + "/0")
+                        .header("If-Match", "\"" + revision + "\""),
                 Map.of("name", "TEST плательщик"));
         assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
         assertThat(((Number) read(renamed, "$.lockVersion")).longValue())
@@ -99,7 +103,8 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
 
         var stale = send(
                 admin,
-                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles).header("If-Match", "\"" + revision + "\""),
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(roles)
+                        .header("If-Match", "\"" + revision + "\""),
                 Map.of("enabled", true));
         assertThat(stale.getStatus()).as("the book has moved on").isEqualTo(409);
         assertThat((Boolean) read(sendGet(admin, BASE + "/" + bank), "$.rolesOn"))
@@ -121,8 +126,12 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         var saved = send(
                 admin,
                 put(url),
-                bookWithRoles(name + " новый", revision, true, "TEST район офиса", List.of(
-                        role(added, "TEST район выдачи"), role(null, " TEST район заёмщика "))));
+                bookWithRoles(
+                        name + " новый",
+                        revision,
+                        true,
+                        "TEST район офиса",
+                        List.of(role(added, "TEST район выдачи"), role(null, " TEST район заёмщика "))));
         assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
         assertThat((String) read(saved, "$.name")).isEqualTo(name + " новый");
         assertThat((List<String>) read(saved, "$.roles[*].name"))
@@ -138,8 +147,12 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         var taken = send(
                 admin,
                 put(url),
-                bookWithRoles(name + " третий", next, true, "TEST район офиса", List.of(
-                        role(added, "TEST район выдачи"), role(null, "test  РАЙОН офиса"))));
+                bookWithRoles(
+                        name + " третий",
+                        next,
+                        true,
+                        "TEST район офиса",
+                        List.of(role(added, "TEST район выдачи"), role(null, "test  РАЙОН офиса"))));
         assertInvalid(taken, "error.sbp.role_name_taken");
         assertInvalid(
                 send(admin, put(url), bookWithRoles(name, next, true, "", List.of(role(added, " ")))),
@@ -155,12 +168,16 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         assertThat(stale.getStatus()).as("the book has moved on").isEqualTo(409);
         assertThat((List<?>) read(sendGet(admin, url), "$.roles")).hasSize(3);
 
-        var off = send(admin, put(url), bookWithRoles(name + " новый", next, false, "", List.of(role(added, "TEST район выдачи"))));
+        var off = send(
+                admin,
+                put(url),
+                bookWithRoles(name + " новый", next, false, "", List.of(role(added, "TEST район выдачи"))));
         assertThat(off.getStatus()).as(off.getContentAsString()).isEqualTo(200);
         assertThat((Boolean) read(off, "$.rolesOn")).isFalse();
         assertThat((List<String>) read(off, "$.roles[*].name")).containsExactly("", "TEST район выдачи");
 
-        var plain = new LinkedHashMap<String, Object>(bookWithRoles(name + " без ролей", read(off, "$.lockVersion"), true, "x", List.of()));
+        var plain = new LinkedHashMap<String, Object>(
+                bookWithRoles(name + " без ролей", read(off, "$.lockVersion"), true, "x", List.of()));
         plain.remove("roles");
         var untouched = send(admin, put(url), plain);
         assertThat(untouched.getStatus()).as(untouched.getContentAsString()).isEqualTo(200);
@@ -209,25 +226,25 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
 
         Number beforeRole = read(fresh, "$.lockVersion");
         var added = send(admin, post(roles), Map.of("name", " TEST получатель "));
-        assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(200);
+        assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(201);
         assertThat(((Number) read(added, "$.lockVersion")).longValue())
                 .as("a role added moves the revision of the book on: a screen that read it before is told so")
                 .isGreaterThan(beforeRole.longValue());
-        assertThat((Boolean) read(added, "$.rolesOn")).as("adding a role switches roles on").isTrue();
+        assertThat((Boolean) read(added, "$.rolesOn"))
+                .as("adding a role switches roles on")
+                .isTrue();
         assertThat((String) read(added, "$.roles[1].name")).isEqualTo("TEST получатель");
         Number roleId = read(added, "$.roles[1].id");
 
         assertInvalid(send(admin, post(roles), Map.of("name", "test  ПОЛУЧАТЕЛЬ")), "error.sbp.role_name_taken");
         assertInvalid(send(admin, post(roles), Map.of("name", " ")), "error.sbp.role_name_required");
         assertInvalid(send(admin, post(roles), Map.of("name", "T".repeat(61))), "error.sbp.role_name_too_long");
-        assertInvalid(
-                send(admin, put(roles + "/0"), Map.of("name", "TEST получатель")), "error.sbp.role_name_taken");
+        assertInvalid(send(admin, put(roles + "/0"), Map.of("name", "TEST получатель")), "error.sbp.role_name_taken");
 
         var main = send(admin, put(roles + "/0"), Map.of("name", "TEST плательщик"));
         assertThat((String) read(main, "$.roles[0].name")).isEqualTo("TEST плательщик");
         assertInvalid(
-                send(admin, put(roles + "/" + roleId), Map.of("name", "TEST плательщик")),
-                "error.sbp.role_name_taken");
+                send(admin, put(roles + "/" + roleId), Map.of("name", "TEST плательщик")), "error.sbp.role_name_taken");
         var renamed = send(admin, put(roles + "/" + roleId), Map.of("name", "TEST посредник"));
         assertThat((String) read(renamed, "$.roles[1].name")).isEqualTo("TEST посредник");
         var mainEmptied = send(admin, put(roles + "/0"), Map.of("name", ""));
@@ -235,13 +252,16 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
 
         var off = send(admin, put(roles), Map.of("enabled", false));
         assertThat((Boolean) read(off, "$.rolesOn")).isFalse();
-        assertThat((List<?>) read(off, "$.roles")).as("switching off keeps the roles").hasSize(2);
+        assertThat((List<?>) read(off, "$.roles"))
+                .as("switching off keeps the roles")
+                .hasSize(2);
 
         Session reader = login(readerLogin);
         assertThat(send(reader, post(roles), Map.of("name", "TEST чужая")).getStatus())
                 .isEqualTo(403);
         assertThat(send(reader, delete(roles + "/" + roleId), null).getStatus()).isEqualTo(403);
-        assertThat((List<?>) read(sendGet(reader, BASE + "/" + bank), "$.roles")).hasSize(2);
+        assertThat((List<?>) read(sendGet(reader, BASE + "/" + bank), "$.roles"))
+                .hasSize(2);
 
         assertThat(send(admin, delete(roles + "/0"), null).getStatus()).isEqualTo(409);
         assertThat(send(admin, delete(roles + "/999999999"), null).getStatus()).isEqualTo(404);
@@ -300,7 +320,7 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         mapping.put("columns", regionCol + ":2," + openedCol + ":3");
         mapping.put("newColumns", "4");
         var done = upload(admin, BASE + "/" + bank + "/import", file, mapping);
-        assertThat(done.getStatus()).as(done.getContentAsString()).isEqualTo(200);
+        assertThat(done.getStatus()).as(done.getContentAsString()).isEqualTo(201);
         assertThat((Integer) read(done, "$.added")).isEqualTo(2);
         assertThat((Integer) read(done, "$.refusedCount")).isEqualTo(5);
         assertThat((List<Integer>) read(done, "$.refused[*].rowNo")).containsExactly(4, 5, 6, 7, 8);
@@ -326,7 +346,8 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
                 .containsExactly("TEST город 2");
 
         var again = upload(admin, BASE + "/" + bank + "/import", file, Map.of("codeColumn", "0", "nameColumn", "1"));
-        assertThat((Integer) read(again, "$.added")).as("the same sheet twice adds only what was refused for a value")
+        assertThat((Integer) read(again, "$.added"))
+                .as("the same sheet twice adds only what was refused for a value")
                 .isEqualTo(2);
         assertThat((Integer) read(again, "$.refusedCount")).isEqualTo(5);
     }
@@ -335,8 +356,8 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
     @DisplayName("лист Excel: не тот файл, нет листа, неверное назначение колонок, чужой пользователь — отказ целиком")
     void sheetRefusedWhole() throws Exception {
         Session admin = login(adminLogin);
-        long bank = createRef(
-                admin, "TEST Банк " + suffix, 5, true, List.of(column("Город", "text", null, Boolean.TRUE)));
+        long bank =
+                createRef(admin, "TEST Банк " + suffix, 5, true, List.of(column("Город", "text", null, Boolean.TRUE)));
         String url = BASE + "/" + bank + "/import";
         byte[] file = workbook(List.of("Код", "Название"), List.of(List.of(1, "TEST банк")));
         Map<String, String> codeAndName = Map.of("codeColumn", "0", "nameColumn", "1");
@@ -363,7 +384,8 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         Session reader = login(readerLogin);
         assertThat(upload(reader, url, file, codeAndName).getStatus()).isEqualTo(403);
         assertThat(upload(reader, url + "/preview", file, Map.of()).getStatus()).isEqualTo(403);
-        assertThat((Integer) read(sendGet(admin, BASE + "/" + bank), "$.rowCount")).isZero();
+        assertThat((Integer) read(sendGet(admin, BASE + "/" + bank), "$.rowCount"))
+                .isZero();
     }
 
     // --- helpers

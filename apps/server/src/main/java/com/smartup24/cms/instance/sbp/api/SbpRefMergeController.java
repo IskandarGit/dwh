@@ -90,7 +90,8 @@ public class SbpRefMergeController {
     }
 
     /** A row of the absorbed book in a list; {@code why} — why it cannot be carried over. */
-    public record RowLineResponse(String code, String name, @Nullable String why) {
+    public record RowLineResponse(
+            String code, String name, @Nullable String why) {
 
         static List<RowLineResponse> first(List<RowLine> lines) {
             return lines.stream()
@@ -162,7 +163,8 @@ public class SbpRefMergeController {
             int keptRows = plan.kept().rows().size();
             return new PreviewResponse(
                     BookResponse.of(plan.kept().ref(), keptRows),
-                    BookResponse.of(plan.absorbed().ref(), plan.absorbed().rows().size()),
+                    BookResponse.of(
+                            plan.absorbed().ref(), plan.absorbed().rows().size()),
                     plan.how(),
                     plan.possible(),
                     plan.pairs().size(),
@@ -190,7 +192,8 @@ public class SbpRefMergeController {
     }
 
     /** The two books of a merge: the one that stays and the one taken into it. */
-    public record PairRequest(@Nullable Long keepId, @Nullable Long absorbId) {}
+    public record PairRequest(
+            @Nullable Long keepId, @Nullable Long absorbId) {}
 
     /**
      * A merge.
@@ -240,7 +243,8 @@ public class SbpRefMergeController {
     @GetMapping("/pairs")
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<KeysetPage<PairResponse>> pairs() {
-        List<PairResponse> pairs = service.pairs().stream().map(PairResponse::of).toList();
+        List<PairResponse> pairs =
+                service.pairs().stream().map(PairResponse::of).toList();
         return ResponseEntity.ok(KeysetPage.of(pairs, null, false, pairs.size()));
     }
 
@@ -252,8 +256,8 @@ public class SbpRefMergeController {
     @PostMapping("/preview")
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_VIEW)
     public ResponseEntity<PreviewResponse> preview(@Valid @RequestBody PairRequest request) {
-        return ResponseEntity.ok(
-                PreviewResponse.of(service.preview(required("keepId", request.keepId()), required("absorbId", request.absorbId()))));
+        return ResponseEntity.ok(PreviewResponse.of(
+                service.preview(required("keepId", request.keepId()), required("absorbId", request.absorbId()))));
     }
 
     @Operation(
@@ -261,7 +265,7 @@ public class SbpRefMergeController {
             description = "Takes one reference book into another, all or nothing: its codes become another kind of "
                     + "code of the book that stays, and loads, saved reports and other books that pointed at it "
                     + "point at that book. The book taken away goes to the archive.")
-    @PostMapping
+    @PostMapping("/apply")
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_ARCHIVE)
     public ResponseEntity<MergeResponse> merge(@Valid @RequestBody MergeRequest request) {
         Request merge = new Request(
@@ -277,7 +281,8 @@ public class SbpRefMergeController {
     private static long required(String field, @Nullable Long id) {
         if (id == null) {
             throw ApiException.validation(
-                    "error.validation_failed", List.of(FieldErrorItem.keyed(field, "REQUIRED", "error.sbp.merge_book_required")));
+                    "error.validation_failed",
+                    List.of(FieldErrorItem.keyed(field, "REQUIRED", "error.sbp.merge_book_required")));
         }
         return id;
     }

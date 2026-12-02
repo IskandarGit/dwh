@@ -148,7 +148,8 @@ final class SbpReportExcel {
     /** A line above the table, over all its columns. */
     private void line(int row, int width, String text, String part, BigDecimal size, double height) {
         sheet.value(row, 0, text);
-        StyleSetter style = painted(sheet.style(row, 0), Paint.NONE.painted(format.part(part))).fontSize(size);
+        StyleSetter style = painted(sheet.style(row, 0), Paint.NONE.painted(format.part(part)))
+                .fontSize(size);
         style.horizontalAlignment(SbpReportFormat.ALIGN_LEFT)
                 .verticalAlignment(SbpReportFormat.ALIGN_CENTER)
                 .set();
@@ -174,8 +175,8 @@ final class SbpReportExcel {
             int bottom = top + cell.row() + cell.rowSpan() - 1;
             int right = cell.col() + cell.colSpan() - 1;
             sheet.value(top + cell.row(), cell.col(), look.headText(cell.text()));
-            StyleSetter style =
-                    painted(sheet.range(top + cell.row(), cell.col(), bottom, right).style(), look.headPaint(cell));
+            StyleSetter style = painted(
+                    sheet.range(top + cell.row(), cell.col(), bottom, right).style(), look.headPaint(cell));
             style.horizontalAlignment(align)
                     .verticalAlignment(SbpReportFormat.ALIGN_CENTER)
                     .wrapText(true);
@@ -191,7 +192,9 @@ final class SbpReportExcel {
         Paint paint = look.labelPaint(line);
         boolean wrapped = Boolean.TRUE.equals(format.wrapLabels()) && !line.top();
         for (int at = 0; at < labels; at++) {
-            String text = line.top() ? (at == 0 ? line.labels().getFirst() : "") : line.shown().get(at);
+            String text = line.top()
+                    ? (at == 0 ? line.labels().getFirst() : "")
+                    : line.shown().get(at);
             if (!text.isEmpty()) {
                 sheet.value(row, at, text);
             }
@@ -221,7 +224,11 @@ final class SbpReportExcel {
                 boolean percent = look.kind(vi).equals(SbpReportBuilder.KIND_PERCENT);
                 Paint paint = look.cellPaint(line, col, vi);
                 if (value != null) {
-                    sheet.value(row, at, SbpReportLook.exact(percent ? value / PERCENT : value).doubleValue());
+                    sheet.value(
+                            row,
+                            at,
+                            SbpReportLook.exact(percent ? value / PERCENT : value)
+                                    .doubleValue());
                     // A zero is paler than a number, unless its part has a colour of its own.
                     if (value == 0 && paint.color() == null && zero != null) {
                         paint = paint.withColor("#" + zero);
@@ -291,7 +298,8 @@ final class SbpReportExcel {
         if (fullGrid) {
             style.borderStyle(BorderSide.TOP, BorderStyle.THIN).borderColor(BorderSide.TOP, grid);
             style.borderStyle(BorderSide.LEFT, BorderStyle.THIN).borderColor(BorderSide.LEFT, first ? separator : grid);
-            style.borderStyle(BorderSide.RIGHT, BorderStyle.THIN).borderColor(BorderSide.RIGHT, last ? separator : grid);
+            style.borderStyle(BorderSide.RIGHT, BorderStyle.THIN)
+                    .borderColor(BorderSide.RIGHT, last ? separator : grid);
             return style;
         }
         if (first) {

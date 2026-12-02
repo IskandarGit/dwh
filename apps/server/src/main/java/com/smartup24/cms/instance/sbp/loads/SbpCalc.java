@@ -188,7 +188,8 @@ final class SbpCalc {
         // The same lowest floor under another top floor: "Total / Plan" = ".. / January / Plan" + ...
         groupBy(others, col -> {
                     String colTop = top(col);
-                    boolean fits = colTop != null && !colTop.equals(targetTop) && Objects.equals(last(col), targetBottom);
+                    boolean fits =
+                            colTop != null && !colTop.equals(targetTop) && Objects.equals(last(col), targetBottom);
                     return fits ? colTop : null;
                 })
                 .forEach(group -> groups.pushBase(group, 2, false));
@@ -199,8 +200,8 @@ final class SbpCalc {
                 })
                 .forEach(group -> groups.pushBase(group, 2, false));
         // An unbroken run of columns with one parent path.
-        for (List<Col> group :
-                groupBy(others, col -> floors(col).size() >= 2 && !parent(col).equals(targetParent) ? parent(col) : null)) {
+        for (List<Col> group : groupBy(
+                others, col -> floors(col).size() >= 2 && !parent(col).equals(targetParent) ? parent(col) : null)) {
             groups.pushEach(runs(group));
         }
         // Every column with the same lowest floor.
@@ -259,7 +260,13 @@ final class SbpCalc {
             Fit fit = sumFit(target, group);
             if (fit != null && (!groups.strict.contains(Groups.key(group)) || fit.nonZero() * 2 >= fit.rows())) {
                 return new Formula(
-                        "sum", group.stream().map(col -> col.letters).toList(), null, null, false, fit.ok(), fit.rows());
+                        "sum",
+                        group.stream().map(col -> col.letters).toList(),
+                        null,
+                        null,
+                        false,
+                        fit.ok(),
+                        fit.rows());
             }
         }
         return null;
