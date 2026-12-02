@@ -489,7 +489,7 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
     }
 
     private Session login(String login) throws Exception {
-        var response = mvc.perform(post("/api/v1/auth/login")
+        var response = mvc.perform(SbpTestRequests.signIn()
                         .contentType("application/json")
                         .content(json(Map.of("login", login, "password", PASSWORD, "deviceInfo", "test"))))
                 .andReturn()
