@@ -29,6 +29,79 @@ class SbpMeasuresTest {
 
     @Test
     @DisplayName(
+            "колонки переименовали в «Выдано за январь» и «Погашено за январь»: два показателя под этими названиями, не одно общее «число»")
+    void nameWithMonthGivenByPersonIsTheMeasure() {
+        Column issued = renamed("C", "Январь / выдано", "Выдано за январь");
+        Column repaid = renamed("D", "Январь / погашено", "Погашено за январь");
+
+        assertThat(SbpMeasures.name(issued)).isEqualTo("Выдано за январь");
+        assertThat(SbpMeasures.name(repaid)).isEqualTo("Погашено за январь");
+        assertThat(SbpMeasures.name(renamed("E", "Январь / выдано", "Январь / Выдано")))
+                .as("a name with floors still loses the floor of the month: the months of one measure stay one")
+                .isEqualTo("Выдано");
+        assertThat(SbpMeasures.name(column("F", "Январь", "num", null)))
+                .as("a header that names only a month, not renamed, counts in the word of the kind as before")
+                .isEqualTo("число");
+        assertThat(SbpMeasures.lines(List.of(issued, repaid), List.of()))
+                .as("two lines of measures on the screen of the wizard")
+                .extracting(MeasureLine::name)
+                .containsExactly("Выдано за январь", "Погашено за январь");
+
+        List<Col> cols = SbpColumns.working(List.of(issued, repaid));
+        SbpColumnEdits.setMeasure(cols.get(0), "режа", cols, List.of(new Known("режа", false)));
+        assertThat(cols)
+                .as("a measure chosen for one of them does not drag the other along")
+                .extracting(col -> col.measure)
+                .containsExactly("режа", null);
+    }
+
+    @Test
+    @DisplayName("название колонки длиннее 500 знаков — отказ: длиннее показатель отчёт не находит")
+    void nameOfColumnIsNoLongerThanTheNameOfAMeasure() {
+        List<Col> cols = SbpColumns.working(List.of(column("C", "Январь / выдано", "num", null)));
+        SbpBooks none = new SbpBooks(List.of());
+
+        SbpColumnEdits.apply(edit("C", "в".repeat(500)), cols, none, List.of());
+        assertThat(cols.getFirst().name).hasSize(500);
+        assertThatThrownBy(() -> SbpColumnEdits.apply(edit("C", "в".repeat(501)), cols, none, List.of()))
+                .isInstanceOf(RuntimeException.class);
+        assertThat(cols.getFirst().name).as("a refused name changes nothing").hasSize(500);
+    }
+
+    private static SbpColumnsViews.ColumnEdit edit(String letters, String name) {
+        return new SbpColumnsViews.ColumnEdit(
+                letters, name, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    /** A column of numbers whose header {@code fileName} a person renamed {@code name}. */
+    private static Column renamed(String letters, String fileName, String name) {
+        Column header = column(letters, fileName, "num", null);
+        return new Column(
+                header.index(),
+                header.letters(),
+                fileName,
+                name,
+                header.examples(),
+                header.role(),
+                header.hidden(),
+                header.formula(),
+                header.note(),
+                header.formulaSheets(),
+                header.by(),
+                header.req(),
+                header.reqSet(),
+                header.unit(),
+                header.fb(),
+                header.fbAuto(),
+                header.fbSet(),
+                header.sibling(),
+                header.junk(),
+                header.kind(),
+                header.measure());
+    }
+
+    @Test
+    @DisplayName(
             "показатели файлов: каждый один раз, первым написанием; сумма и счёт документов под одним именем — два показателя")
     void knownMeasures() {
         List<Known> known = SbpMeasures.known(List.of(

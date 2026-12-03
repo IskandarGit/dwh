@@ -10,13 +10,16 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpBooks;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumns;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadExtrasRepository.Key;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Header;
 import com.smartup24.cms.instance.sbp.reports.SbpReportData.Snapshot;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Left;
 import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Loaded;
+import com.smartup24.cms.instance.sbp.reports.SbpReportFixtures.Read;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.ExplainPart;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Line;
 import com.smartup24.cms.instance.sbp.reports.SbpReportParts.Result;
@@ -45,6 +48,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.jspecify.annotations.Nullable;
@@ -83,6 +87,8 @@ class SbpReportEngineTest {
     private static final long RENAMED_FORM = 20;
 
     private static final String RENAMED_SUM = "Сумма выдачи";
+    private static final String RENAMED_FACT = "Факт выдачи (TEST)";
+    private static final String RENAMED_CONTRACT = "Номер договора (TEST)";
     private static final List<String> MONTH_NAMES = List.of(
             "Январь",
             "Февраль",
@@ -156,26 +162,7 @@ class SbpReportEngineTest {
             row(sheet, 2, "F1", 100, 200);
             row(sheet, 3, "F2", 300, 400);
         });
-        Header planHeader = new Header(0, 1, 0);
-        plan = SbpReportFixtures.load(
-                PLAN,
-                "TEST план 2026.xlsx",
-                "План",
-                planHeader,
-                SbpReportFixtures.read(
-                        planFile,
-                        "План",
-                        planHeader,
-                        Map.of(
-                                "A", Left.link(BRANCH, SbpColumns.BY_CODE, true).tied(BANK_OF_BRANCH),
-                                "B", Left.of(SbpColumns.ROLE_NUM),
-                                "C", Left.of(SbpColumns.ROLE_NUM)),
-                        books),
-                Instant.parse("2026-03-01T10:00:00Z"),
-                PLAN,
-                null,
-                List.of(),
-                books);
+        plan = planLoad(UnaryOperator.identity());
 
         Path factFile = folder.resolve("TEST факт.xlsx");
         write(factFile, "Факт", sheet -> {
@@ -213,6 +200,7 @@ class SbpReportEngineTest {
         for (int month = 1; month <= MONTH_NAMES.size(); month++) {
             yearColumns.put(String.valueOf((char) ('A' + month)), Left.of(SbpColumns.ROLE_NUM));
         }
+        Header planHeader = new Header(0, 1, 0);
         planYear = SbpReportFixtures.load(
                 PLAN_YEAR,
                 PLAN_YEAR_FILE,
@@ -629,6 +617,72 @@ class SbpReportEngineTest {
             assertThat(cells(result, "2026-10")).containsExactly(30d);
             assertThat(cells(result, SbpReportBuilder.TOTAL)).containsExactly(330d);
         }
+    }
+
+    @Test
+    @DisplayName(
+            "переименованы все колонки файлов — связи, дата, суммы без месяца в названии, номер документа: отчёт по каждому полю и периоду тот же")
+    void renamingEveryColumnChangesNoReport() {
+        Instant factWhen = Instant.parse("2026-03-02T10:00:00Z");
+        Instant newWhen = Instant.parse("2026-03-05T10:00:00Z");
+        List<Loaded> asIs = List.of(factNew, fact, plan);
+        List<Loaded> renamed = List.of(
+                factLoad(
+                        FACT_NEW,
+                        folder.resolve("TEST факт (новый).xlsx"),
+                        "TEST факт (новый).xlsx",
+                        newWhen,
+                        SbpReportEngineTest::renamedEvery),
+                factLoad(
+                        FACT,
+                        folder.resolve("TEST факт.xlsx"),
+                        "TEST факт.xlsx",
+                        factWhen,
+                        SbpReportEngineTest::renamedEvery),
+                planLoad(SbpReportEngineTest::renamedEvery));
+        for (Loaded load : renamed) {
+            assertThat(load.source().columns())
+                    .as("every column with a header has a name other than its header")
+                    .filteredOn(column -> !column.hidden() && !column.fileName().isEmpty())
+                    .isNotEmpty()
+                    .allSatisfy(column -> assertThat(column.name()).isNotEqualTo(column.fileName()));
+        }
+        assertThat(renamed.get(2).source().columns())
+                .as("the sums of the plan lost the month of their header, as in the complaint of row 6.12")
+                .filteredOn(column -> column.role().equals(SbpColumns.ROLE_NUM))
+                .extracting(Column::fileName, Column::name)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Январь / " + PLAN_MEASURE, PLAN_MEASURE),
+                        org.assertj.core.groups.Tuple.tuple("Февраль / " + PLAN_MEASURE, PLAN_MEASURE));
+        List<Value> valuesAsIs = values(FACT_MEASURE, CONTRACT);
+        List<Value> valuesRenamed = values(RENAMED_FACT, RENAMED_CONTRACT);
+        List<Field> wholeFile = List.of();
+        List<List<Field>> rows = new ArrayList<>();
+        rows.add(List.of(period()));
+        for (String dim : List.of(DIM_BANK, DIM_BRANCH, DIM_DISTRICT, DIM_DISTRICT_TO)) {
+            rows.add(List.of(level(dim), period()));
+        }
+        Filter onlyF1 = new Filter("level", DIM_BRANCH, List.of("F1"), null, null);
+        for (List<Field> on : rows) {
+            for (List<Filter> filters : List.of(List.<Filter>of(), List.of(onlyF1))) {
+                Result before = build(asIs, spec(on, wholeFile, valuesAsIs, filters));
+                assertThat(before.lines()).as("the report holds rows: " + on).hasSizeGreaterThan(1);
+                assertThat(build(renamed, spec(on, wholeFile, valuesRenamed, filters))
+                                .lines())
+                        .as("the same rows, labels and numbers after renaming: " + on + ", filters " + filters)
+                        .usingRecursiveComparison()
+                        .isEqualTo(before.lines());
+            }
+        }
+        Result months = build(asIs, spec(rows.getFirst(), wholeFile, valuesAsIs, List.of()));
+        assertThat(months.lines())
+                .extracting("key")
+                .as("the months of the plan come from its header, of the facts from their date column")
+                .contains("2026-01", "2026-02");
+        assertThat(cells(months, SbpReportBuilder.TOTAL))
+                .as("plan, fact, different contracts, rows of data: no value of the comparison is empty")
+                .doesNotContainNull()
+                .doesNotContain(0d);
     }
 
     @Test
@@ -1300,14 +1354,94 @@ class SbpReportEngineTest {
                 books);
     }
 
+    /** The plan of 2026: the months on the floor over the measure, the columns as {@code as} leaves them. */
+    private static Loaded planLoad(UnaryOperator<Read> as) {
+        Header planHeader = new Header(0, 1, 0);
+        return SbpReportFixtures.load(
+                PLAN,
+                "TEST план 2026.xlsx",
+                "План",
+                planHeader,
+                as.apply(SbpReportFixtures.read(
+                        folder.resolve("TEST план 2026.xlsx"),
+                        "План",
+                        planHeader,
+                        Map.of(
+                                "A", Left.link(BRANCH, SbpColumns.BY_CODE, true).tied(BANK_OF_BRANCH),
+                                "B", Left.of(SbpColumns.ROLE_NUM),
+                                "C", Left.of(SbpColumns.ROLE_NUM)),
+                        books)),
+                Instant.parse("2026-03-01T10:00:00Z"),
+                PLAN,
+                null,
+                List.of(),
+                books);
+    }
+
+    /** The plan, the fact under the name given, the different contracts under the name given, the rows of data. */
+    private static List<Value> values(String fact, String contract) {
+        return List.of(
+                measure(PLAN_MEASURE),
+                measure(fact),
+                new Value("measure", contract, "uniq", 1, null, null, null, null),
+                rowsOf(DIM_BRANCH));
+    }
+
+    /**
+     * Every column with a header renamed as a person may: the sum and the contract of the fact get names of their
+     * own, the months of the plan keep only the measure of the header (the floor of the month goes), any other column
+     * gets a name of its own.
+     */
+    private static Read renamedEvery(Read read) {
+        Map<String, String> measures = Map.of(FACT_MEASURE, RENAMED_FACT, CONTRACT, RENAMED_CONTRACT);
+        List<Column> renamed = new ArrayList<>();
+        for (Column c : read.columns()) {
+            boolean measured = c.role().equals(SbpColumns.ROLE_NUM) || c.role().equals(SbpColumns.ROLE_ID);
+            String name = c.fileName().isEmpty()
+                    ? c.name()
+                    : measured
+                            ? measures.getOrDefault(c.fileName(), SbpMeasures.headerName(c.fileName(), c.role()))
+                            : "Переименована " + c.letters();
+            renamed.add(new Column(
+                    c.index(),
+                    c.letters(),
+                    c.fileName(),
+                    name,
+                    c.examples(),
+                    c.role(),
+                    c.hidden(),
+                    c.formula(),
+                    c.note(),
+                    c.formulaSheets(),
+                    c.by(),
+                    c.req(),
+                    c.reqSet(),
+                    c.unit(),
+                    c.fb(),
+                    c.fbAuto(),
+                    c.fbSet(),
+                    c.sibling(),
+                    c.junk(),
+                    c.kind(),
+                    c.measure(),
+                    c.links(),
+                    c.inReports()));
+        }
+        return new Read(renamed, read.rows());
+    }
+
     private static Loaded factLoad(long id, Path file, String name, Instant when) {
+        return factLoad(id, file, name, when, UnaryOperator.identity());
+    }
+
+    private static Loaded factLoad(long id, Path file, String name, Instant when, UnaryOperator<Read> as) {
         Header header = new Header(0, 0, 0);
         return SbpReportFixtures.load(
                 id,
                 name,
                 "Факт",
                 header,
-                SbpReportFixtures.read(
+                as.apply(SbpReportFixtures.read(
                         file,
                         "Факт",
                         header,
@@ -1325,7 +1459,7 @@ class SbpReportEngineTest {
                                                 false,
                                                 "",
                                                 1)),
-                        books),
+                        books)),
                 when,
                 FACT,
                 "B",

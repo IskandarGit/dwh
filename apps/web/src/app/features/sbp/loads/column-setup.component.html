@@ -23,7 +23,7 @@
           <smt-input
             smtFieldId="sbp-col-setup-name"
             smtTestId="sbp-cols-name"
-            [maxLength]="1000"
+            [maxLength]="500"
             [placeholder]="column.junk ? ('sbp.upload.col_unnamed' | t) : ''"
             [value]="column.junk && column.name === column.fileName ? '' : column.name"
             [disabled]="data.busy()"

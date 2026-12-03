@@ -326,6 +326,34 @@ public final class SbpColumnRecord {
             return links == null || hidden || !link() ? List.of() : links;
         }
 
+        /** The same column under another name in reports, counting in the measure given; null — as its name names. */
+        public Column named(String name, @Nullable String measure) {
+            return new Column(
+                    index,
+                    letters,
+                    fileName,
+                    name,
+                    examples,
+                    role,
+                    hidden,
+                    formula,
+                    note,
+                    formulaSheets,
+                    by,
+                    req,
+                    reqSet,
+                    unit,
+                    fb,
+                    fbAuto,
+                    fbSet,
+                    sibling,
+                    junk,
+                    kind,
+                    measure,
+                    links,
+                    inReports);
+        }
+
         /** The same column with its measure as the header names it. */
         public Column headerMeasured() {
             return new Column(

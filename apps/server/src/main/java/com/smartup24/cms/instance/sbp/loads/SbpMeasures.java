@@ -62,7 +62,7 @@ public final class SbpMeasures {
                 continue;
             }
             boolean id = column.role().equals(SbpColumns.ROLE_ID);
-            String header = headerName(column.name(), column.role());
+            String header = named(column.name(), column.fileName(), column.role());
             String name = name(column);
             String key = key(name);
             boolean kindMet = elsewhere.stream().anyMatch(one -> one.id() == id);
@@ -91,17 +91,48 @@ public final class SbpMeasures {
         return role.equals(SbpColumns.ROLE_NUM) || role.equals(SbpColumns.ROLE_ID);
     }
 
-    /** The measure of a column: the one a person chose, else the one its header names. */
+    /** The measure of a column: the one a person chose, else the one its name names. */
     public static String name(Column column) {
-        return name(column.measure(), column.name(), column.role());
+        return name(column.measure(), column.name(), column.fileName(), column.role());
     }
 
-    static String name(@Nullable String chosen, String columnName, String role) {
-        return chosen == null || chosen.isBlank() ? headerName(columnName, role) : chosen;
+    static String name(@Nullable String chosen, String columnName, String fileName, String role) {
+        return chosen == null || chosen.isBlank() ? named(columnName, fileName, role) : chosen;
+    }
+
+    /**
+     * The measure the name of a column names: its lowest floor that is neither a period nor "of which". A name a
+     * person gave the column in place of its header, all of whose floors name a period ("Issued in January"), is the
+     * measure as it is: two such columns are two measures, not one nameless "number".
+     */
+    public static String named(String columnName, String fileName, String role) {
+        String lowest = lowestFloor(columnName);
+        if (lowest != null) {
+            return lowest;
+        }
+        String whole = SbpText.trim(columnName);
+        return columnName.equals(fileName) || whole.isEmpty() ? generic(role) : whole;
     }
 
     /** The measure the header names: its lowest floor that is neither a period nor "of which". */
     public static String headerName(String columnName, String role) {
+        String lowest = lowestFloor(columnName);
+        return lowest == null ? generic(role) : lowest;
+    }
+
+    /** The header without its floors that name a period: what the headers of one column of every month share. */
+    static String withoutPeriod(String header) {
+        List<String> kept = new ArrayList<>();
+        for (String floor : SbpText.floors(header)) {
+            String trimmed = SbpText.trim(floor);
+            if (!trimmed.isEmpty() && !periodFloor(trimmed)) {
+                kept.add(trimmed);
+            }
+        }
+        return String.join(SbpText.FLOOR_SEPARATOR, kept);
+    }
+
+    private static @Nullable String lowestFloor(String columnName) {
         List<String> floors = new ArrayList<>();
         for (String floor : SbpText.floors(columnName)) {
             String trimmed = SbpText.trim(floor);
@@ -116,6 +147,10 @@ public final class SbpMeasures {
             }
             return floor;
         }
+        return null;
+    }
+
+    private static String generic(String role) {
         return WORDS.getOrDefault("measure." + role, role);
     }
 

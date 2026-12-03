@@ -35,6 +35,12 @@ public final class SbpPref {
 
     public static final int FILE_NAME_MAX = 500;
 
+    /**
+     * The name a person gives a column of a load: no longer than the name of a measure a report is asked by
+     * ({@code SbpReportSpec}), or a measure so named could never be found.
+     */
+    public static final int COLUMN_NAME_LEN_MAX = 500;
+
     /** Limits of a reference book, the same as on its screen. */
     public static final int CODE_LEN_MAX = 50;
 

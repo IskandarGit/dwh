@@ -117,10 +117,13 @@ final class SbpText {
         return LOOSE_GAPS.matcher(replaced(loose, LOOSE_FOLD)).replaceAll("");
     }
 
+    /** What stands between two floors of a column name. */
+    static final String FLOOR_SEPARATOR = " / ";
+
     /** The floors of a column name: "top / middle / bottom". */
     static List<String> floors(String name) {
         List<String> floors = new ArrayList<>();
-        for (String floor : name.split(Pattern.quote(" / "), -1)) {
+        for (String floor : name.split(Pattern.quote(FLOOR_SEPARATOR), -1)) {
             floors.add(floor);
         }
         return floors;

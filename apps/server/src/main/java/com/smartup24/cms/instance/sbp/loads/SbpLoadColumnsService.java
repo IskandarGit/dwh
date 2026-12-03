@@ -275,11 +275,18 @@ public class SbpLoadColumnsService {
 
     /**
      * The columns of a load: as a person left them, else as they were left in a file with the same header, else as
-     * the program guesses them.
+     * the program guesses them; a file brought as a new period of a load, or in its place, takes the names a person
+     * gave the columns of that load.
      */
     List<Column> known(Load load, Sheet sheet, SbpBooks books) {
         List<Column> stored = load.columns();
-        return stored == null ? SbpColumns.guess(sheet, books, forms.memo(sheet)) : stored;
+        if (stored != null) {
+            return stored;
+        }
+        List<Column> guessed = SbpColumns.guess(sheet, books, forms.memo(sheet));
+        Load origin = forms.origin(load);
+        List<Column> earlier = origin == null ? null : origin.columns();
+        return earlier == null ? guessed : SbpColumnNames.takenOver(guessed, earlier);
     }
 
     Sheet sheet(Load load, java.nio.file.Path file) {

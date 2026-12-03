@@ -1,5 +1,6 @@
 package com.smartup24.cms.instance.sbp.reports;
 
+import com.smartup24.cms.instance.sbp.SbpPref;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,8 @@ public final class SbpReportSpec {
     private static final Set<String> AGGS = Set.of(AGG_SUM, AGG_COUNT, AGG_AVG, AGG_MAX, AGG_MIN, AGG_UNIQ);
     private static final Set<String> KINDS = Set.of(KIND_MONTH, KIND_QUARTER, KIND_YEAR, KIND_YTD);
     private static final Set<Integer> DIVS = Set.of(1, 1000, 1_000_000);
-    private static final int TEXT_MAX = 500;
+    /** The name of a measure: at most as long as the name a person may give a column, the measure it names. */
+    private static final int TEXT_MAX = SbpPref.COLUMN_NAME_LEN_MAX;
 
     /** How long a code of a filter, a sign of a cut and the key of a path are at most. */
     private static final int CODE_MAX = 200;

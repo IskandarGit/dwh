@@ -47,8 +47,8 @@ public final class SbpColumnEdits {
         String name = change.name();
         if (name != null) {
             String clean = SbpSheet.clean(name);
-            if (clean.length() > SbpPref.NAME_LEN_MAX) {
-                throw SbpLoadErrors.columnNameTooLong(letters, SbpPref.NAME_LEN_MAX);
+            if (clean.length() > SbpPref.COLUMN_NAME_LEN_MAX) {
+                throw SbpLoadErrors.columnNameTooLong(letters, SbpPref.COLUMN_NAME_LEN_MAX);
             }
             col.name = clean.isEmpty() ? col.fileName : clean;
         }
@@ -99,17 +99,17 @@ public final class SbpColumnEdits {
                         .map(Known::name)
                         .findFirst()
                         .orElseThrow(() -> SbpLoadErrors.columnSettingInvalid(col.letters));
-        String now = SbpMeasures.key(SbpMeasures.name(col.measure, col.name, col.role));
+        String now = SbpMeasures.key(SbpMeasures.name(col.measure, col.name, col.fileName, col.role));
         for (Col one : cols) {
             boolean together = !one.hidden
                     && one.role.equals(col.role)
-                    && SbpMeasures.key(SbpMeasures.name(one.measure, one.name, one.role))
+                    && SbpMeasures.key(SbpMeasures.name(one.measure, one.name, one.fileName, one.role))
                             .equals(now);
             if (!together) {
                 continue;
             }
             boolean asHeader = chosen == null
-                    || SbpMeasures.key(SbpMeasures.headerName(one.name, one.role))
+                    || SbpMeasures.key(SbpMeasures.named(one.name, one.fileName, one.role))
                             .equals(wanted);
             one.measure = asHeader ? null : chosen;
         }

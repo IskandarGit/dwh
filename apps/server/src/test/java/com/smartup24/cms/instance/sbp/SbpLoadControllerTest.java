@@ -15,6 +15,7 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -1104,6 +1105,75 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
                 .isEqualTo(plan);
 
         assertThat(send(admin, delete(BASE + "/" + third), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(secondUrl), null).getStatus()).isEqualTo(204);
+        assertThat(send(admin, delete(firstUrl), null).getStatus()).isEqualTo(204);
+    }
+
+    @Test
+    @DisplayName(
+            "колонку переименовали в файле за сентябрь: файл за октябрь «новым периодом» берёт это название, в отчёте один показатель за оба месяца")
+    void newPeriodTakesTheNameGivenToTheColumn() throws Exception {
+        Session admin = login(adminLogin);
+        // Digits only: letters of a random tail may spell a month ("dec", "feb") and the name would name a period.
+        String suffix = String.format(
+                Locale.ROOT,
+                "%08d",
+                java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000));
+        String renamed = "Выдано " + suffix;
+        long branches = book(admin, "Бўлим (TEST " + suffix + ")");
+        row(admin, branches, "F1", "TEST филиал 1");
+        row(admin, branches, "F2", "TEST филиал 2");
+        List<Map<String, Object>> marked = List.of(
+                Map.of("letters", "B", "role", "ref:" + branches, "by", "name"),
+                Map.of("letters", "C", "role", "num"),
+                Map.of("letters", "D", "role", "num"));
+
+        long first = ((Number) read(
+                        upload(admin, "TEST выдача сентябрь " + suffix + ".xlsx", workbook("Сентябрь 2026")), "$.id"))
+                .longValue();
+        String firstUrl = BASE + "/" + first;
+        List<Map<String, Object>> firstEdits = new ArrayList<>(marked);
+        firstEdits.add(Map.of("letters", "D", "name", renamed));
+        var named = send(admin, put(firstUrl + "/columns"), Map.of("columns", firstEdits));
+        assertThat(named.getStatus()).as(named.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(named, "$.columns[3].fileName")).isEqualTo("Сентябрь 2026 / суммаси");
+        assertThat(send(admin, post(firstUrl + "/load?lang=ru"), null).getStatus())
+                .isEqualTo(201);
+
+        var started = uploadFor(
+                admin, "TEST выдача октябрь " + suffix + ".xlsx", workbook("Октябрь 2026"), "periodOf", first);
+        assertThat(started.getStatus()).as(started.getContentAsString()).isEqualTo(201);
+        long second = ((Number) read(started, "$.id")).longValue();
+        String secondUrl = BASE + "/" + second;
+        var columns = sendGet(admin, secondUrl + "/columns");
+        assertThat((String) read(columns, "$.columns[3].fileName")).isEqualTo("Октябрь 2026 / суммаси");
+        assertThat((String) read(columns, "$.columns[3].name"))
+                .as("the name a person gave the column in September")
+                .isEqualTo(renamed);
+        assertThat((String) read(columns, "$.columns[2].name"))
+                .as("a column nobody renamed keeps the header of October")
+                .isEqualTo("Октябрь 2026 / сони");
+        var set = send(admin, put(secondUrl + "/columns"), Map.of("columns", marked));
+        assertThat((String) read(set, "$.columns[3].name")).isEqualTo(renamed);
+        assertThat(send(admin, post(secondUrl + "/load?lang=ru"), null).getStatus())
+                .isEqualTo(201);
+
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("rows", List.of(Map.of("t", "period")));
+        spec.put("cols", List.of());
+        spec.put("values", List.of(Map.of("t", "measure", "name", renamed, "agg", "sum", "div", 1)));
+        var counted = send(admin, post(REPORTS + "/view?lang=ru"), Map.of("spec", spec));
+        assertThat(counted.getStatus()).as(counted.getContentAsString()).isEqualTo(200);
+        assertThat((List<String>) read(counted, "$.table.lines[*].key"))
+                .as("the months of both files under the one measure, no line without a period")
+                .containsExactly("__total", "2026-09", "2026-10");
+        assertThat(((List<Number>) read(counted, "$.table.lines[0].cells[0]"))
+                        .getFirst()
+                        .doubleValue())
+                .as("1000.5 + 2001 of each file; the third row is the total of a file")
+                .isEqualTo(6003.0);
+        assertThat(measuresOfReports(admin)).contains(renamed);
+
         assertThat(send(admin, delete(secondUrl), null).getStatus()).isEqualTo(204);
         assertThat(send(admin, delete(firstUrl), null).getStatus()).isEqualTo(204);
     }
