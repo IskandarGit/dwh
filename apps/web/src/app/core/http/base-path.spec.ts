@@ -145,7 +145,9 @@ describe('addresses of the server outside HttpClient', () => {
 
   it('go through underBasePath', () => {
     const literal = /['"`]\/api\/v1[/'"`$?]/;
-    const opened = /(window\.open|new EventSource)\(\s*['"`]\//;
+    // A new window, an event stream, a change of the page address, and a link or a source written into a template.
+    const opened =
+      /(window\.open|new EventSource|location\.(assign|replace))\(\s*['"`]\/|location\.href\s*=\s*['"`]\/|\s\[?(href|src|action)\]?="'?\/[a-zA-Z]/;
     const problems: string[] = [];
     for (const file of sources(ROOT)) {
       const name = path.relative(ROOT, file).split(path.sep).join('/');
