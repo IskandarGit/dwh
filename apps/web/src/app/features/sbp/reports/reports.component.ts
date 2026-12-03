@@ -41,12 +41,13 @@ import {
   SbpScreenView,
   emptySpec,
 } from './sbp-reports.api';
+import { scopedName } from '@core/http/base-path';
 
 /** The answer of the server that the counted report it was asked for is no longer kept. */
 const GONE = 404;
 
 /** Browser storage key of the choice to keep the fields and the shelves out of sight, and what it holds then. */
-const BUILDER_KEY = 'smc_sbp_reports_builder';
+const BUILDER_KEY = scopedName('smc_sbp_reports_builder');
 const BUILDER_OFF = 'off';
 
 /**

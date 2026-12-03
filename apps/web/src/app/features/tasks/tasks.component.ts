@@ -40,6 +40,7 @@ import { TaskListStore } from './services/task-list.store';
 import { TaskPresenter } from './services/task-presenter';
 import { SMTRadioGroupComponent } from '@shared/ui-kit/components/forms/radio-group';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
+import { underBasePath } from '@core/http/base-path';
 
 export type { TaskDeadlineInfo, TaskCreateFormValue, TaskEditFormValue };
 
@@ -248,7 +249,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   exportTasks(format: 'xlsx' | 'csv'): void {
-    window.open(`/api/v1/reports/tasks/export?format=${format}`, '_blank');
+    window.open(underBasePath(`/api/v1/reports/tasks/export?format=${format}`), '_blank');
   }
 
   // Details methods

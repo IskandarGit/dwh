@@ -7,6 +7,7 @@ import type { KeysetPage } from '@core/models/common.models';
 import type { ListQuery } from '@core/models/query-meta.models';
 import { toQueryParams } from '@core/services/query-meta.service';
 import { BulkResult } from '../bulk/bulk';
+import { underBasePath } from '@core/http/base-path';
 
 /**
  * A record of any entity on the general runtime (ADR-0032 6.2): the system properties, the viewer's fields by key,
@@ -130,7 +131,9 @@ export class EntitiesApi {
 
   /** Where a record's file is read (ADR-0032 4.7): through the record, never the files list. */
   fileUrl(code: string, recordId: number, fileId: string): string {
-    return `/api/v1/entities/${encodeURIComponent(code)}/${recordId}/files/${encodeURIComponent(fileId)}`;
+    return underBasePath(
+      `/api/v1/entities/${encodeURIComponent(code)}/${recordId}/files/${encodeURIComponent(fileId)}`,
+    );
   }
 
   private bulk(code: string, action: string, ids: number[]): Observable<BulkResult> {

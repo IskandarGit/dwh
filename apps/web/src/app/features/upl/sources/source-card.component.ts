@@ -33,6 +33,7 @@ import { TBadgeVariant } from '@shared/ui-kit/components/badge/badge.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { UiFormActionsComponent } from '@shared/ui/ui-form-actions.component';
 import { UiFocusFirstInvalidDirective } from '@shared/ui/focus-first-invalid';
+import { underBasePath } from '@core/http/base-path';
 
 @Component({
   selector: 'app-upl-source-card',
@@ -148,7 +149,7 @@ export class SourceCardComponent implements RecordNavigationPage {
   templateUrl(version: number): string {
     const id = encodeURIComponent(this.store.sourceId() ?? '');
     const lang = encodeURIComponent(this.i18n.currentLang());
-    return `/api/v1/upl/sources/${id}/format-versions/${version}/template?lang=${lang}`;
+    return underBasePath(`/api/v1/upl/sources/${id}/format-versions/${version}/template?lang=${lang}`);
   }
 
   activeVersionLabel(source: UplSource): string {

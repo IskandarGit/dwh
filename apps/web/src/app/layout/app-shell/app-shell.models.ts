@@ -1,5 +1,6 @@
 import { InstalledModule } from '@core/services/module.service';
 import { CustomNavigationItem, EntityMenuItem } from '@core/models/navigation.models';
+import { scopedName } from '@core/http/base-path';
 
 export interface NavItem {
   id: string;
@@ -337,8 +338,8 @@ export function activeNavItemId(sections: NavSection[], url: string): string | n
   return best?.id ?? null;
 }
 
-export const COLLAPSED_STATE_KEY = 'smartup_nav_sidebar_collapsed';
-export const COLLAPSED_SECTIONS_KEY = 'smartup_nav_collapsed_sections';
+export const COLLAPSED_STATE_KEY = scopedName('smartup_nav_sidebar_collapsed');
+export const COLLAPSED_SECTIONS_KEY = scopedName('smartup_nav_collapsed_sections');
 
 export function loadCollapsedSections(): Set<string> {
   try {

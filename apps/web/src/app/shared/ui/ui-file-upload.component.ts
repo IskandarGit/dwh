@@ -7,6 +7,7 @@ import { TaskFile } from '@core/models/task.models';
 import { ToastService } from '@core/services/toast.service';
 import { TranslatePipe, I18nService } from '@core/services/i18n.service';
 import { FileUploadApi } from './file-upload.api';
+import { underBasePath } from '@core/http/base-path';
 
 /** One file in the upload queue. */
 export interface QueuedUpload {
@@ -171,7 +172,7 @@ export class UiFileUploadComponent {
   }
 
   downloadFile(file: TaskFile) {
-    window.open(`/api/v1/files/${file.fileId}/download`, '_blank', 'noopener,noreferrer');
+    window.open(underBasePath(`/api/v1/files/${file.fileId}/download`), '_blank', 'noopener,noreferrer');
   }
 
   removeFile(file: TaskFile) {
@@ -183,7 +184,7 @@ export class UiFileUploadComponent {
     const previews = this.files().map((item) => ({
       name: item.fileName,
       mimeType: item.mimeType,
-      url: `/api/v1/files/${item.fileId}/download`,
+      url: underBasePath(`/api/v1/files/${item.fileId}/download`),
       item,
     }));
     const chosen = previews.find((preview) => preview.item === file);

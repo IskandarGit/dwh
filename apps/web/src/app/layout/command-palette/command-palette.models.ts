@@ -1,6 +1,7 @@
 import { SearchCategory } from '@core/models/search.models';
+import { scopedName } from '@core/http/base-path';
 
-export const RECENT_SEARCHES_STORAGE_KEY = 'smartupcms_recent_searches';
+export const RECENT_SEARCHES_STORAGE_KEY = scopedName('smartupcms_recent_searches');
 export const MAX_RECENT_SEARCHES = 6;
 
 /** The icon of an entity without a menu item of its own. */

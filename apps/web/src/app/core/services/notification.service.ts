@@ -5,6 +5,7 @@ import { ToastService } from './toast.service';
 import { I18nService } from './i18n.service';
 import { NotificationItem, Announcement, NotificationPrefItem } from '../models/notification.models';
 import { KeysetPage } from '../models/common.models';
+import { underBasePath } from '../http/base-path';
 
 interface BackendNotification {
   id: number;
@@ -130,7 +131,7 @@ export class NotificationService {
 
     try {
       this.isConnecting = true;
-      const source = new EventSource('/api/v1/events', { withCredentials: true });
+      const source = new EventSource(underBasePath('/api/v1/events'), { withCredentials: true });
       this.eventSource = source;
 
       source.onopen = () => {

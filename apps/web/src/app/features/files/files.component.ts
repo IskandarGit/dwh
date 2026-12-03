@@ -37,6 +37,7 @@ import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 
 export type { FileDetail, StorageStats } from './files.models';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
+import { underBasePath } from '@core/http/base-path';
 
 function formatBytes(bytes: number): string {
   if (!bytes || bytes === 0) return '0 B';
@@ -276,7 +277,7 @@ export class FilesComponent implements OnInit, OnDestroy {
     const previews = this.files().map((item) => ({
       name: item.originalName,
       mimeType: item.mimeType,
-      url: `/api/v1/files/${item.id}/download`,
+      url: underBasePath(`/api/v1/files/${item.id}/download`),
       item,
     }));
     const chosen = previews.find((preview) => preview.item === file);
@@ -284,7 +285,7 @@ export class FilesComponent implements OnInit, OnDestroy {
   }
 
   downloadFile(file: FileDetail) {
-    window.open(`/api/v1/files/${file.id}/download`, '_blank');
+    window.open(underBasePath(`/api/v1/files/${file.id}/download`), '_blank');
   }
 
   canDeleteFile(file: FileDetail): boolean {

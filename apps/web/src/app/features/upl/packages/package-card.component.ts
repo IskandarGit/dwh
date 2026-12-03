@@ -31,6 +31,7 @@ import {
   formatUplPeriod,
 } from './packages-labels';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
+import { underBasePath } from '@core/http/base-path';
 
 /** Text keys of the UPL module errors start like this. */
 const UPL_ERROR_PREFIX = 'error.upl.';
@@ -144,11 +145,11 @@ export class PackageCardComponent implements OnInit {
 
   /** Every stored error as an xlsx the supplier fixes the data from, in the reader's language. */
   errorsFileUrl(): string {
-    return (
+    return underBasePath(
       '/api/v1/upl/packages/' +
-      encodeURIComponent(this.item().id) +
-      '/errors/file?lang=' +
-      encodeURIComponent(this.i18n.currentLang())
+        encodeURIComponent(this.item().id) +
+        '/errors/file?lang=' +
+        encodeURIComponent(this.i18n.currentLang()),
     );
   }
 

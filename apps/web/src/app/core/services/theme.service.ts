@@ -1,11 +1,12 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 import { readStoredValue, THEME_STORAGE_KEY } from './storage-keys';
+import { scopedName } from '../http/base-path';
 
 export type ThemeMode = 'light' | 'dark';
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 /** Same-origin channel that keeps the chosen theme identical across open tabs. */
-const THEME_CHANNEL = 'smc_theme';
+const THEME_CHANNEL = scopedName('smc_theme');
 
 function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system';

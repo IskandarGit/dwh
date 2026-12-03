@@ -55,6 +55,7 @@ import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { TBadgeVariant } from '@shared/ui-kit/components/badge/badge.component';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { UiFocusFirstInvalidDirective } from '@shared/ui/focus-first-invalid';
+import { underBasePath } from '@core/http/base-path';
 
 const PAGE_SIZE = 50;
 
@@ -236,7 +237,10 @@ export class PackagesComponent implements OnInit {
     const version = id === null || id === undefined ? null : (this.publishedVersions.get(id) ?? null);
     if (id === null || id === undefined || version === null) return null;
     const lang = encodeURIComponent(this.i18n.currentLang());
-    return { href: `/api/v1/upl/sources/${id}/format-versions/${version}/template?lang=${lang}`, version };
+    return {
+      href: underBasePath(`/api/v1/upl/sources/${id}/format-versions/${version}/template?lang=${lang}`),
+      version,
+    };
   }
 
   /** The list's metadata once, then its first page; later calls reload the first page (after an upload or a retry). */

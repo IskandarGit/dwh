@@ -8,8 +8,9 @@
  * same three calls. */
 import { Injectable } from '@angular/core';
 import { TableColumnState } from '../components/table/column-state';
+import { scopedName } from '@core/http/base-path';
 
-const PREFIX = 'smc.table-columns.v1.';
+const PREFIX = scopedName('smc.table-columns.v1') + '.';
 
 @Injectable({ providedIn: 'root' })
 export class TableColumnStateStore {

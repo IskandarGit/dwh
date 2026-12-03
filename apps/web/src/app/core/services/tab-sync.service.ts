@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
+import { scopedName } from '../http/base-path';
 
 /** What one tab tells the others (roadmap item 27). */
 export type TabSyncMessage =
@@ -9,7 +10,8 @@ export type TabSyncMessage =
   /** Somebody is working in that tab: an idle lock elsewhere waits (roadmap item 28). */
   | { kind: 'activity' };
 
-const CHANNEL = 'smc-session';
+/** Of this installation only: another one on the same address must not be signed out from here. */
+const CHANNEL = scopedName('smc-session');
 
 /**
  * Keeps the open tabs of one browser in step (roadmap item 27, an idea from

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
+import { underBasePath } from '../http/base-path';
 
 /** One export in the person's journal (ADR-0018); the file is there while `state` is `done`. */
 export interface ExportItem {
@@ -44,6 +45,6 @@ export class ExportsService {
 
   /** The finished file; the browser downloads it with the session cookie. */
   fileUrl(id: string): string {
-    return `/api/v1/exports/${encodeURIComponent(id)}/file`;
+    return underBasePath(`/api/v1/exports/${encodeURIComponent(id)}/file`);
   }
 }

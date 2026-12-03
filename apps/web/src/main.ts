@@ -11,6 +11,7 @@ import { I18nService } from './app/core/services/i18n.service';
 import { LanguageTabSync } from './app/core/services/language-tab-sync';
 import { IdleLockService } from './app/core/services/idle-lock.service';
 import { SbpNavService } from './app/features/sbp/sbp-nav.service';
+import { basePathInterceptor } from './app/core/http/base-path.interceptor';
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -18,8 +19,9 @@ bootstrapApplication(AppComponent, {
     provideHttpClient(
       withFetch(),
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
-      // Order matters: a 401 is seen once, after the retries of a keyed change are over.
-      withInterceptors([sessionExpiredInterceptor, idempotencyKeyInterceptor]),
+      // Order matters: a 401 is seen once, after the retries of a keyed change are over; the folder of the
+      // address is added last, so the others see the path the program means.
+      withInterceptors([sessionExpiredInterceptor, idempotencyKeyInterceptor, basePathInterceptor]),
     ),
     provideAppInitializer(() => inject(I18nService).initialize()),
     provideAppInitializer(() => inject(LanguageTabSync).start()),

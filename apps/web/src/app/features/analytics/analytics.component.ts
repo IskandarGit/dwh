@@ -30,6 +30,7 @@ import { optionsMemo, SMTRadioGroupComponent, SMTRadioOption } from '@shared/ui-
 
 export * from './analytics.models';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
+import { underBasePath } from '@core/http/base-path';
 
 /** The period shown when the screen opens. */
 const FIRST_RANGE = '7d';
@@ -280,7 +281,7 @@ export class AnalyticsComponent {
 
   exportReport(format: 'xlsx' | 'csv' = 'xlsx'): void {
     if (!this.canExportTasks()) return;
-    window.open(`/api/v1/reports/tasks/export?format=${format}`, '_blank');
+    window.open(underBasePath(`/api/v1/reports/tasks/export?format=${format}`), '_blank');
   }
 
   loadAll(): void {

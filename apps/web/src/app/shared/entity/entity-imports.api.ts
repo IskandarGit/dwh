@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import type { ApiSchema } from '@core/api/api-schema';
 import { ApiService } from '@core/services/api.service';
+import { underBasePath } from '@core/http/base-path';
 
 /** An import as its owner follows it (ADR-0032 10.1): state, counters, first problems by row, the report. */
 export type EntityImport = ApiSchema<'ImportView'>;
@@ -23,7 +24,9 @@ export class EntityImportsApi {
 
   /** Where the template of the entity is downloaded, in the viewer's language. */
   templateUrl(code: string, lang: string): string {
-    return `/api/v1/entities/${encodeURIComponent(code)}/import-template?lang=${encodeURIComponent(lang)}`;
+    return underBasePath(
+      `/api/v1/entities/${encodeURIComponent(code)}/import-template?lang=${encodeURIComponent(lang)}`,
+    );
   }
 
   /** Queues an import of the uploaded file; a 409 names the imports still running, a 422 the bad request. */
@@ -42,7 +45,7 @@ export class EntityImportsApi {
 
   /** Where the report of a finished import is downloaded: the file with a column of problems. */
   reportUrl(id: string): string {
-    return `/api/v1/imports/${encodeURIComponent(id)}/report`;
+    return underBasePath(`/api/v1/imports/${encodeURIComponent(id)}/report`);
   }
 }
 

@@ -26,6 +26,7 @@ import { NavigationSettingsStatsComponent } from './components/navigation-settin
 import { NavigationSettingsTableComponent } from './components/navigation-settings-table.component';
 import { NavigationSettingsModalComponent } from './components/navigation-settings-modal.component';
 import { NavigationSettingsStore } from './navigation-settings.store';
+import { underBasePath } from '@core/http/base-path';
 
 @Component({
   selector: 'app-navigation-settings',
@@ -155,7 +156,7 @@ export class NavigationSettingsComponent {
 
   previewItem(item: CustomNavigationItem): void {
     if (item.targetType === 'EMBEDDED_IFRAME') {
-      window.open(`/embed/${item.code}`, '_blank');
+      window.open(underBasePath(`/embed/${item.code}`), '_blank');
     } else if (item.targetType === 'EXTERNAL_LINK') {
       window.open(item.url, '_blank', 'noopener,noreferrer');
     } else {
