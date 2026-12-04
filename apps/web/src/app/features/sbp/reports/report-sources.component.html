@@ -1,0 +1,112 @@
+<section class="sbp-block sbp-block--card sbp-rpt-sources" data-testid="sbp-rpt-sources">
+  <div class="sbp-section__head">
+    <h2 class="sbp-section__title" data-testid="sbp-rpt-sources-title">
+      {{ 'sbp.reports.ui.src.title' | t }}
+      @if (sources().files) {
+        <span class="sbp-muted">
+          · {{ 'sbp.reports.ui.src.files' | t: { n: sources().files } }} ·
+          {{ 'sbp.reports.ui.src.as_of' | t: { when: (sources().newest | date: 'dd.MM.yyyy HH:mm') ?? '' } }}
+          @if (counted(); as table) {
+            ·
+            <span data-testid="sbp-rpt-sources-rows">{{
+              'sbp.reports.ui.src.in_report' | t: { used: table.usedFileRows, all: table.loadedFileRows }
+            }}</span>
+          }
+        </span>
+      }
+      @if (counted()?.warnings?.length) {
+        <smt-badge smtSize="SM" smtVariant="warning" data-testid="sbp-rpt-sources-warn">{{
+          'sbp.reports.ui.warn_title' | t
+        }}</smt-badge>
+      }
+    </h2>
+    <button
+      smt-button
+      type="button"
+      smtVariant="ghost"
+      smtSize="sm"
+      data-testid="sbp-rpt-sources-toggle"
+      [smtIcon]="open() ? 'expand_less' : 'expand_more'"
+      [attr.aria-expanded]="open()"
+      aria-controls="sbp-rpt-sources-list"
+      (click)="toggle()"
+    >
+      {{ (open() ? 'sbp.reports.ui.src.hide' : 'sbp.reports.ui.src.show') | t }}
+    </button>
+  </div>
+
+  <div id="sbp-rpt-sources-list" [hidden]="!open()">
+    @if (counted()?.warnings; as warnings) {
+      @if (warnings.length) {
+        <smt-alert smtTone="warning" data-testid="sbp-rpt-warnings" [smtTitle]="'sbp.reports.ui.warn_title' | t">
+          <ul class="sbp-rpt-warnings">
+            @for (warning of warnings; track warning) {
+              <li>{{ warning }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+    }
+    @for (source of sources().list; track source.loadId) {
+      <article
+        class="sbp-rpt-src"
+        data-testid="sbp-rpt-src"
+        [class.sbp-rpt-src--warn]="source.rejected > 0"
+        [attr.data-load]="source.loadId"
+      >
+        <header class="sbp-rpt-src__head">
+          <strong data-testid="sbp-rpt-src-file">
+            {{ source.file }} · {{ 'sbp.data.sheet_of' | t: { sheet: source.sheet } }}
+            @if (source.cut) {
+              · {{ 'sbp.reports.ui.src.cut' | t: { cut: source.cut } }}
+            }
+          </strong>
+          @if (source.grey) {
+            <smt-badge smtSize="SM" smtVariant="gray" data-testid="sbp-rpt-src-grey">{{
+              'sbp.reports.ui.src.out' | t
+            }}</smt-badge>
+          }
+          <span class="sbp-muted" data-testid="sbp-rpt-src-hint">{{ hint(source) }}</span>
+        </header>
+        <ul class="sbp-rpt-src__lines">
+          @for (line of source.dims; track line.dim) {
+            <li data-testid="sbp-rpt-src-dim" [attr.data-dim]="line.dim">
+              <span class="sbp-rpt-src__name">{{ line.name }}</span> —
+              @if (line.text) {
+                <span data-testid="sbp-rpt-src-path-text">{{ line.text }}</span>
+              } @else {
+                <span class="sbp-warn-text" data-testid="sbp-rpt-src-key-none">{{
+                  'sbp.reports.ui.src.unset_note' | t
+                }}</span>
+              }
+            </li>
+          }
+          @if (source.period; as period) {
+            <li data-testid="sbp-rpt-src-period">
+              <span class="sbp-rpt-src__name">{{ 'sbp.reports.field.period' | t }}</span> —
+              @for (option of period.options; track option.value) {
+                @if (option.value === period.selected) {
+                  <span data-testid="sbp-rpt-src-period-text">{{ option.text }}</span>
+                }
+              }
+              @if (period.inFile) {
+                <span class="sbp-muted" data-testid="sbp-rpt-src-periods">
+                  · {{ 'sbp.reports.ui.src.in_file' | t: { periods: period.inFile } }}
+                </span>
+              }
+            </li>
+          }
+          @if (source.shadow) {
+            <li class="sbp-warn-text" data-testid="sbp-rpt-src-shadow">{{ source.shadow }}</li>
+          }
+          @for (measure of source.measures; track measure) {
+            <li data-testid="sbp-rpt-src-measure">{{ measure }}</li>
+          }
+          <li class="sbp-muted" data-testid="sbp-rpt-src-total">{{ total(source) }}</li>
+        </ul>
+      </article>
+    } @empty {
+      <p class="sbp-muted">{{ 'sbp.reports.ui.no_loads' | t }}</p>
+    }
+  </div>
+</section>

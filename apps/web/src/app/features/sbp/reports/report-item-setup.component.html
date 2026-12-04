@@ -1,0 +1,227 @@
+<section
+  class="sbp-rpt-setup"
+  data-testid="sbp-rpt-setup"
+  [attr.aria-label]="'sbp.reports.ui.setup_of' | t: { name: view().label }"
+>
+  <div class="sbp-section__head">
+    <h3 class="sbp-section__title" data-testid="sbp-rpt-setup-title">
+      {{ 'sbp.reports.ui.setup_of' | t: { name: view().label } }}
+    </h3>
+    <button
+      smt-button
+      type="button"
+      smtVariant="ghost"
+      smtSize="sm"
+      smtIcon="close"
+      data-testid="sbp-rpt-setup-close"
+      (click)="closed.emit()"
+    >
+      {{ 'common.close' | t }}
+    </button>
+  </div>
+
+  <div class="sbp-rpt-setup__fields">
+    @if (roleOptions().length > 1) {
+      <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.role' | t">
+        <smt-select
+          smtTriggerId="sbp-rpt-setup-role-field"
+          data-testid="sbp-rpt-setup-role"
+          [options]="roleOptions()"
+          [allowClear]="false"
+          [value]="dim()"
+          (valueChange)="onRole($event)"
+        />
+      </smt-control>
+    }
+
+    @switch (kind()) {
+      @case ('axis-level') {
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.sign' | t">
+          <div class="sbp-inline sbp-static" role="group" [attr.aria-label]="'sbp.reports.ui.sign' | t">
+            @for (label of view().labels; track label.value) {
+              <span
+                smt-checkbox
+                data-testid="sbp-rpt-setup-label"
+                [attr.data-label]="label.value"
+                [checked]="chosenLabels().includes(label.value)"
+                (smtCheckedChange)="onLabel(label.value, $event)"
+                >{{ label.text }}</span
+              >
+            }
+          </div>
+        </smt-control>
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.order' | t">
+          <smt-select
+            smtTriggerId="sbp-rpt-setup-sort-field"
+            data-testid="sbp-rpt-setup-sort"
+            [options]="sortOptions()"
+            [allowClear]="false"
+            [value]="level().sort === 'code' ? 'code' : 'name'"
+            (valueChange)="onSort($event)"
+          />
+        </smt-control>
+        <smt-control
+          class="sbp-rpt-setup__field"
+          [smtLabel]="'sbp.reports.ui.same_signs' | t"
+          [smtHint]="'sbp.reports.ui.merge_hint' | t"
+        >
+          <span
+            class="sbp-static"
+            smt-checkbox
+            data-testid="sbp-rpt-setup-merged"
+            [checked]="!!level().byLabel"
+            (smtCheckedChange)="onMerged($event)"
+            >{{ 'sbp.reports.ui.merge' | t }}</span
+          >
+        </smt-control>
+      }
+      @case ('filter-level') {
+        <smt-control
+          class="sbp-rpt-setup__field sbp-rpt-setup__field--wide"
+          [smtLabel]="'sbp.reports.ui.keep_only' | t"
+        >
+          <smt-multi-select
+            data-testid="sbp-rpt-setup-codes"
+            [options]="codeOptions()"
+            [knownOptions]="codeOptions()"
+            [placeholder]="'sbp.reports.hint.all' | t"
+            [value]="chosenCodes()"
+            (valueChange)="onCodes($event)"
+          />
+        </smt-control>
+        <button
+          smt-button
+          type="button"
+          smtVariant="ghost"
+          smtSize="sm"
+          data-testid="sbp-rpt-setup-codes-all"
+          [disabled]="!chosenCodes().length"
+          (click)="onCodes([])"
+        >
+          {{ 'sbp.reports.ui.keep_all' | t }}
+        </button>
+        @if (view().codesCut) {
+          <p class="sbp-muted">{{ 'sbp.reports.ui.codes_cut' | t }}</p>
+        }
+      }
+      @case ('filter-period') {
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.from' | t">
+          <smt-input
+            smtTestId="sbp-rpt-setup-from"
+            smtFieldId="sbp-rpt-setup-from-field"
+            placeholder="2026-01"
+            [maxLength]="7"
+            [value]="filter()?.from ?? ''"
+            (valueChange)="onRange($event, filter()?.to)"
+          />
+        </smt-control>
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.to_month' | t">
+          <smt-input
+            smtTestId="sbp-rpt-setup-to"
+            smtFieldId="sbp-rpt-setup-to-field"
+            placeholder="2026-06"
+            [maxLength]="7"
+            [value]="filter()?.to ?? ''"
+            (valueChange)="onRange(filter()?.from, $event)"
+          />
+        </smt-control>
+      }
+      @case ('axis-period') {
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.step' | t">
+          <smt-select
+            smtTriggerId="sbp-rpt-setup-kind-field"
+            data-testid="sbp-rpt-setup-kind"
+            [options]="kindOptions()"
+            [allowClear]="false"
+            [value]="spec().periodKind"
+            (valueChange)="onKind($event)"
+          />
+        </smt-control>
+      }
+      @case ('measure') {
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.how' | t">
+          <smt-select
+            smtTriggerId="sbp-rpt-setup-agg-field"
+            data-testid="sbp-rpt-setup-agg"
+            [options]="aggOptions()"
+            [allowClear]="false"
+            [value]="value()?.agg ?? 'sum'"
+            (valueChange)="onAgg($event)"
+          />
+        </smt-control>
+        @if (!view().id) {
+          <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.show' | t">
+            <smt-select
+              smtTriggerId="sbp-rpt-setup-div-field"
+              data-testid="sbp-rpt-setup-div"
+              [options]="unitOptions()"
+              [allowClear]="false"
+              [value]="value()?.div ?? 1"
+              (valueChange)="onDiv($event)"
+            />
+          </smt-control>
+        }
+        <smt-control
+          class="sbp-rpt-setup__field sbp-rpt-setup__field--wide"
+          [smtLabel]="'sbp.reports.ui.from_where' | t"
+        >
+          <ul class="sbp-rpt-setup__files" data-testid="sbp-rpt-setup-files">
+            @for (file of view().files; track file) {
+              <li class="sbp-muted">{{ file }}</li>
+            } @empty {
+              <li class="sbp-muted">{{ 'sbp.reports.ui.no_such_column' | t }}</li>
+            }
+          </ul>
+        </smt-control>
+      }
+      @case ('count') {
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.count.title' | t">
+          <smt-select
+            smtTriggerId="sbp-rpt-setup-count-field"
+            data-testid="sbp-rpt-setup-count"
+            [options]="countOptions()"
+            [allowClear]="false"
+            [value]="value()?.agg ?? 'uniq'"
+            (valueChange)="onAgg($event)"
+          />
+        </smt-control>
+      }
+      @case ('ratio') {
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.ratio_top' | t">
+          <smt-select
+            smtTriggerId="sbp-rpt-setup-a-field"
+            data-testid="sbp-rpt-setup-a"
+            [options]="partOptions()"
+            [allowClear]="false"
+            [value]="value()?.a ?? null"
+            (valueChange)="onRatio({ a: $event })"
+          />
+        </smt-control>
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.ratio_bottom' | t">
+          <smt-select
+            smtTriggerId="sbp-rpt-setup-b-field"
+            data-testid="sbp-rpt-setup-b"
+            [options]="partOptions()"
+            [allowClear]="false"
+            [value]="value()?.b ?? null"
+            (valueChange)="onRatio({ b: $event })"
+          />
+        </smt-control>
+        <smt-control class="sbp-rpt-setup__field" [smtLabel]="'sbp.reports.ui.ratio_show' | t">
+          <span
+            class="sbp-static"
+            smt-checkbox
+            data-testid="sbp-rpt-setup-pct"
+            [checked]="!!value()?.pct"
+            (smtCheckedChange)="onRatio({ pct: $event })"
+            >{{ 'sbp.reports.ui.ratio_pct' | t }}</span
+          >
+        </smt-control>
+      }
+    }
+  </div>
+
+  @if (view().noPath.length && view().roles.length > 1) {
+    <smt-alert smtTone="warning" data-testid="sbp-rpt-setup-no-path">{{ noPathText() }}</smt-alert>
+  }
+</section>

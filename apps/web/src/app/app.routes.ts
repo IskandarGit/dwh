@@ -1,9 +1,10 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
-import { permissionGuard } from './core/services/permission.service';
+import { homeGuard, permissionGuard } from './core/services/permission.service';
 import { projectRecordMatcher, taskRecordMatcher } from './core/services/search-target';
 import { recordNavigationGuard } from './core/guards/record-navigation.guard';
 import { uplFormatMatcher, uplSourceMatcher } from './features/upl/upl-routes';
+import { SBP_ROUTES } from './features/sbp/sbp.routes';
 
 import { moduleActiveGuard } from './core/guards/module-active.guard';
 import { entityGuard } from './shared/entity/page/entity.guard';
@@ -28,6 +29,7 @@ export const routes: Routes = [
         redirectTo: 'tasks',
         pathMatch: 'full',
       },
+      ...SBP_ROUTES,
       {
         matcher: projectRecordMatcher,
         canActivate: [moduleActiveGuard('tasks')],
@@ -36,7 +38,7 @@ export const routes: Routes = [
       },
       {
         matcher: taskRecordMatcher,
-        canActivate: [moduleActiveGuard('tasks')],
+        canActivate: [moduleActiveGuard('tasks'), homeGuard],
         canDeactivate: [recordNavigationGuard],
         loadComponent: () => import('./features/tasks/tasks.component').then((m) => m.TasksComponent),
       },

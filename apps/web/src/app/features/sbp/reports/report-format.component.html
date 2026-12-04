@@ -1,0 +1,291 @@
+<aside
+  class="sbp-block sbp-block--card sbp-fmt"
+  data-testid="sbp-fmt-panel"
+  [attr.aria-label]="'sbp.reports.format.button' | t"
+>
+  <div class="sbp-fmt__head">
+    <h2 class="sbp-section__title">{{ 'sbp.reports.format.button' | t }}</h2>
+    <button
+      smt-button
+      type="button"
+      smtVariant="ghost"
+      smtSize="sm"
+      smtIcon="close"
+      data-testid="sbp-fmt-close"
+      [attr.aria-label]="'common.close' | t"
+      [attr.title]="'common.close' | t"
+      (click)="closed.emit()"
+    ></button>
+  </div>
+
+  <section class="sbp-fmt__sec" data-testid="sbp-fmt-scope">
+    <h3 class="sbp-fmt__title" id="sbp-fmt-scope-title">{{ 'sbp.reports.format.scope.title' | t }}</h3>
+    <smt-radio-group
+      smtAppearance="cards"
+      smtFieldId="sbp-fmt-scope-field"
+      [smtAriaLabel]="'sbp.reports.format.scope.title' | t"
+      [options]="scopes()"
+      [value]="scope()"
+      (valueChange)="onScope($event)"
+    />
+  </section>
+
+  <section class="sbp-fmt__sec" data-testid="sbp-fmt-part">
+    <h3 class="sbp-fmt__title">{{ 'sbp.reports.format.part.title' | t }}</h3>
+    @if (target(); as picked) {
+      <smt-radio-group
+        smtFieldId="sbp-fmt-target-field"
+        data-testid="sbp-fmt-targets"
+        [smtAriaLabel]="'sbp.reports.format.part.title' | t"
+        [options]="parts()"
+        [value]="targetAt()"
+        (valueChange)="onTarget($event)"
+      />
+      @if (picked.type !== 'labelcol') {
+        <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.fill' | t">
+          <app-sbp-format-color
+            testId="sbp-fmt-fill"
+            [label]="'sbp.reports.format.fill' | t"
+            [noneLabel]="'sbp.reports.format.no_fill' | t"
+            [colors]="fills"
+            [value]="paint().fill ?? null"
+            (picked)="onFill($event)"
+          />
+        </smt-control>
+        <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.color' | t">
+          <app-sbp-format-color
+            testId="sbp-fmt-color"
+            [label]="'sbp.reports.format.color' | t"
+            [noneLabel]="'sbp.reports.format.as_all' | t"
+            [colors]="inks"
+            [value]="paint().color ?? null"
+            (picked)="onColor($event)"
+          />
+        </smt-control>
+        <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.face' | t">
+          <div class="sbp-inline" role="group" [attr.aria-label]="'sbp.reports.format.face' | t">
+            <button
+              smt-button
+              type="button"
+              smtSize="sm"
+              smtIcon="format_bold"
+              data-testid="sbp-fmt-bold"
+              [smtVariant]="paint().bold ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="!!paint().bold"
+              [attr.aria-label]="'sbp.reports.format.bold' | t"
+              [attr.title]="'sbp.reports.format.bold' | t"
+              (click)="toggle('bold')"
+            ></button>
+            <button
+              smt-button
+              type="button"
+              smtSize="sm"
+              smtIcon="format_italic"
+              data-testid="sbp-fmt-italic"
+              [smtVariant]="paint().italic ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="!!paint().italic"
+              [attr.aria-label]="'sbp.reports.format.italic' | t"
+              [attr.title]="'sbp.reports.format.italic' | t"
+              (click)="toggle('italic')"
+            ></button>
+          </div>
+        </smt-control>
+      }
+      @if (picked.type === 'measure' || picked.type === 'labelcol') {
+        @if (width(); as wide) {
+          <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.width' | t">
+            <app-sbp-format-slider
+              testId="sbp-fmt-width"
+              [label]="'sbp.reports.format.width' | t"
+              [min]="limits.width[0]"
+              [max]="limits.width[1]"
+              [step]="2"
+              [value]="wide"
+              (changed)="onWidth($event)"
+            />
+          </smt-control>
+          <button
+            smt-button
+            type="button"
+            smtVariant="secondary"
+            smtSize="sm"
+            data-testid="sbp-fmt-auto-width"
+            [disabled]="!paint().width"
+            (click)="propDropped.emit('width')"
+          >
+            {{ 'sbp.reports.format.auto_width' | t }}
+          </button>
+        }
+      }
+      @if (picked.type === 'measure' || picked.type === 'kind') {
+        <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.decimals' | t">
+          <smt-select
+            smtTriggerId="sbp-fmt-part-dec-field"
+            data-testid="sbp-fmt-part-dec"
+            [options]="partDecimalOptions()"
+            [allowClear]="false"
+            [value]="partDecimals()"
+            (valueChange)="onPartDecimals($event)"
+          />
+        </smt-control>
+      }
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtSize="sm"
+        smtIcon="undo"
+        data-testid="sbp-fmt-reset-part"
+        (click)="partReset.emit()"
+      >
+        {{ 'sbp.reports.format.reset_part' | t }}
+      </button>
+    } @else {
+      <p class="sbp-muted sbp-fmt__none" data-testid="sbp-fmt-none">{{ 'sbp.reports.format.part.none' | t }}</p>
+    }
+  </section>
+
+  <section class="sbp-fmt__sec" data-testid="sbp-fmt-all">
+    <h3 class="sbp-fmt__title">{{ 'sbp.reports.format.all.title' | t }}</h3>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.font' | t">
+      <smt-select
+        smtTriggerId="sbp-fmt-font-field"
+        data-testid="sbp-fmt-font"
+        [options]="fonts()"
+        [allowClear]="false"
+        [value]="format().font ?? 'std'"
+        (valueChange)="onScalar('font', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.size' | t">
+      <app-sbp-format-slider
+        testId="sbp-fmt-size"
+        [label]="'sbp.reports.format.size' | t"
+        [min]="limits.size[0]"
+        [max]="limits.size[1]"
+        [value]="format().size ?? 13"
+        (changed)="onScalar('size', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.row_height' | t">
+      <app-sbp-format-slider
+        testId="sbp-fmt-row-height"
+        [label]="'sbp.reports.format.row_height' | t"
+        [min]="limits.rowH[0]"
+        [max]="limits.rowH[1]"
+        [value]="format().rowH ?? 30"
+        (changed)="onScalar('rowH', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.lines' | t">
+      <smt-select
+        smtTriggerId="sbp-fmt-grid-field"
+        data-testid="sbp-fmt-grid"
+        [options]="grids()"
+        [allowClear]="false"
+        [value]="format().grid ?? 'rows'"
+        (valueChange)="onScalar('grid', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.align' | t">
+      <smt-select
+        smtTriggerId="sbp-fmt-align-field"
+        data-testid="sbp-fmt-align"
+        [options]="aligns()"
+        [allowClear]="false"
+        [value]="format().align ?? 'right'"
+        (valueChange)="onScalar('align', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.decimals' | t">
+      <smt-select
+        smtTriggerId="sbp-fmt-dec-field"
+        data-testid="sbp-fmt-dec"
+        [options]="decimals()"
+        [allowClear]="false"
+        [value]="format().dec ?? 'auto'"
+        (valueChange)="onScalar('dec', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.repeat' | t">
+      <smt-select
+        smtTriggerId="sbp-fmt-repeat-field"
+        data-testid="sbp-fmt-repeat"
+        [options]="repeats()"
+        [allowClear]="false"
+        [value]="format().repeat ? '1' : '0'"
+        (valueChange)="onSwitch('repeat', $event)"
+      />
+    </smt-control>
+    <smt-control class="sbp-fmt__row" [smtLabel]="'sbp.reports.format.long' | t">
+      <smt-select
+        smtTriggerId="sbp-fmt-long-field"
+        data-testid="sbp-fmt-long"
+        [options]="longs()"
+        [allowClear]="false"
+        [value]="format().wrapLabels ? '1' : '0'"
+        (valueChange)="onSwitch('wrapLabels', $event)"
+      />
+    </smt-control>
+  </section>
+
+  <section class="sbp-fmt__sec" data-testid="sbp-fmt-org">
+    <h3 class="sbp-fmt__title">{{ 'sbp.reports.format.org.title' | t }}</h3>
+    @if (canOrg()) {
+      <p class="sbp-muted sbp-fmt__hint">{{ 'sbp.reports.format.org.hint' | t }}</p>
+      <smt-control
+        class="sbp-fmt__row"
+        [smtLabel]="'sbp.reports.format.org.name' | t"
+        [smtError]="nameError()"
+        [smtHint]="changed() ? ('sbp.reports.format.changed' | t) : ''"
+      >
+        <smt-input
+          smtTestId="sbp-fmt-name"
+          [maxLength]="nameMax"
+          [disabled]="saving()"
+          [value]="name()"
+          (valueChange)="setName($event)"
+          (keydown.enter)="save()"
+        />
+      </smt-control>
+      <button
+        smt-button
+        type="button"
+        smtVariant="primary"
+        smtSize="sm"
+        smtIcon="save"
+        data-testid="sbp-fmt-save"
+        [smtLoading]="saving()"
+        (click)="save()"
+      >
+        {{ 'sbp.reports.format.org.save' | t }}
+      </button>
+    } @else {
+      <p class="sbp-muted sbp-fmt__hint">{{ 'sbp.reports.format.scope.org_denied' | t }}</p>
+    }
+    <p class="sbp-fmt__own" data-testid="sbp-fmt-own">
+      <span class="sbp-muted">{{ 'sbp.reports.format.own_count' | t: { n: own() } }}</span>
+      @if (own() && canRep()) {
+        <button
+          smt-button
+          type="button"
+          smtVariant="ghost"
+          smtSize="sm"
+          data-testid="sbp-fmt-own-clear"
+          (click)="ownCleared.emit()"
+        >
+          {{ 'sbp.reports.format.own_clear' | t }}
+        </button>
+      }
+    </p>
+    @if (own() && canRep()) {
+      <p class="sbp-muted sbp-fmt__hint">{{ 'sbp.reports.format.own_hint' | t }}</p>
+    }
+    @if (message()) {
+      <smt-alert smtTone="success" data-testid="sbp-fmt-message">{{ message() }}</smt-alert>
+    }
+    @if (error()) {
+      <smt-alert smtTone="danger" data-testid="sbp-fmt-error">{{ error() }}</smt-alert>
+    }
+  </section>
+</aside>

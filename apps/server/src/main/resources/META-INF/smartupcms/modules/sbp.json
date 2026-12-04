@@ -1,0 +1,11 @@
+{
+  "code": "sbp",
+  "version": "${project.version}",
+  "minPlatform": "${platform-api.version}",
+  "dependencies": [
+    {
+      "code": "iam",
+      "version": "${project.version}"
+    }
+  ]
+}

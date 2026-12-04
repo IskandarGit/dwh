@@ -1,0 +1,254 @@
+@if (errors().length) {
+  <smt-alert smtTone="danger" data-testid="sbp-cols-errors">
+    <ul class="sbp-alert-list">
+      @for (line of errors(); track line) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  </smt-alert>
+}
+@if (busy() && !view()) {
+  <p class="sbp-muted" role="status" data-testid="sbp-cols-reading">{{ 'sbp.cols.reading' | t }}</p>
+}
+
+@if (view(); as sheet) {
+  @for (conflict of sheet.conflicts; track conflict.letters.join()) {
+    <smt-alert smtTone="warning" data-testid="sbp-cols-conflict">
+      <div class="sbp-row">
+        <span>
+          {{ 'sbp.cols.conflict' | t: { cols: conflict.letters.join(', '), books: bookNames(conflict.books) } }}
+        </span>
+        @if (conflict.letters[conflict.letters.length - 1]; as last) {
+          <button
+            smt-button
+            type="button"
+            smtVariant="secondary"
+            smtSize="sm"
+            data-testid="sbp-cols-conflict-open"
+            (click)="openSetup(last)"
+          >
+            {{ 'sbp.cols.setup.open' | t: { col: last } }}
+          </button>
+        }
+      </div>
+    </smt-alert>
+  }
+
+  <div class="sbp-cols-card">
+    <ui-local-table
+      class="sbp-cols-card__table"
+      data-testid="sbp-cols-table"
+      [rows]="shown()"
+      [config]="tableConfig()"
+    />
+
+    <div class="sbp-cols-card__foot" data-testid="sbp-cols-foot">
+      @if (marked().size === 0) {
+        <div class="sbp-inline" data-testid="sbp-cols-counts">
+          @if (counts().link) {
+            <smt-tag smtTone="primary" [label]="'sbp.cols.count.link' | t: { n: counts().link }" />
+          }
+          @if (counts().num) {
+            <smt-tag [label]="'sbp.cols.count.num' | t: { n: counts().num }" />
+          }
+          @if (counts().date) {
+            <smt-tag [label]="'sbp.cols.count.date' | t: { n: counts().date }" />
+          }
+          @if (counts().text) {
+            <smt-tag [label]="'sbp.cols.count.text' | t: { n: counts().text }" />
+          }
+          @if (counts().calc) {
+            <smt-tag [label]="'sbp.cols.count.calc' | t: { n: counts().calc }" />
+          }
+          @if (counts().skip) {
+            <smt-tag [label]="'sbp.cols.count.skip' | t: { n: counts().skip }" />
+          }
+        </div>
+        @if (counts().skip) {
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            smtSize="sm"
+            data-testid="sbp-cols-fold"
+            [smtIcon]="foldSkipped() ? 'unfold_more' : 'unfold_less'"
+            [smtTooltip]="(foldSkipped() ? 'sbp.cols.unfold' : 'sbp.cols.fold') | t: { n: counts().skip }"
+            (click)="toggleFold()"
+          >
+            {{ (foldSkipped() ? 'sbp.cols.unfold_short' : 'sbp.cols.fold_short') | t }}
+          </button>
+        }
+        <span class="sbp-spacer"></span>
+        @if (sheet.changed) {
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            smtSize="sm"
+            smtIconOnly
+            smtIcon="restart_alt"
+            data-testid="sbp-cols-reset"
+            [attr.aria-label]="'sbp.cols.reset' | t"
+            [smtTooltip]="'sbp.cols.reset' | t"
+            [disabled]="busy()"
+            (click)="reset()"
+          ></button>
+        }
+        <span class="sbp-muted sbp-nowrap" data-testid="sbp-cols-rows" [attr.title]="'sbp.cols.rows_hint' | t">
+          {{ 'sbp.cols.rows_short' | t: { rows: sheet.dataRows, totals: sheet.totals.length } }}
+        </span>
+      } @else {
+        <div class="sbp-cols-card__bulk" data-testid="sbp-cols-bulk">
+          <strong class="sbp-nowrap">{{ 'sbp.cols.bulk.chosen' | t: { n: marked().size } }}</strong>
+          <span class="sbp-muted sbp-ellipsis sbp-grow">({{ markedLetters() }})</span>
+          <smt-select
+            class="sbp-select"
+            data-testid="sbp-cols-bulk-choice"
+            [ariaLabel]="'sbp.cols.th.what' | t"
+            [placeholder]="'sbp.cols.bulk.pick' | t"
+            [emptyLabel]="'sbp.cols.bulk.pick' | t"
+            [options]="plainOptions()"
+            [value]="bulkChoice() || null"
+            (valueChange)="bulkChoice.set($event ?? '')"
+          ></smt-select>
+          <button
+            smt-button
+            type="button"
+            smtVariant="primary"
+            smtSize="sm"
+            data-testid="sbp-cols-bulk-apply"
+            [disabled]="busy() || !bulkChoice()"
+            (click)="applyBulk()"
+          >
+            {{ 'sbp.cols.bulk.apply' | t }}
+          </button>
+          <button
+            smt-button
+            type="button"
+            smtVariant="secondary"
+            smtSize="sm"
+            data-testid="sbp-cols-bulk-others"
+            [disabled]="busy()"
+            (click)="skipOthers()"
+          >
+            {{ 'sbp.cols.bulk.others' | t }}
+          </button>
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            smtSize="sm"
+            smtIconOnly
+            smtIcon="close"
+            data-testid="sbp-cols-bulk-clear"
+            [attr.aria-label]="'sbp.cols.bulk.clear' | t"
+            [smtTooltip]="'sbp.cols.bulk.clear' | t"
+            (click)="clearMarks()"
+          ></button>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<ng-template #markHead>
+  <span [attr.title]="'sbp.cols.bulk.hint' | t">
+    <span
+      smt-checkbox
+      smtHideLabel
+      data-testid="sbp-cols-mark-all"
+      [smtAriaLabel]="'sbp.cols.mark_all' | t"
+      [checked]="allMarked()"
+      (smtCheckedChange)="toggleAll($event)"
+    ></span>
+  </span>
+</ng-template>
+<ng-template #markCell let-column>
+  <span data-testid="sbp-cols-row" [attr.data-letters]="column.letters" [attr.data-hidden]="column.hidden">
+    <span
+      smt-checkbox
+      data-testid="sbp-cols-mark"
+      [smtAriaLabel]="'sbp.cols.mark' | t: { col: column.letters }"
+      [checked]="marked().has(column.letters)"
+      (smtCheckedChange)="toggleMark(column, $event)"
+      >{{ column.letters }}</span
+    >
+  </span>
+</ng-template>
+<ng-template #nameCell let-column>
+  <span
+    class="sbp-ellipsis"
+    data-testid="sbp-cols-name-text"
+    [class.sbp-cols__off]="column.hidden"
+    [attr.title]="
+      column.name !== column.fileName ? ('sbp.cols.setup.in_file' | t: { name: column.fileName }) : column.name
+    "
+  >
+    @if (column.junk && column.name === column.fileName) {
+      <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
+    } @else {
+      {{ column.name }}
+    }
+    @if (column.name !== column.fileName) {
+      <span class="material-symbols-outlined sbp-cols__edited" aria-hidden="true">edit</span>
+    }
+  </span>
+</ng-template>
+<ng-template #whatCell let-column>
+  <span
+    class="sbp-what"
+    data-testid="sbp-cols-what-text"
+    [class.sbp-what--link]="link(column)"
+    [class.sbp-cols__off]="column.hidden"
+    [attr.title]="whatText(column)"
+  >
+    <span class="material-symbols-outlined sbp-what__icon" aria-hidden="true">{{ icon(column) }}</span>
+    <span class="sbp-ellipsis">{{ whatText(column) }}</span>
+  </span>
+</ng-template>
+<ng-template #settingsCell let-column>
+  <span class="sbp-what" data-testid="sbp-cols-settings" [class.sbp-cols__off]="column.hidden">
+    @if (conflicting(column)) {
+      <span [attr.title]="'sbp.cols.detail.same_role_hint' | t">
+        <smt-tag smtTone="danger" data-testid="sbp-cols-same-role" [label]="'sbp.cols.detail.same_role' | t" />
+      </span>
+    }
+    @if (emptyCells(column); as empty) {
+      <span [attr.title]="(column.req !== false ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty') | t">
+        <smt-tag smtTone="warning" data-testid="sbp-cols-empty" [label]="'sbp.cols.empty.count' | t: { n: empty }" />
+      </span>
+    }
+    @if (noteText(column); as note) {
+      <span class="sbp-what sbp-muted" data-testid="sbp-cols-note" [attr.title]="note">
+        <span class="material-symbols-outlined sbp-what__icon" aria-hidden="true">info</span>
+        <span class="sbp-nowrap">{{ 'sbp.cols.detail.note' | t }}</span>
+      </span>
+    }
+    <span class="sbp-ellipsis" [attr.title]="settingsText(column)">{{ settingsText(column) }}</span>
+  </span>
+</ng-template>
+<ng-template #examplesCell let-column>
+  <span
+    class="sbp-ellipsis sbp-muted"
+    data-testid="sbp-cols-examples"
+    [class.sbp-cols__off]="column.hidden"
+    [attr.title]="examples(column)"
+  >
+    {{ examples(column) }}
+  </span>
+</ng-template>
+<ng-template #setupCell let-column>
+  <button
+    smt-button
+    type="button"
+    smtVariant="ghost"
+    smtSize="sm"
+    smtIconOnly
+    smtIcon="tune"
+    class="sbp-cols__setup"
+    data-testid="sbp-cols-setup"
+    [attr.aria-label]="'sbp.cols.setup.open' | t: { col: column.letters }"
+    [attr.title]="'sbp.cols.setup.open' | t: { col: column.letters }"
+    (click)="openSetup(column.letters)"
+  ></button>
+</ng-template>

@@ -1,0 +1,30 @@
+@if (check(); as view) {
+  <ui-local-table data-testid="sbp-check-rejected" [rows]="view.rejected" [config]="config()" />
+  @if (view.rejected.length < view.rejectedCount) {
+    <div class="sbp-row sbp-muted">
+      {{ 'sbp.check.rejected.first' | t: { n: view.rejected.length } }}
+      <button
+        smt-button
+        type="button"
+        smtVariant="ghost"
+        smtSize="sm"
+        smtIcon="expand_more"
+        data-testid="sbp-check-show-all"
+        [disabled]="disabled()"
+        (click)="showAll.emit()"
+      >
+        {{ 'sbp.check.rejected.show_all' | t: { n: view.rejectedCount } }}
+      </button>
+    </div>
+  }
+}
+
+<ng-template #rowCell let-row>
+  <span data-testid="sbp-check-rejected-row">{{ row.rowNo }}</span>
+</ng-template>
+<ng-template #keysCell let-row>
+  <span class="sbp-muted">{{ keysText(row.keys) }}</span>
+</ng-template>
+<ng-template #whyCell let-row>
+  <span class="sbp-wrap">{{ row.text }}</span>
+</ng-template>

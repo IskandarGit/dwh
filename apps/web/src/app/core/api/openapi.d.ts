@@ -97,7 +97,7 @@ export interface paths {
          * Create an announcement
          * @description Adds an announcement.
          */
-        post: operations["create_5"];
+        post: operations["create_8"];
         delete?: never;
         options?: never;
         head?: never;
@@ -156,7 +156,7 @@ export interface paths {
          * Update an announcement
          * @description Replaces an announcement.
          */
-        put: operations["update_4"];
+        put: operations["update_6"];
         post?: never;
         delete?: never;
         options?: never;
@@ -177,7 +177,7 @@ export interface paths {
          * Archive an announcement
          * @description Archives an announcement.
          */
-        post: operations["archive"];
+        post: operations["archive_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -639,13 +639,13 @@ export interface paths {
          * List accessible dashboards
          * @description Returns owned and active-role-shared dashboard summaries. The default limit is 20 and maximum 100; all access is checked for the current reader.
          */
-        get: operations["list_4"];
+        get: operations["list_8"];
         put?: never;
         /**
          * Create a named dashboard
          * @description Creates an owned dashboard containing up to 12 distinct accessible saved reports. Names are unique per owner; each owner may create at most 20 dashboards. Returns Location and ETag.
          */
-        post: operations["create_4"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -663,18 +663,18 @@ export interface paths {
          * Read a named dashboard
          * @description Reads the current persisted layout and revalidates every source for the reader. An unavailable widget retains only its identifier and width; no source name, fields or definition are disclosed.
          */
-        get: operations["get_2"];
+        get: operations["get_3"];
         /**
          * Update a named dashboard
          * @description Only the owner may replace a layout with its current If-Match revision. A retained unavailable slot preserves its stored period binding without exposing it; missing revision returns 428 and stale revision 409.
          */
-        put: operations["update_3"];
+        put: operations["update_5"];
         post?: never;
         /**
          * Delete a named dashboard
          * @description Only the owner may delete the layout with its current If-Match revision. Referenced reports remain intact. Missing revision returns 428 and stale revision 409.
          */
-        delete: operations["delete_1"];
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -691,12 +691,12 @@ export interface paths {
          * Read dashboard sharing
          * @description Only the owner with settings-update permission reads the explicit role policy. ETag identifies the dashboard revision, shared with layout changes.
          */
-        get: operations["sharing_1"];
+        get: operations["sharing_2"];
         /**
          * Replace dashboard sharing
          * @description The owner with settings-update permission assigns up to 20 active roles. If-Match checks the layout revision; policy and incremented revision are committed atomically.
          */
-        put: operations["share_1"];
+        put: operations["share_2"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2055,7 +2055,7 @@ export interface paths {
          * Get a form description
          * @description The fields, layout and rules of an entity form, built from its declaration; the entity's own right is checked.
          */
-        get: operations["get_6"];
+        get: operations["get_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2075,12 +2075,12 @@ export interface paths {
          * Read the shared form layout draft
          * @description Returns the saved draft, or null when none exists, with current authorized form metadata. A saved draft is revalidated against visible fields and its revision is returned as ETag.
          */
-        get: operations["get_1"];
+        get: operations["get_2"];
         /**
          * Save a shared form layout draft
          * @description Replaces the shared declaration only when If-Match names its current revision. Both the stored and submitted layouts must remain visible and valid. Returns the new ETag; missing If-Match causes 428 and a stale revision causes 409.
          */
-        put: operations["update_2"];
+        put: operations["update_4"];
         /**
          * Create a shared form layout draft
          * @description Validates the declaration against current authorized metadata and creates one shared draft for the prototype form. Returns its Location and ETag; an existing draft causes 409.
@@ -2209,7 +2209,7 @@ export interface paths {
          * Validate a form layout preview
          * @description Validates a presentation-only declaration against current authorized metadata, without persistence or publication.
          */
-        post: operations["preview_1"];
+        post: operations["preview_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2411,13 +2411,13 @@ export interface paths {
          * List org units
          * @description The organisation structure as a flat list of units.
          */
-        get: operations["list_3"];
+        get: operations["list_7"];
         put?: never;
         /**
          * Create an org unit
          * @description Adds a unit to the organisation structure.
          */
-        post: operations["create_3"];
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2530,14 +2530,14 @@ export interface paths {
          * Delete an org unit
          * @description Removes a unit of the organisation structure.
          */
-        delete: operations["delete_2"];
+        delete: operations["delete_4"];
         options?: never;
         head?: never;
         /**
          * Update an org unit
          * @description Changes the name, parent or state of a unit; names the revision it was read at.
          */
-        patch: operations["update_5"];
+        patch: operations["update_7"];
         trace?: never;
     };
     "/api/v1/iam/profile/channels": {
@@ -2983,13 +2983,13 @@ export interface paths {
          * List saved views
          * @description The owner's saved views of a list: table views by default, or requested reports and widgets. Stored report state is revalidated for the current viewer before it is returned.
          */
-        get: operations["list_2"];
+        get: operations["list_6"];
         put?: never;
         /**
          * Save a view
          * @description Saves a named view after validating its state and current field access. Returns Location and ETag.
          */
-        post: operations["create_2"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3008,13 +3008,13 @@ export interface paths {
          * Update a saved view
          * @description Only the owner replaces a saved view with its current If-Match revision. Missing revision returns 428 and stale revision 409; the answer carries the new ETag.
          */
-        put: operations["update_1"];
+        put: operations["update_3"];
         post?: never;
         /**
          * Delete a saved view
          * @description Only the owner removes a saved view with its current If-Match revision. Missing revision returns 428 and stale revision 409. Dashboard references become unavailable placeholders.
          */
-        delete: operations["delete"];
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3031,12 +3031,12 @@ export interface paths {
          * Read a report sharing policy
          * @description Only the owner with settings-update permission reads the assigned role identifiers. Table views cannot be shared. ETag identifies the current view revision.
          */
-        get: operations["sharing"];
+        get: operations["sharing_1"];
         /**
          * Replace a report sharing policy
          * @description The owner assigns up to 20 distinct active roles with If-Match. The view revision and policy change atomically; an empty role list revokes sharing. Missing revision returns 428 and stale revision 409.
          */
-        put: operations["share"];
+        put: operations["share_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3375,7 +3375,7 @@ export interface paths {
          * Get a list description
          * @description The fields, filters, sorts and defaults of a registry list, including custom fields; the list's own right is checked.
          */
-        get: operations["get_5"];
+        get: operations["get_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3603,7 +3603,7 @@ export interface paths {
          * List accessible report definitions
          * @description Returns owned and role-shared reports with current visible fields: the reports catalog. Narrowed by list, a part of the name (any case), ownership (mine or shared) and kind. The default limit is 20, maximum 100. An incomplete or empty page can still have a next cursor when inaccessible definitions are omitted.
          */
-        get: operations["list_7"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3643,7 +3643,7 @@ export interface paths {
          * List my widgets
          * @description The viewer's widgets for the dashboard, at most 12, over the entities the viewer may see.
          */
-        get: operations["list_6"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3665,6 +3665,790 @@ export interface paths {
          */
         get: operations["exportTasks"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List data loads
+         * @description The loads of data files, the newest first, a page at a time. A loaded one comes with the counts of its rows — read, loaded, not loaded — as they stand against the reference books now, with what the whole file belongs to and with where its period comes from.
+         */
+        get: operations["list_5"];
+        put?: never;
+        /**
+         * Bring a data file
+         * @description Takes an xlsx file and starts a load with it. The file is kept as it came. The first sheet is chosen at once when it holds anything, and its header is looked for. The file may be brought for a loaded load: to take its place (that load is removed once the new rows are in) or as its new period (that load stays); either way the new load is of the same form and takes over what the whole file belongs to and the source of the period.
+         */
+        post: operations["create_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a data load
+         * @description The load with the sheets of its file and, when a sheet is chosen, the top of the sheet, the place of the header and the columns by it.
+         */
+        get: operations["get_7"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a data load
+         * @description Removes a load with its rows and, while it is a draft, its file.
+         */
+        delete: operations["delete_6"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the card of a loaded data load
+         * @description What a loaded load holds: its header, its columns, what the whole file belongs to, and the rows of the reference books that fit it by the name of the file, of the sheet, by the header and the cells above it.
+         */
+        get: operations["card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check the rows of a data load
+         * @description How many rows are read, how many are loaded and which are not, each with its reason: a code that is not in its reference book, an empty code, a text in place of a number or a date, no date of the period. With it come the values to add to the books, the sums against the total of the file and the ways to tell the period. The answer is worked out anew every time.
+         */
+        get: operations["check_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the columns of a data load
+         * @description What every column of the chosen sheet holds: as a person left it, or as the program guesses by the header, the values and the reference books. With it come the rows of totals and the cuts of the sheet, which are not loaded, and the books a column may point at.
+         */
+        get: operations["columns"];
+        /**
+         * Change the columns of a data load
+         * @description Applies what a person changed in the columns and the chosen cut, and keeps the result. A link that turns to another book gets its settings anew by the values of the file.
+         */
+        put: operations["changeColumns"];
+        post?: never;
+        /**
+         * Reset the columns of a data load
+         * @description Forgets what a person changed in the columns: back to the guess of the program.
+         */
+        delete: operations["resetColumns"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/header": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the header of a data load
+         * @description Sets where the header of the chosen sheet is: its first cell and its last row. The rows above and the columns to the left do not go into the load.
+         */
+        put: operations["setHeader"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/keys/{bookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what the whole file of a data load belongs to
+         * @description Says that every row of the load is of one row of a reference book the file has no column for: the row with this code.
+         */
+        put: operations["setKey"];
+        post?: never;
+        /**
+         * Take away what the whole file of a data load belongs to
+         * @description Takes the key of a reference book away. The program does not set it by itself again.
+         */
+        delete: operations["clearKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/keys/{bookId}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the rows of a reference book to choose a key of a data load from
+         * @description The first rows of the book, each with its code and full name, and whether the book has more rows than are offered.
+         */
+        get: operations["keyOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the links of a loaded data load to the reference books
+         * @description The columns of the file that point at a reference book, each with the name of the field of reports it is and with the links that lead further on from its book; the books with their link columns and the names already given; and the fields of reports the file has.
+         */
+        get: operations["links"];
+        /**
+         * Set the links of a loaded data load to the reference books
+         * @description Keeps the names of the fields the columns of the file are and the links that lead from their books further on, each with the name of the field it ends with. Every loaded file of the same form takes them, and a file with the same header brought later does. The rows of the load are not touched.
+         */
+        put: operations["setLinks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load the rows of a data load
+         * @description Keeps the rows of the chosen sheet by the columns that are loaded and lets the file go. After that the load cannot be set up anew; its check stays true to the reference books.
+         */
+        post: operations["load"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the measure of a column of a loaded data load
+         * @description Says in which measure a column of numbers, or of numbers of documents, counts in reports: one of the measures the loaded files have, or the one its header names. The columns of the load that count in the same measure go with it. The rows of the load are not touched.
+         */
+        put: operations["setMeasure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the period source of a data load
+         * @description Sets where the period of the rows comes from: the months of the header, a date column or the day of loading.
+         */
+        put: operations["setPeriod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/rejected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the rows of a data load that are not loaded
+         * @description An Excel file: the number of each row that is not loaded, the reason and its cells.
+         */
+        get: operations["rejected"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/loads/{id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the sheet of a data load
+         * @description Chooses a sheet of the file and looks for its header. A sheet that holds nothing is refused.
+         */
+        put: operations["chooseSheet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/ref-merge/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge two reference books
+         * @description Takes one reference book into another, all or nothing: its codes become another kind of code of the book that stays, and loads, saved reports and other books that pointed at it point at that book. The book taken away goes to the archive.
+         */
+        post: operations["merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/ref-merge/pairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List reference books that seem to be one
+         * @description The pairs of reference books that list the same things under different codes, with what a merge would bring whichever of the two stays. All of them come in one page: a department has tens of books and a few such pairs.
+         */
+        get: operations["pairs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/ref-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a merge of two reference books
+         * @description What merging one reference book into another would do: the rows that pair, the rows carried over, the rows that stop the merge, and everything that points at the book taken away. Nothing is changed.
+         */
+        post: operations["preview_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List reference books
+         * @description The reference books in use, or the archived ones with archived=true, a page at a time.
+         */
+        get: operations["list_3"];
+        put?: never;
+        /**
+         * Create a reference book
+         * @description Adds a reference book with its columns.
+         */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a reference book
+         * @description One reference book with its columns.
+         */
+        get: operations["get_1"];
+        /**
+         * Update a reference book
+         * @description Replaces the name, the lengths and the columns of a reference book; a column left out or marked hidden is hidden, its values stay. With roles in the request the roles are replaced too, all or nothing.
+         */
+        put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a reference book
+         * @description Moves a reference book to the archive; refused while another book points at it.
+         */
+        post: operations["archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a reference book
+         * @description Returns a reference book from the archive.
+         */
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{refId}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load a sheet into a reference book
+         * @description Adds every row of the sheet that passes the checks of a row; the others come back with their reasons. codeColumn and nameColumn are indexes of sheet columns; columns is pairs 'own column id:sheet column index' through a comma; newColumns is the indexes of the sheet columns that become new text columns.
+         */
+        post: operations["run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{refId}/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look into a sheet for a reference book
+         * @description The sheets of the file, the header of the chosen sheet (the first one when none is named) and how many rows lie under it. Nothing is loaded.
+         */
+        post: operations["preview_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{refId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the roles of a reference book
+         * @description Switches the roles of a book on or off; the roles themselves stay.
+         */
+        put: operations["setRolesOn"];
+        /**
+         * Add a role to a reference book
+         * @description Adds a role with a name unique in the book and switches the roles of the book on.
+         */
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{refId}/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a role of a reference book
+         * @description Renames a role; role 0 is the main one, its name may be empty.
+         */
+        put: operations["rename"];
+        post?: never;
+        /**
+         * Remove a role of a reference book
+         * @description Removes an added role; the main role is never removed.
+         */
+        delete: operations["delete_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{refId}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List rows of a reference book
+         * @description The rows of a reference book, newest first, a page at a time; q searches the code, the name and the values.
+         */
+        get: operations["list_4"];
+        put?: never;
+        /**
+         * Add a row
+         * @description Adds a row to a reference book.
+         */
+        post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/refs/{refId}/rows/{rowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a row
+         * @description Replaces a row of a reference book.
+         */
+        put: operations["update_1"];
+        post?: never;
+        /**
+         * Delete a row
+         * @description Removes a row of a reference book; refused while rows of other books point at its code.
+         */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List saved reports
+         * @description The reports the reader may open, the newest first, a page at a time: own ones and the ones shared with a role the reader holds; owner=mine or owner=shared narrows the list.
+         */
+        get: operations["list_2"];
+        put?: never;
+        /**
+         * Save a report
+         * @description Keeps a report of the person under a name: a new name makes a new report, a name the person already has a report under writes over that report and moves its revision on. With the layout the report keeps what it changes over the format of the organization.
+         */
+        post: operations["save_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/cell/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell what a cell of a report is made of
+         * @description The entries a value of a cell is counted from: the file, the sheet, the row, the column and the number; the first ones when there are many. A ratio lists both its parts.
+         */
+        post: operations["explain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the table of a report
+         * @description The table of a report the screen has just counted, as an Excel file named after the report. The report is named by the token its count answered with. The file is written in the format named by the token POST /excel/format answered with — the font, the sizes, the fills and the colours of the parts, the lines, the widths, the decimals; without it — in the format of the organization. The numbers of the file do not depend on the format. A token the server no longer keeps answers 404, and the screen counts the report again.
+         */
+        get: operations["excel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/excel/format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand over the format to download a report in
+         * @description Takes the format the screen shows a report in — the one of the organization with what the report changes over it, saved or not yet — and answers with a token that names it for a while; GET /excel with that token writes the file in that format. What the document does not say is taken from the standard format; what is out of place is left out.
+         */
+        post: operations["excelFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the formats of reports
+         * @description The formats that come with the program, the formats the organization saved (50 at most), the id of the format in force and whether the reader may change it. A format names the parts of a report — the title, the head, the total, the subtotals, a kind of values — never its cells, so it fits every report. ETag is the revision of the choice.
+         */
+        get: operations["formats"];
+        put?: never;
+        /**
+         * Save a format of reports
+         * @description Keeps a format of the organization under a name and puts it in force for all its reports: a new name makes a new format, a name already taken writes over that format. What the document does not say is taken from the standard format; what is out of place is left out.
+         */
+        post: operations["save_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/formats/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the format in force
+         * @description Puts a format of the program or a saved one in force for all the reports of the organization, with If-Match: the revision of the choice the person saw. A missing revision answers 428, a stale one 409.
+         */
+        put: operations["choose"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a report
+         * @description Takes a report as it is laid out — the fields of its rows, columns, values and filters — and answers with everything the screen shows: the fields a report may take, the chips of the shelves with what their setting needs, the table counted from the loaded files, and how every load reached the cuts of the report.
+         */
+        post: operations["screen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a saved report
+         * @description A report the reader owns or that is shared with a role the reader holds, with its layout.
+         */
+        get: operations["get_6"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a saved report
+         * @description Removes a report; only its owner may.
+         */
+        delete: operations["delete_5"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sbp/reports/{id}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the roles a report is shared with
+         * @description Only the owner with the right to change settings reads the roles. ETag is the revision of the report.
+         */
+        get: operations["sharing"];
+        /**
+         * Share a report with roles
+         * @description The owner with the right to change settings names up to 20 roles in use, with If-Match; they take the place of the roles the report was shared with, and no roles makes the report its owner's alone again. A missing revision answers 428, a stale one 409. Opening a shared report gives no right to data.
+         */
+        put: operations["share"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4607,7 +5391,7 @@ export interface paths {
          * Get the upload overview
          * @description Uploads and their outcomes over the requested number of days, for the overview screen.
          */
-        get: operations["get_4"];
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4651,7 +5435,7 @@ export interface paths {
          * Get a data package
          * @description One uploaded package with its state and counts.
          */
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4867,7 +5651,7 @@ export interface paths {
          * List units of measure
          * @description The units of measure.
          */
-        get: operations["list_5"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5142,6 +5926,44 @@ export interface components {
             address: string;
             channel: string;
         };
+        BookLink: {
+            key?: string;
+            name?: string;
+            /** Format: int64 */
+            target?: number;
+        };
+        BookNode: {
+            fieldName?: string;
+            /** Format: int64 */
+            id?: number;
+            links?: components["schemas"]["BookLink"][];
+            name?: string;
+            names?: string[];
+        };
+        BookOption: {
+            family?: number[];
+            /** Format: int64 */
+            id?: number;
+            kinds?: components["schemas"]["KindOption"][];
+            mainRole?: string;
+            name?: string;
+            roles?: components["schemas"]["RoleOption"][];
+            rolesOn?: boolean;
+        };
+        BookRef: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+        };
+        BookResponse: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            lockVersion?: number;
+            name?: string;
+            /** Format: int64 */
+            rows?: number;
+        };
         Budgets: {
             /** Format: int32 */
             connectTimeoutMs?: number;
@@ -5177,6 +5999,40 @@ export interface components {
             /** Format: int32 */
             succeeded?: number;
         };
+        CalcColumn: {
+            formula?: components["schemas"]["Formula"];
+            letters?: string;
+            name?: string;
+        };
+        Candidate: {
+            /** Format: int64 */
+            bookId?: number;
+            code?: string;
+            name?: string;
+            where?: string[];
+        };
+        CardView: {
+            books?: components["schemas"]["BookRef"][];
+            columns?: components["schemas"]["ColumnLine"][];
+            fileName?: string;
+            /** Format: int32 */
+            formLoads?: number;
+            headerFirstCell?: string;
+            /** Format: int32 */
+            headerLastRow?: number;
+            hints?: components["schemas"]["Hint"][];
+            keys?: components["schemas"]["KeyView"][];
+            /** Format: int64 */
+            loadId?: number;
+            /** Format: date-time */
+            loadedAt?: string;
+            measureOptions?: components["schemas"]["Known"][];
+            measures?: components["schemas"]["MeasureLine"][];
+            origin?: components["schemas"]["Origin"];
+            /** Format: int64 */
+            revision?: number;
+            sheet?: string;
+        };
         ChangePasswordDto: {
             newPassword: string;
             oldPassword: string;
@@ -5194,6 +6050,71 @@ export interface components {
             isVerified?: boolean;
             /** Format: int64 */
             userId?: number;
+        };
+        CheckView: {
+            blocked?: string;
+            calc?: components["schemas"]["CalcColumn"][];
+            columnNames?: {
+                [key: string]: string;
+            };
+            conflicts?: components["schemas"]["Conflict"][];
+            /** Format: int32 */
+            cut?: number;
+            cuts?: components["schemas"]["Cut"][];
+            fileName?: string;
+            links?: components["schemas"]["LinkView"][];
+            /** Format: int64 */
+            loadId?: number;
+            /** Format: int32 */
+            loaded?: number;
+            /** Format: int32 */
+            otherCutRows?: number;
+            period?: components["schemas"]["Period"];
+            problems?: components["schemas"]["Problem"][];
+            /** Format: int32 */
+            read?: number;
+            rejected?: components["schemas"]["RejectedRow"][];
+            /** Format: int32 */
+            rejectedCount?: number;
+            /** Format: int64 */
+            revision?: number;
+            sheet?: string;
+            status?: string;
+            totalCheck?: components["schemas"]["TotalCheck"];
+            totals?: components["schemas"]["Total"][];
+        };
+        ChooseRequest: {
+            id?: string;
+        };
+        Col: {
+            key?: string;
+            label?: string;
+            labels?: string[];
+            sub?: boolean;
+        };
+        Column: {
+            examples?: string[];
+            /** Format: int32 */
+            filled?: number;
+            /** Format: int32 */
+            index?: number;
+            letters?: string;
+            name?: string;
+        };
+        ColumnChange: {
+            by?: string;
+            fb?: string;
+            field?: string;
+            hidden?: boolean;
+            inReports?: boolean;
+            kind?: string;
+            letters?: string;
+            measure?: string;
+            name?: string;
+            req?: boolean;
+            role?: string;
+            /** Format: int32 */
+            unit?: number;
         };
         ColumnDto: {
             baseUnit?: string;
@@ -5216,6 +6137,72 @@ export interface components {
             sourceUnit?: string;
             targetField: string;
         };
+        ColumnEdit: {
+            field?: string;
+            inReports?: boolean;
+            letters?: string;
+            links?: components["schemas"]["LinkEdit"][];
+        };
+        ColumnLine: {
+            bookName?: string;
+            letters?: string;
+            name?: string;
+            role?: string;
+            roleName?: string;
+        };
+        ColumnRequest: {
+            choices?: string[];
+            hidden?: boolean;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            required?: boolean;
+            /** Format: int64 */
+            targetRefId?: number;
+            /** Format: int32 */
+            textLen?: number;
+            type?: string;
+        };
+        ColumnResponse: {
+            choices?: string[];
+            hasData?: boolean;
+            hidden?: boolean;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            required?: boolean;
+            /** Format: int64 */
+            targetRefId?: number;
+            /** Format: int32 */
+            textLen?: number;
+            type?: string;
+        };
+        ColumnsRequest: {
+            columns?: components["schemas"]["ColumnChange"][];
+            /** Format: int32 */
+            cut?: number;
+        };
+        ColumnsView: {
+            books?: components["schemas"]["BookOption"][];
+            changed?: boolean;
+            columns?: components["schemas"]["Column"][];
+            conflicts?: components["schemas"]["Conflict"][];
+            /** Format: int32 */
+            cut?: number;
+            cuts?: components["schemas"]["Cut"][];
+            /** Format: int32 */
+            dataRows?: number;
+            empty?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            loadId?: number;
+            measureOptions?: components["schemas"]["Known"][];
+            measures?: components["schemas"]["MeasureLine"][];
+            /** Format: int64 */
+            revision?: number;
+            totals?: components["schemas"]["Total"][];
+        };
         Component: {
             status?: string;
         };
@@ -5237,6 +6224,23 @@ export interface components {
         ConfirmDto: {
             newPassword: string;
             token: string;
+        };
+        Conflict: {
+            books?: number[];
+            letters?: string[];
+        };
+        Counts: {
+            /** Format: int32 */
+            loaded?: number;
+            /** Format: int32 */
+            read?: number;
+            /** Format: int32 */
+            rejected?: number;
+            /** Format: int32 */
+            totalBad?: number;
+            /** Format: int32 */
+            totalCols?: number;
+            totalState?: string;
         };
         CreateCustomFieldDto: {
             code: string;
@@ -5340,6 +6344,13 @@ export interface components {
             /** Format: int64 */
             revision?: number;
         };
+        Cut: {
+            /** Format: int32 */
+            firstRow?: number;
+            /** Format: int32 */
+            lastRow?: number;
+            title?: string[];
+        };
         DashboardDetail: {
             canEdit: boolean;
             canShare: boolean;
@@ -5412,6 +6423,35 @@ export interface components {
             /** Format: int64 */
             installationDiskUsedBytes?: number;
             version?: string;
+        };
+        DimLine: {
+            auto?: string[];
+            /** Format: int64 */
+            bookId?: number;
+            chosen?: string;
+            constCode?: string;
+            constLabel?: string;
+            declined?: boolean;
+            dim?: string;
+            fallback?: string;
+            fits?: components["schemas"]["Fit"][];
+            name?: string;
+            paths?: components["schemas"]["PathOption"][];
+            role?: boolean;
+            state?: string;
+            text?: string;
+        };
+        DirectionResponse: {
+            /** Format: int32 */
+            blocked?: number;
+            /** Format: int32 */
+            carried?: number;
+            /** Format: int64 */
+            keepId?: number;
+            /** Format: int32 */
+            nameDiffs?: number;
+            /** Format: int32 */
+            paired?: number;
         };
         EffectiveBudgets: {
             api?: components["schemas"]["SearchRateBudget"];
@@ -5696,6 +6736,39 @@ export interface components {
             readonly status?: "draft" | "submitted" | "approved" | "rejected";
             subject?: string;
         };
+        ExcelFormatRequest: {
+            format?: components["schemas"]["Format"];
+        };
+        ExcelFormatToken: {
+            token?: string;
+        };
+        ExplainPart: {
+            /** Format: int32 */
+            n?: number;
+            name?: string;
+            rows?: components["schemas"]["ExplainRow"][];
+        };
+        ExplainRequest: {
+            colKey?: string;
+            rowKey?: string;
+            spec?: components["schemas"]["Spec"];
+            /** Format: int32 */
+            value?: number;
+        };
+        ExplainRow: {
+            col?: string;
+            file?: string;
+            /** Format: int32 */
+            rowNo?: number;
+            sheet?: string;
+            text?: string;
+            /** Format: double */
+            value?: number;
+        };
+        ExplainView: {
+            parts?: components["schemas"]["ExplainPart"][];
+            value?: string;
+        };
         ExportItem: {
             /** Format: date-time */
             createdAt?: string;
@@ -5726,6 +6799,10 @@ export interface components {
             q?: string;
             sort?: string;
         };
+        Field: {
+            dim?: string;
+            t?: string;
+        };
         FieldChange: {
             field?: string;
             label?: string;
@@ -5741,6 +6818,11 @@ export interface components {
             params?: {
                 [key: string]: Record<string, never>;
             };
+        };
+        FieldLine: {
+            book?: string;
+            name?: string;
+            ways?: string[];
         };
         FieldMeta: {
             attribute?: string;
@@ -5769,6 +6851,15 @@ export interface components {
             /** Format: int32 */
             weight?: number;
         };
+        FieldView: {
+            dim?: string;
+            id?: boolean;
+            name?: string;
+            on?: string[];
+            roleText?: string;
+            sub?: boolean;
+            t?: string;
+        };
         FileListItem: {
             /** Format: date-time */
             createdAt?: string;
@@ -5794,6 +6885,17 @@ export interface components {
             originalName?: string;
             /** Format: int64 */
             sizeBytes?: number;
+        };
+        Filter: {
+            codes?: string[];
+            dim?: string;
+            from?: string;
+            t?: string;
+            to?: string;
+        };
+        Fit: {
+            code?: string;
+            name?: string;
         };
         FormCatalogItem: {
             action?: string;
@@ -5986,6 +7088,47 @@ export interface components {
             states?: components["schemas"]["FormStateMeta"][];
             transitions?: components["schemas"]["FormTransitionMeta"][];
         };
+        Format: {
+            align?: string;
+            dec?: string;
+            font?: string;
+            grid?: string;
+            gridColor?: string;
+            groups?: {
+                [key: string]: components["schemas"]["Paint"];
+            };
+            headAlign?: string;
+            kinds?: {
+                [key: string]: components["schemas"]["Paint"];
+            };
+            labelW?: {
+                [key: string]: components["schemas"]["Paint"];
+            };
+            measures?: {
+                [key: string]: components["schemas"]["Paint"];
+            };
+            negColor?: string;
+            parts?: {
+                [key: string]: components["schemas"]["Paint"];
+            };
+            repeat?: boolean;
+            /** Format: int32 */
+            rowH?: number;
+            rows?: {
+                [key: string]: components["schemas"]["Paint"];
+            };
+            sepColor?: string;
+            showSub?: boolean;
+            /** Format: int32 */
+            size?: number;
+            stickyTotal?: boolean;
+            /** Format: int32 */
+            titleSize?: number;
+            upper?: boolean;
+            wrap?: boolean;
+            wrapLabels?: boolean;
+            zeroColor?: string;
+        };
         FormatDraftRequest: {
             delimiter?: string;
             encoding?: string;
@@ -6015,6 +7158,25 @@ export interface components {
             validTo?: string;
             /** Format: int32 */
             version?: number;
+        };
+        FormatsView: {
+            active?: string;
+            canEdit?: boolean;
+            presets?: components["schemas"]["PresetView"][];
+            /** Format: int64 */
+            revision?: number;
+            saved?: components["schemas"]["SavedView"][];
+        };
+        Formula: {
+            a?: string;
+            b?: string;
+            cols?: string[];
+            kind?: string;
+            /** Format: int32 */
+            ok?: number;
+            pct?: boolean;
+            /** Format: int32 */
+            rows?: number;
         };
         FormulaNode: {
             /** @description The operands or arguments, in order */
@@ -6058,6 +7220,40 @@ export interface components {
         };
         GrantsResponse: {
             grants?: components["schemas"]["GrantDto"][];
+        };
+        Grid: {
+            letters?: string[];
+            /** Format: int32 */
+            moreColumns?: number;
+            /** Format: int32 */
+            moreRows?: number;
+            rows?: components["schemas"]["GridRow"][];
+        };
+        GridRow: {
+            cells?: string[];
+            kind?: string;
+            /** Format: int32 */
+            rowNo?: number;
+        };
+        HeaderRequest: {
+            firstCell?: string;
+            /** Format: int32 */
+            lastRow?: number;
+        };
+        HeaderResponse: {
+            firstCell?: string;
+            /** Format: int32 */
+            firstColumn?: number;
+            /** Format: int32 */
+            firstRow?: number;
+            /** Format: int32 */
+            lastRow?: number;
+        };
+        Hint: {
+            /** Format: int64 */
+            bookId?: number;
+            bookName?: string;
+            candidates?: components["schemas"]["Candidate"][];
         };
         HistoryEntry: {
             /** Format: date-time */
@@ -6136,6 +7332,17 @@ export interface components {
             titleKey?: string;
             version?: string;
         };
+        ItemView: {
+            codes?: components["schemas"]["Option"][];
+            codesCut?: boolean;
+            files?: string[];
+            hint?: string;
+            id?: boolean;
+            label?: string;
+            labels?: components["schemas"]["Option"][];
+            noPath?: string[];
+            roles?: components["schemas"]["Option"][];
+        };
         JobPage: {
             hasMore?: boolean;
             items?: components["schemas"]["JobStatus"][];
@@ -6167,6 +7374,29 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             verification?: components["schemas"]["VerificationSummary"];
+        };
+        KeyOption: {
+            code?: string;
+            name?: string;
+        };
+        KeyOptions: {
+            more?: boolean;
+            rows?: components["schemas"]["KeyOption"][];
+        };
+        KeyRequest: {
+            code?: string;
+        };
+        KeyValue: {
+            letters?: string;
+            value?: string;
+        };
+        KeyView: {
+            auto?: string[];
+            /** Format: int64 */
+            bookId?: number;
+            bookName?: string;
+            code?: string;
+            name?: string;
         };
         KeysetPageAuditLogView: {
             hasMore?: boolean;
@@ -6208,6 +7438,14 @@ export interface components {
             totalEstimated?: number;
             totalExact?: boolean;
         };
+        KeysetPageLoadItem: {
+            hasMore?: boolean;
+            items?: components["schemas"]["LoadItem"][];
+            nextCursor?: string;
+            /** Format: int64 */
+            totalEstimated?: number;
+            totalExact?: boolean;
+        };
         KeysetPageManagedAnnouncementView: {
             hasMore?: boolean;
             items?: components["schemas"]["ManagedAnnouncementView"][];
@@ -6232,6 +7470,14 @@ export interface components {
             totalEstimated?: number;
             totalExact?: boolean;
         };
+        KeysetPagePairResponse: {
+            hasMore?: boolean;
+            items?: components["schemas"]["PairResponse"][];
+            nextCursor?: string;
+            /** Format: int64 */
+            totalEstimated?: number;
+            totalExact?: boolean;
+        };
         KeysetPageProjectMemberView: {
             hasMore?: boolean;
             items?: components["schemas"]["ProjectMemberView"][];
@@ -6240,9 +7486,25 @@ export interface components {
             totalEstimated?: number;
             totalExact?: boolean;
         };
+        KeysetPageRefItem: {
+            hasMore?: boolean;
+            items?: components["schemas"]["RefItem"][];
+            nextCursor?: string;
+            /** Format: int64 */
+            totalEstimated?: number;
+            totalExact?: boolean;
+        };
         KeysetPageReportDataset: {
             hasMore?: boolean;
             items?: components["schemas"]["ReportDataset"][];
+            nextCursor?: string;
+            /** Format: int64 */
+            totalEstimated?: number;
+            totalExact?: boolean;
+        };
+        KeysetPageReportItem: {
+            hasMore?: boolean;
+            items?: components["schemas"]["ReportItem"][];
             nextCursor?: string;
             /** Format: int64 */
             totalEstimated?: number;
@@ -6267,6 +7529,14 @@ export interface components {
         KeysetPageReportViewItem: {
             hasMore?: boolean;
             items?: components["schemas"]["ReportViewItem"][];
+            nextCursor?: string;
+            /** Format: int64 */
+            totalEstimated?: number;
+            totalExact?: boolean;
+        };
+        KeysetPageRowResponse: {
+            hasMore?: boolean;
+            items?: components["schemas"]["RowResponse"][];
             nextCursor?: string;
             /** Format: int64 */
             totalEstimated?: number;
@@ -6344,6 +7614,14 @@ export interface components {
             totalEstimated?: number;
             totalExact?: boolean;
         };
+        KindOption: {
+            key?: string;
+            name?: string;
+        };
+        Known: {
+            id?: boolean;
+            name?: string;
+        };
         LanguageSummary: {
             active?: boolean;
             builtin?: boolean;
@@ -6358,6 +7636,63 @@ export interface components {
             /** Format: int32 */
             translated?: number;
         };
+        Level: {
+            byLabel?: boolean;
+            labels?: string[];
+            paths?: {
+                [key: string]: string;
+            };
+            sort?: string;
+        };
+        Line: {
+            cells?: number[][];
+            key?: string;
+            kind?: string;
+            labels?: string[];
+            miss?: boolean;
+        };
+        LinkEdit: {
+            hops?: string[];
+            name?: string;
+        };
+        LinkView: {
+            /** Format: int64 */
+            bookId?: number;
+            bookName?: string;
+            by?: string;
+            /** Format: int32 */
+            byName?: number;
+            col?: string;
+            /** Format: int32 */
+            empty?: number;
+            /** Format: int32 */
+            found?: number;
+            kindName?: string;
+            missing?: components["schemas"]["Missing"][];
+            /** Format: int32 */
+            missingCount?: number;
+            /** Format: int32 */
+            missingRows?: number;
+            name?: string;
+            noneFound?: boolean;
+        };
+        LinksRequest: {
+            columns?: components["schemas"]["ColumnEdit"][];
+        };
+        LinksView: {
+            books?: components["schemas"]["BookNode"][];
+            columns?: components["schemas"]["ColumnLine"][];
+            fields?: components["schemas"]["FieldLine"][];
+            fileName?: string;
+            /** Format: int32 */
+            forms?: number;
+            /** Format: int64 */
+            loadId?: number;
+            /** Format: int64 */
+            revision?: number;
+            sheet?: string;
+            texts?: components["schemas"]["TextLine"][];
+        };
         ListMeta: {
             code?: string;
             /** Format: int32 */
@@ -6370,6 +7705,38 @@ export interface components {
             maxInValues?: number;
             /** Format: int32 */
             maxLimit?: number;
+        };
+        LoadItem: {
+            counts?: components["schemas"]["Counts"];
+            fileName?: string;
+            /** Format: int32 */
+            formLoads?: number;
+            /** Format: int64 */
+            id?: number;
+            keys?: components["schemas"]["KeyView"][];
+            /** Format: date-time */
+            loadedAt?: string;
+            /** Format: date-time */
+            modifiedAt?: string;
+            origin?: components["schemas"]["Origin"];
+            periodName?: string;
+            periodSource?: string;
+            sheet?: string;
+            status?: string;
+        };
+        LoadResponse: {
+            fileName?: string;
+            /** Format: int64 */
+            fileSize?: number;
+            /** Format: int64 */
+            id?: number;
+            origin?: components["schemas"]["Origin"];
+            /** Format: int64 */
+            revision?: number;
+            sheet?: string;
+            sheetView?: components["schemas"]["SheetResponse"];
+            sheets?: string[];
+            status?: string;
         };
         LocalizedLabels: {
             en: string;
@@ -6544,6 +7911,19 @@ export interface components {
             permissionsVersion?: number;
             user?: components["schemas"]["MdUserView"];
         };
+        MeasureLine: {
+            alone?: boolean;
+            /** Format: int32 */
+            columns?: number;
+            header?: string;
+            id?: boolean;
+            letters?: string;
+            name?: string;
+        };
+        MeasureRequest: {
+            letters?: string;
+            measure?: string;
+        };
         MenuItem: {
             code?: string;
             form?: string;
@@ -6554,6 +7934,40 @@ export interface components {
             order?: number;
             route?: string;
             section?: string;
+        };
+        MergeRequest: {
+            /** Format: int64 */
+            absorbId?: number;
+            /** Format: int32 */
+            absorbVersion?: number;
+            /** Format: int64 */
+            keepId?: number;
+            /** Format: int32 */
+            keepVersion?: number;
+            kindName?: string;
+            name?: string;
+        };
+        MergeResponse: {
+            /** Format: int32 */
+            carried?: number;
+            /** Format: int32 */
+            columnsAdded?: number;
+            /** Format: int32 */
+            columnsHidden?: number;
+            /** Format: int32 */
+            paired?: number;
+            ref?: components["schemas"]["RefResponse"];
+            /** Format: int32 */
+            rolesMerged?: number;
+            /** Format: int32 */
+            rolesMoved?: number;
+            usage?: components["schemas"]["UsageResponse"];
+        };
+        Missing: {
+            code?: string;
+            lostZero?: boolean;
+            /** Format: int32 */
+            rows?: number;
         };
         ModuleDependencyView: {
             code?: string;
@@ -6919,6 +8333,12 @@ export interface components {
             /** @description The code of an item of ms.task_types */
             typeCode?: string;
         };
+        NameDiffResponse: {
+            absorbedCode?: string;
+            absorbedName?: string;
+            keptCode?: string;
+            keptName?: string;
+        };
         NavigationItemView: {
             code?: string;
             /** Format: date-time */
@@ -6973,6 +8393,10 @@ export interface components {
             /** Format: int64 */
             userId?: number;
         };
+        Option: {
+            text?: string;
+            value?: string;
+        };
         OrgUnitView: {
             code?: string;
             /** Format: date-time */
@@ -6995,6 +8419,13 @@ export interface components {
             code?: string;
             name?: string;
             resourceProfile?: string;
+        };
+        Origin: {
+            fileName?: string;
+            /** Format: int64 */
+            id?: number;
+            kind?: string;
+            sheet?: string;
         };
         OtpVerifyDto: {
             code: string;
@@ -7056,6 +8487,53 @@ export interface components {
             uploadedAt?: string;
             uploadedBy?: string;
         };
+        Paint: {
+            bold?: boolean;
+            color?: string;
+            /** Format: int32 */
+            dec?: number;
+            fill?: string;
+            italic?: boolean;
+            /** Format: int32 */
+            width?: number;
+        };
+        PairRequest: {
+            /** Format: int64 */
+            absorbId?: number;
+            /** Format: int64 */
+            keepId?: number;
+        };
+        PairResponse: {
+            a?: components["schemas"]["BookResponse"];
+            b?: components["schemas"]["BookResponse"];
+            byNameOnly?: boolean;
+            how?: string;
+            keepA?: components["schemas"]["DirectionResponse"];
+            keepB?: components["schemas"]["DirectionResponse"];
+            /** Format: int64 */
+            recommendedKeepId?: number;
+        };
+        PathOption: {
+            key?: string;
+            text?: string;
+        };
+        Period: {
+            byDefault?: string;
+            options?: components["schemas"]["PeriodOption"][];
+            selected?: string;
+        };
+        PeriodLine: {
+            inFile?: string;
+            options?: components["schemas"]["Option"][];
+            selected?: string;
+        };
+        PeriodOption: {
+            name?: string;
+            source?: string;
+        };
+        PeriodRequest: {
+            source?: string;
+        };
         PermissionChoice: {
             actionName?: string;
             formName?: string;
@@ -7067,9 +8545,49 @@ export interface components {
             /** Format: int64 */
             revision?: number;
         };
+        PresetView: {
+            format?: components["schemas"]["Format"];
+            id?: string;
+        };
+        PreviewResponse: {
+            absorb?: components["schemas"]["BookResponse"];
+            absorbedMainRole?: string;
+            blocked?: components["schemas"]["RowLineResponse"][];
+            /** Format: int32 */
+            blockedCount?: number;
+            carried?: components["schemas"]["RowLineResponse"][];
+            /** Format: int32 */
+            carriedCount?: number;
+            columns?: components["schemas"]["ColumnResponse"][];
+            how?: string;
+            keep?: components["schemas"]["BookResponse"];
+            /** Format: int32 */
+            keptWithCode?: number;
+            /** Format: int32 */
+            keptWithout?: number;
+            mainRole?: string;
+            mainRolesDiffer?: boolean;
+            /** Format: int32 */
+            nameDiffCount?: number;
+            nameDiffs?: components["schemas"]["NameDiffResponse"][];
+            /** Format: int32 */
+            paired?: number;
+            possible?: boolean;
+            roles?: components["schemas"]["RoleResponse"][];
+            usage?: components["schemas"]["UsageResponse"];
+        };
         PreviewResult: {
             activeProfile?: string;
             result?: components["schemas"]["SearchResult"];
+        };
+        Problem: {
+            col?: string;
+            fb?: string;
+            name?: string;
+            rowNos?: number[];
+            /** Format: int32 */
+            rows?: number;
+            why?: string;
         };
         ProblemDetailRecord: {
             code?: string;
@@ -7139,6 +8657,64 @@ export interface components {
             path?: string;
             readPath?: string;
         };
+        ReasonResponse: {
+            field?: string;
+            messageKey?: string;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        RefItem: {
+            archived?: boolean;
+            descr?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            modifiedAt?: string;
+            name?: string;
+            /** Format: int64 */
+            rowCount?: number;
+        };
+        RefRequest: {
+            /** Format: int32 */
+            codeLen?: number;
+            codePad?: boolean;
+            columns?: components["schemas"]["ColumnRequest"][];
+            descr?: string;
+            /** Format: int32 */
+            lockVersion?: number;
+            name?: string;
+            /** Format: int32 */
+            nameLen?: number;
+            roles?: components["schemas"]["RolesRequest"];
+        };
+        RefResponse: {
+            archived?: boolean;
+            /** Format: int32 */
+            codeLen?: number;
+            codePad?: boolean;
+            columns?: components["schemas"]["ColumnResponse"][];
+            descr?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            lockVersion?: number;
+            /** Format: date-time */
+            modifiedAt?: string;
+            name?: string;
+            /** Format: int32 */
+            nameLen?: number;
+            roles?: components["schemas"]["RoleResponse"][];
+            rolesOn?: boolean;
+            /** Format: int64 */
+            rowCount?: number;
+            usedBy?: components["schemas"]["UsageResponse"][];
+        };
+        RefusedRowResponse: {
+            reasons?: components["schemas"]["ReasonResponse"][];
+            /** Format: int32 */
+            rowNo?: number;
+        };
         RegisterModuleRequest: {
             attributes?: {
                 [key: string]: unknown;
@@ -7149,6 +8725,14 @@ export interface components {
             route?: string;
             /** Format: int32 */
             sortOrder?: number;
+        };
+        RejectedRow: {
+            col?: string;
+            keys?: components["schemas"]["KeyValue"][];
+            /** Format: int32 */
+            rowNo?: number;
+            text?: string;
+            why?: string;
         };
         ReplacePermissionsDto: {
             grants: components["schemas"]["GrantDto"][];
@@ -7199,6 +8783,16 @@ export interface components {
             lines?: string;
             measures?: components["schemas"]["ReportDatasetMeasure"][];
             name: components["schemas"]["SimpleFormLabels"];
+        };
+        ReportItem: {
+            /** Format: int64 */
+            id?: number;
+            mine?: boolean;
+            /** Format: date-time */
+            modifiedAt?: string;
+            name?: string;
+            ownerName?: string;
+            shared?: boolean;
         };
         ReportMailing: {
             active: boolean;
@@ -7348,6 +8942,18 @@ export interface components {
              */
             weekday?: number;
         };
+        ReportView: {
+            format?: components["schemas"]["Format"];
+            /** Format: int64 */
+            id?: number;
+            mine?: boolean;
+            name?: string;
+            ownerName?: string;
+            /** Format: int64 */
+            revision?: number;
+            shared?: boolean;
+            spec?: components["schemas"]["Spec"];
+        };
         ReportViewItem: {
             canEdit: boolean;
             canShare: boolean;
@@ -7375,9 +8981,28 @@ export interface components {
         RoleIdsResponse: {
             roleIds?: number[];
         };
+        RoleItemRequest: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+        };
+        RoleOption: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+        };
         RolePermission: {
             action: string;
             formCode: string;
+        };
+        RoleRequest: {
+            name?: string;
+        };
+        RoleResponse: {
+            /** Format: int64 */
+            id?: number;
+            main?: boolean;
+            name?: string;
         };
         RoleRule: {
             /** Format: int64 */
@@ -7401,6 +9026,14 @@ export interface components {
             revision?: number;
             state?: string;
         };
+        RolesOnRequest: {
+            enabled?: boolean;
+        };
+        RolesRequest: {
+            added?: components["schemas"]["RoleItemRequest"][];
+            enabled?: boolean;
+            mainName?: string;
+        };
         RollbackTarget: {
             /** Format: uuid */
             id?: string;
@@ -7408,8 +9041,56 @@ export interface components {
             lastVerifiedAt?: string;
             schemaProfile?: string;
         };
+        RowLineResponse: {
+            code?: string;
+            name?: string;
+            why?: string;
+        };
+        RowRequest: {
+            code?: string;
+            name?: string;
+            vals?: {
+                [key: string]: unknown;
+            };
+        };
+        RowResponse: {
+            code?: string;
+            /** Format: int64 */
+            id?: number;
+            labels?: {
+                [key: string]: string;
+            };
+            name?: string;
+            /** Format: int64 */
+            revision?: number;
+            vals?: {
+                [key: string]: unknown;
+            };
+        };
+        SaveRequest: {
+            format?: components["schemas"]["Format"];
+            name?: string;
+            spec?: components["schemas"]["Spec"];
+        };
+        SavedView: {
+            format?: components["schemas"]["Format"];
+            id?: string;
+            name?: string;
+        };
         ScopeRuleDto: {
             rule: string;
+        };
+        ScreenRequest: {
+            spec?: components["schemas"]["Spec"];
+        };
+        ScreenView: {
+            fields?: components["schemas"]["FieldView"][];
+            hasLoads?: boolean;
+            shelves?: components["schemas"]["Shelves"];
+            sources?: components["schemas"]["SourcesView"];
+            spec?: components["schemas"]["Spec"];
+            table?: components["schemas"]["TableView"];
+            token?: string;
         };
         SearchCategory: {
             code?: string;
@@ -7494,6 +9175,11 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        Sharing: {
+            /** Format: int64 */
+            revision?: number;
+            roleIds?: number[];
+        };
         SharingRequest: {
             roleIds: number[];
         };
@@ -7507,6 +9193,12 @@ export interface components {
             id: number;
             name: string;
         };
+        SheetColumnResponse: {
+            /** Format: int32 */
+            index?: number;
+            name?: string;
+            samples?: string[];
+        };
         SheetDto: {
             columns: components["schemas"]["ColumnDto"][];
             /** Format: int32 */
@@ -7517,6 +9209,43 @@ export interface components {
             ordinal?: number;
             sheetName?: string;
             totalRowMarker?: string;
+        };
+        SheetImportResponse: {
+            /** Format: int32 */
+            added?: number;
+            ref?: components["schemas"]["RefResponse"];
+            refused?: components["schemas"]["RefusedRowResponse"][];
+            /** Format: int32 */
+            refusedCount?: number;
+            sheet?: string;
+        };
+        SheetPreviewResponse: {
+            columns?: components["schemas"]["SheetColumnResponse"][];
+            /** Format: int32 */
+            headerRow?: number;
+            /** Format: int32 */
+            rowCount?: number;
+            sheet?: string;
+            sheets?: string[];
+        };
+        SheetRequest: {
+            sheet?: string;
+        };
+        SheetResponse: {
+            columns?: components["schemas"]["Column"][];
+            /** Format: int32 */
+            dataRows?: number;
+            grid?: components["schemas"]["Grid"];
+            guess?: components["schemas"]["HeaderResponse"];
+            header?: components["schemas"]["HeaderResponse"];
+            /** Format: int32 */
+            lastRow?: number;
+        };
+        Shelves: {
+            cols?: components["schemas"]["ItemView"][];
+            filters?: components["schemas"]["ItemView"][];
+            rows?: components["schemas"]["ItemView"][];
+            values?: components["schemas"]["ItemView"][];
         };
         SimpleFormDeclaration: {
             entity: components["schemas"]["SimpleFormEntity"];
@@ -8079,6 +9808,56 @@ export interface components {
             slaDays?: number;
             sourceType?: string;
         };
+        SourceView: {
+            /** Format: int32 */
+            cut?: number;
+            /** Format: int32 */
+            dataRows?: number;
+            dims?: components["schemas"]["DimLine"][];
+            file?: string;
+            grey?: boolean;
+            inReport?: boolean;
+            /** Format: int64 */
+            loadId?: number;
+            measures?: string[];
+            period?: components["schemas"]["PeriodLine"];
+            reasons?: string[];
+            /** Format: int32 */
+            rejected?: number;
+            /** Format: int64 */
+            revision?: number;
+            shadow?: string;
+            sheet?: string;
+            /** Format: int32 */
+            skipped?: number;
+            /** Format: int32 */
+            totalBad?: number;
+            /** Format: int32 */
+            totalCols?: number;
+            totalState?: string;
+            /** Format: int32 */
+            used?: number;
+        };
+        SourcesView: {
+            /** Format: int32 */
+            files?: number;
+            list?: components["schemas"]["SourceView"][];
+            /** Format: date-time */
+            newest?: string;
+        };
+        Spec: {
+            allRows?: boolean;
+            cols?: components["schemas"]["Field"][];
+            filters?: components["schemas"]["Filter"][];
+            levels?: {
+                [key: string]: components["schemas"]["Level"];
+            };
+            periodKind?: string;
+            rows?: components["schemas"]["Field"][];
+            subCols?: boolean;
+            subRows?: boolean;
+            values?: components["schemas"]["Value"][];
+        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -8531,6 +10310,26 @@ export interface components {
                 [key: string]: string;
             };
         };
+        TableView: {
+            cols?: components["schemas"]["Col"][];
+            error?: string;
+            firstPeriod?: string;
+            kinds?: string[];
+            lastPeriod?: string;
+            lines?: components["schemas"]["Line"][];
+            /** Format: int32 */
+            loadedFileRows?: number;
+            pathLines?: string[];
+            periodLine?: string;
+            rowHead?: string;
+            rowHeads?: string[];
+            shortValues?: string[];
+            /** Format: int32 */
+            usedFileRows?: number;
+            valueKeys?: string[];
+            values?: string[];
+            warnings?: string[];
+        };
         TaskCommentView: {
             /** Format: date-time */
             createdAt?: string;
@@ -8566,8 +10365,37 @@ export interface components {
             userLogin?: string;
             userName?: string;
         };
+        TextLine: {
+            inReports?: boolean;
+            letters?: string;
+            name?: string;
+        };
         ToggleStatusRequest: {
             enabled?: boolean;
+        };
+        Total: {
+            /** Format: int32 */
+            rowNo?: number;
+            why?: components["schemas"]["Why"];
+        };
+        TotalCheck: {
+            /** Format: int32 */
+            bad?: number;
+            cols?: components["schemas"]["TotalCol"][];
+            /** Format: int32 */
+            rowNo?: number;
+        };
+        TotalCol: {
+            col?: string;
+            /** Format: double */
+            file?: number;
+            /** Format: double */
+            loaded?: number;
+            ok?: boolean;
+            /** Format: double */
+            rejected?: number;
+            /** Format: double */
+            sum?: number;
         };
         Totals: {
             /** Format: int64 */
@@ -8664,6 +10492,12 @@ export interface components {
                 [key: string]: string;
             };
         };
+        UsageResponse: {
+            columnName?: string;
+            /** Format: int64 */
+            refId?: number;
+            refName?: string;
+        };
         UserAssignments: {
             /** Format: int64 */
             legacyOrgUnitId?: number;
@@ -8703,6 +10537,19 @@ export interface components {
             userId?: number;
             userLogin?: string;
             userName?: string;
+        };
+        Value: {
+            /** Format: int32 */
+            a?: number;
+            agg?: string;
+            /** Format: int32 */
+            b?: number;
+            dim?: string;
+            /** Format: int32 */
+            div?: number;
+            name?: string;
+            pct?: boolean;
+            t?: string;
         };
         VerificationSummary: {
             /** Format: int64 */
@@ -8759,6 +10606,15 @@ export interface components {
             event?: string;
             form?: string;
             nameKey?: string;
+        };
+        Why: {
+            /** Format: int32 */
+            from?: number;
+            kind?: string;
+            nested?: boolean;
+            /** Format: int32 */
+            to?: number;
+            word?: string;
         };
         WidgetResponse: {
             entity?: string;
@@ -8901,7 +10757,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_8: {
         parameters: {
             query?: never;
             header?: {
@@ -9011,7 +10867,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_6: {
         parameters: {
             query?: never;
             header?: {
@@ -9058,7 +10914,7 @@ export interface operations {
             };
         };
     };
-    archive: {
+    archive_1: {
         parameters: {
             query?: never;
             header?: {
@@ -10077,7 +11933,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_8: {
         parameters: {
             query?: {
                 limit?: number;
@@ -10109,7 +11965,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -10146,7 +12002,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -10179,7 +12035,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_5: {
         parameters: {
             query?: never;
             header?: {
@@ -10236,7 +12092,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: {
@@ -10285,7 +12141,7 @@ export interface operations {
             };
         };
     };
-    sharing_1: {
+    sharing_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -10318,7 +12174,7 @@ export interface operations {
             };
         };
     };
-    share_1: {
+    share_2: {
         parameters: {
             query?: never;
             header?: {
@@ -14284,7 +16140,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -14315,7 +16171,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -14348,7 +16204,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_4: {
         parameters: {
             query?: never;
             header?: {
@@ -14665,7 +16521,7 @@ export interface operations {
             };
         };
     };
-    preview_1: {
+    preview_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -15031,7 +16887,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -15060,7 +16916,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_6: {
         parameters: {
             query?: never;
             header?: {
@@ -15373,7 +17229,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_4: {
         parameters: {
             query?: never;
             header?: {
@@ -15405,7 +17261,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    update_7: {
         parameters: {
             query?: never;
             header?: {
@@ -16448,7 +18304,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_6: {
         parameters: {
             query?: {
                 /** @description table, report or widget; repeat for several */
@@ -16482,7 +18338,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -16521,7 +18377,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_3: {
         parameters: {
             query?: never;
             header?: {
@@ -16579,7 +18435,7 @@ export interface operations {
             };
         };
     };
-    delete: {
+    delete_2: {
         parameters: {
             query?: never;
             header?: {
@@ -16629,7 +18485,7 @@ export interface operations {
             };
         };
     };
-    sharing: {
+    sharing_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -16663,7 +18519,7 @@ export interface operations {
             };
         };
     };
-    share: {
+    share_1: {
         parameters: {
             query?: never;
             header?: {
@@ -17423,7 +19279,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -18077,7 +19933,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_11: {
         parameters: {
             query?: {
                 listCode?: string;
@@ -18145,7 +20001,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -18191,6 +20047,2204 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysetPageLoadItem"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    create_4: {
+        parameters: {
+            query?: {
+                replaceOf?: number;
+                periodOf?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    get_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    delete_6: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    check_2: {
+        parameters: {
+            query?: {
+                lang?: string;
+                all?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    columns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnsView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    changeColumns: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnsView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    resetColumns: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnsView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    setHeader: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeaderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadResponse"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    setKey: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+                bookId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    clearKey: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+                bookId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    keyOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                bookId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyOptions"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    links: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinksView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    setLinks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinksRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinksView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    load: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    setMeasure: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasureRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    setPeriod: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeriodRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    rejected: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    chooseSheet: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadResponse"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    merge: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    pairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysetPagePairResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    preview_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysetPageRefItem"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description The record changed since the revision the body names */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description The record changed since the revision the body names */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    archive: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    run: {
+        parameters: {
+            query?: {
+                sheet?: string;
+                codeColumn?: string;
+                nameColumn?: string;
+                columns?: string;
+                newColumns?: string;
+            };
+            header?: never;
+            path: {
+                refId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetImportResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    preview_1: {
+        parameters: {
+            query?: {
+                sheet?: string;
+            };
+            header?: never;
+            path: {
+                refId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetPreviewResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    setRolesOn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolesOnRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+                roleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+                roleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                refId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysetPageRowResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RowRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RowResponse"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+                rowId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RowRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RowResponse"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                refId: number;
+                rowId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                owner?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeysetPageReportItem"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    save_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    explain: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    excel: {
+        parameters: {
+            query?: {
+                token?: string;
+                name?: string;
+                format?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    excelFormat: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcelFormatRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcelFormatToken"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    formats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormatsView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    save_2: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    /** @description Path of the created resource, when it has one */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormatsView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    choose: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormatsView"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    screen: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    get_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportView"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    delete_5: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    sharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sharing"];
+                };
+            };
+            /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+        };
+    };
+    share: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+                /** @description A UUID naming this change: a retry with the same key and body gets the stored answer (Idempotent-Replay: true) instead of running again */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The revision of the record, the value a following change sends in If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sharing"];
+                };
+            };
+            /** @description The record changed since the revision named in If-Match */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
+            };
+            /** @description The change names no revision: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailRecord"];
+                };
             };
             /** @description Problem details (RFC 9457): code, catalog key, parameters and the rendered text */
             default: {
@@ -20170,7 +24224,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: {
                 days?: number;
@@ -20276,7 +24330,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -20789,7 +24843,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;

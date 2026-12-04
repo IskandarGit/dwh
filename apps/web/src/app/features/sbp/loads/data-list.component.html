@@ -1,0 +1,243 @@
+<div class="sbp-page">
+  <ui-page-header countTestId="sbp-data-count" [title]="'sbp.nav.data' | t" [count]="loaded() ? loads().length : null">
+    @if (canEdit()) {
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="primary"
+        smtIcon="upload_file"
+        routerLink="/sbp/data/upload"
+        data-testid="sbp-data-upload"
+      >
+        {{ 'sbp.data.upload' | t }}
+      </a>
+    }
+  </ui-page-header>
+
+  @if (errors().length) {
+    <smt-alert smtTone="danger" data-testid="sbp-data-error">{{ errors().join('; ') }}</smt-alert>
+  }
+
+  @if (loads().length) {
+    <div class="tiles sbp-tiles" data-testid="sbp-data-tiles">
+      <ui-kpi-card
+        icon="description"
+        tone="primary"
+        data-testid="sbp-data-tile-files"
+        [label]="'sbp.data.tile.files' | t"
+        [value]="'' + tiles().files"
+      >
+        {{ 'sbp.data.tile.read_note' | t: { n: num(tiles().read) } }}
+      </ui-kpi-card>
+      <ui-kpi-card
+        icon="task_alt"
+        tone="success"
+        data-testid="sbp-data-tile-loaded"
+        [label]="'sbp.data.tile.loaded' | t"
+        [value]="num(tiles().loaded)"
+      />
+      <ui-kpi-card
+        data-testid="sbp-data-tile-rejected"
+        [icon]="tiles().rejected > 0 ? 'report' : 'verified'"
+        [tone]="tiles().rejected > 0 ? 'warning' : 'success'"
+        [label]="'sbp.data.tile.rejected' | t"
+        [value]="num(tiles().rejected)"
+      >
+        @if (tiles().withRemarks) {
+          {{ 'sbp.data.tile.rejected_note' | t: { n: tiles().withRemarks } }}
+        } @else {
+          {{ 'sbp.data.tile.no_remarks' | t }}
+        }
+      </ui-kpi-card>
+      @if (tiles().last; as last) {
+        <ui-kpi-card
+          icon="schedule"
+          tone="info"
+          data-testid="sbp-data-tile-last"
+          [label]="'sbp.data.tile.last' | t"
+          [value]="(when(last) | date: 'dd.MM.yyyy HH:mm') ?? ''"
+        >
+          {{ last.fileName }} · {{ 'sbp.data.sheet_of' | t: { sheet: last.sheet ?? '' } }}
+        </ui-kpi-card>
+      }
+    </div>
+  }
+
+  <ui-local-table
+    data-testid="sbp-data-loads"
+    [rows]="loads()"
+    [config]="config()"
+    [loading]="!loaded()"
+    [emptyTemplate]="emptyState"
+  />
+
+  @if (drafts().length) {
+    <section class="sbp-section" [attr.aria-label]="'sbp.data.drafts_title' | t">
+      <h2 class="sbp-section__title">{{ 'sbp.data.drafts_title' | t }}</h2>
+      <ui-local-table data-testid="sbp-data-drafts" [rows]="drafts()" [config]="draftsConfig()" />
+    </section>
+  }
+</div>
+
+<ng-template #emptyState>
+  <div class="sbp-empty">
+    <span class="material-symbols-outlined sbp-empty__icon" aria-hidden="true">upload_file</span>
+    <p class="sbp-empty__text" data-testid="sbp-data-empty">{{ 'sbp.data.empty' | t }}</p>
+    @if (canEdit()) {
+      <a tabindex="0" smt-button smtVariant="primary" routerLink="/sbp/data/upload">{{ 'sbp.data.upload' | t }}</a>
+    }
+  </div>
+</ng-template>
+
+<ng-template #fileCell let-item>
+  <div class="sbp-cell" data-testid="sbp-data-load">
+    <span class="sbp-name" data-testid="sbp-data-card">
+      <a tabindex="0" class="sbp-link" data-testid="sbp-data-open" [routerLink]="['/sbp/data/upload', item.id]">{{
+        item.fileName
+      }}</a>
+    </span>
+    <span class="sbp-muted">
+      {{ 'sbp.data.sheet_of' | t: { sheet: item.sheet ?? '' } }} ·
+      {{ when(item) | date: 'dd.MM.yyyy HH:mm' }}
+    </span>
+    @if ((item.formLoads ?? 1) > 1) {
+      <span class="sbp-muted" data-testid="sbp-data-form">
+        {{ 'sbp.data.form_loads' | t: { n: item.formLoads ?? 1 } }}
+      </span>
+    }
+  </div>
+</ng-template>
+<ng-template #keysCell let-item>
+  <div class="sbp-cell" data-testid="sbp-data-keys">
+    @for (key of keys(item); track key) {
+      <span>{{ key }}</span>
+    } @empty {
+      <span class="sbp-muted">{{ 'sbp.data.no_keys' | t }}</span>
+    }
+  </div>
+</ng-template>
+<ng-template #rowsCell let-item>
+  <div class="sbp-cell" data-testid="sbp-data-rows">
+    @if (item.counts; as counts) {
+      <span data-testid="sbp-data-read">{{ 'sbp.data.rows.read' | t: { n: num(counts.read) } }}</span>
+      <span data-testid="sbp-data-loaded">{{ 'sbp.data.rows.loaded' | t: { n: num(counts.loaded) } }}</span>
+      <span data-testid="sbp-data-rejected" [class.sbp-warn-text]="counts.rejected > 0">
+        {{ 'sbp.data.rows.rejected' | t: { n: num(counts.rejected) } }}
+      </span>
+    } @else {
+      <span class="sbp-muted">{{ 'sbp.data.no_keys' | t }}</span>
+    }
+  </div>
+</ng-template>
+<ng-template #periodCell let-item>
+  <span data-testid="sbp-data-period">{{ period(item) }}</span>
+</ng-template>
+<ng-template #checkCell let-item>
+  <div class="sbp-inline">
+    @for (badge of badges(item); track badge.key) {
+      <smt-badge smtSize="SM" data-testid="sbp-data-badge" [smtVariant]="badgeVariant(badge)">{{
+        text(badge)
+      }}</smt-badge>
+    }
+  </div>
+</ng-template>
+<ng-template #actionsCell let-item>
+  <div class="sbp-actions">
+    <a
+      tabindex="0"
+      smt-button
+      smtVariant="secondary"
+      smtSize="sm"
+      smtIcon="account_tree"
+      data-testid="sbp-data-links"
+      [routerLink]="['/sbp/data/links', item.id]"
+      [attr.title]="'sbp.links.open_hint' | t"
+    >
+      {{ 'sbp.links.open' | t }}
+    </a>
+    @if (canEdit()) {
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="secondary"
+        smtSize="sm"
+        routerLink="/sbp/data/upload"
+        data-testid="sbp-data-new-period"
+        [queryParams]="bring('period', item)"
+        [attr.title]="'sbp.data.new_period_hint' | t"
+      >
+        {{ 'sbp.data.new_period' | t }}
+      </a>
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="secondary"
+        smtSize="sm"
+        routerLink="/sbp/data/upload"
+        data-testid="sbp-data-replace"
+        [queryParams]="bring('replace', item)"
+        [attr.title]="'sbp.data.replace_hint' | t"
+      >
+        {{ 'sbp.data.replace' | t }}
+      </a>
+      <button
+        smt-button
+        type="button"
+        smtVariant="danger"
+        smtSize="sm"
+        smtIcon="delete"
+        data-testid="sbp-data-remove-loaded"
+        (click)="askRemove(item)"
+      >
+        {{ 'common.delete' | t }}
+      </button>
+    }
+  </div>
+</ng-template>
+
+<ng-template #draftFileCell let-item>
+  <div class="sbp-cell" data-testid="sbp-data-draft">
+    <span>{{ item.fileName }}</span>
+    <span class="sbp-muted">
+      @if (item.sheet) {
+        {{ 'sbp.data.sheet_of' | t: { sheet: item.sheet } }}
+      } @else {
+        {{ 'sbp.data.sheet_none' | t }}
+      }
+    </span>
+    @if (item.origin) {
+      <span class="sbp-muted" data-testid="sbp-data-draft-origin">{{ originText(item) }}</span>
+    }
+  </div>
+</ng-template>
+<ng-template #draftChangedCell let-item>
+  <span class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+</ng-template>
+<ng-template #draftActionsCell let-item>
+  @if (canEdit()) {
+    <div class="sbp-actions">
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="secondary"
+        smtSize="sm"
+        smtIcon="play_arrow"
+        data-testid="sbp-data-continue"
+        [routerLink]="['/sbp/data/upload', item.id]"
+      >
+        {{ 'sbp.data.continue' | t }}
+      </a>
+      <button
+        smt-button
+        type="button"
+        smtVariant="danger"
+        smtSize="sm"
+        smtIcon="delete"
+        data-testid="sbp-data-remove"
+        (click)="askRemove(item)"
+      >
+        {{ 'common.delete' | t }}
+      </button>
+    </div>
+  }
+</ng-template>

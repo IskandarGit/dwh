@@ -1,0 +1,16 @@
+# Words of a header cell that mean "of which": such a cell belongs to its neighbour on the left, and the name of
+# the column becomes "<neighbour> / <word ...>". One per line, lower case; a cell matches when it starts with the
+# word and no letter follows it.
+шундан
+жумладан
+шу жумладан
+из них
+в том числе
+в т.ч.
+в т. ч.
+в т.ч
+в т. ч
+в тч
+в т ч
+including
+of which

@@ -1,0 +1,82 @@
+@if (check(); as view) {
+  @if (view.rejectedCount) {
+    <div class="sbp-tabs-head" data-testid="sbp-check-errors-head">
+      <smt-tab-bar
+        data-testid="sbp-check-tabs"
+        smtIdPrefix="sbp-check"
+        [tabs]="tabs()"
+        [value]="shown()"
+        [smtAriaLabel]="'sbp.check.tabs' | t"
+        (valueChange)="onTab($event)"
+      />
+      <button
+        smt-button
+        class="sbp-tabs-head__aside"
+        type="button"
+        smtVariant="secondary"
+        smtSize="sm"
+        smtIcon="download"
+        data-testid="sbp-check-download"
+        [smtLoading]="saving()"
+        [disabled]="disabled()"
+        (click)="download()"
+      >
+        {{ 'sbp.check.rejected.download' | t }}
+      </button>
+    </div>
+    <div
+      class="sbp-stack"
+      id="sbp-check-panel"
+      role="tabpanel"
+      [attr.aria-labelledby]="'sbp-check-' + shown() + '-tab'"
+    >
+      @if (shown() === 'rows') {
+        <app-sbp-check-rejected class="sbp-stack" [check]="view" [disabled]="disabled()" (showAll)="showAll.emit()" />
+      } @else {
+        <ui-local-table data-testid="sbp-check-lines" [rows]="lines()" [config]="config()" />
+      }
+    </div>
+  } @else if (lines().length) {
+    <div class="sbp-section__head">
+      <h3 class="sbp-section__title" data-testid="sbp-check-to-check">{{ 'sbp.check.to_check' | t }}</h3>
+    </div>
+    <ui-local-table data-testid="sbp-check-lines" [rows]="lines()" [config]="config()" />
+  }
+}
+
+<ng-template #whatCell let-line>
+  <span class="sbp-wrap" data-testid="sbp-check-what" [class.sbp-err-child]="line.child">{{ what(line) }}</span>
+</ng-template>
+<ng-template #whereCell let-line>
+  <!-- The numbers of the rows stand after the column: the cell wraps, nothing of it is cut off. -->
+  <span class="sbp-wrap" data-testid="sbp-check-line">{{ where(line) }}</span>
+</ng-template>
+<ng-template #actionCell let-line>
+  @if (line.action; as action) {
+    @if (action.kind === 'column' && canEdit()) {
+      <smt-dropdown-button
+        class="sbp-nowrap"
+        data-testid="sbp-check-fix"
+        [label]="'sbp.check.fix' | t"
+        [items]="fixItems()"
+        [disabled]="disabled()"
+        [smtTooltip]="'sbp.check.fix_hint' | t"
+        (itemSelect)="fix.emit({ letters: action.letters, how: $event })"
+      />
+    }
+    @if (action.kind === 'add' && canAdd()) {
+      <a
+        tabindex="0"
+        smt-button
+        class="sbp-nowrap"
+        smtVariant="secondary"
+        smtSize="sm"
+        data-testid="sbp-check-add"
+        [routerLink]="['/sbp/refs', action.bookId]"
+        [queryParams]="{ addRow: 1, code: action.code, fromLoad: check().loadId }"
+      >
+        {{ 'sbp.check.action.add_to_book' | t }}
+      </a>
+    }
+  }
+</ng-template>

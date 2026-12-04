@@ -1,0 +1,95 @@
+@if (view(); as sheet) {
+  @if (!sheet.header) {
+    <smt-alert smtTone="warning" data-testid="sbp-upload-no-header">
+      {{ 'sbp.upload.header_not_found' | t }}
+    </smt-alert>
+  }
+  <div class="sbp-fields-row" data-testid="sbp-upload-place">
+    <smt-control class="sbp-field-md" [smtLabel]="'sbp.upload.first_cell' | t">
+      <smt-input
+        smtFieldId="sbp-upload-first-cell"
+        smtTestId="sbp-upload-first-cell"
+        [maxLength]="12"
+        [value]="firstCell()"
+        [disabled]="busy()"
+        (input)="setFirstCell($event)"
+        (keydown.enter)="apply()"
+      />
+    </smt-control>
+    <smt-control class="sbp-field-md" [smtLabel]="'sbp.upload.last_row' | t">
+      <smt-input
+        smtFieldId="sbp-upload-last-row"
+        smtTestId="sbp-upload-last-row"
+        inputmode="numeric"
+        [maxLength]="7"
+        [value]="lastRow()"
+        [disabled]="busy()"
+        (input)="setLastRow($event)"
+        (keydown.enter)="apply()"
+      />
+    </smt-control>
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      data-testid="sbp-upload-apply"
+      [smtLoading]="applying()"
+      [disabled]="!canApply()"
+      (click)="apply()"
+    >
+      {{ 'sbp.upload.apply' | t }}
+    </button>
+    @if (sheet.header) {
+      <app-sbp-upload-cut
+        class="sbp-contents"
+        [loadId]="load().id"
+        [place]="placeKey()"
+        [disabled]="busy()"
+        (working)="working.emit($event)"
+        (failed)="failed.emit($event)"
+      />
+    }
+    @if (moved() && sheet.guess; as guess) {
+      <span class="sbp-muted sbp-static" data-testid="sbp-upload-guess">
+        {{ 'sbp.upload.guess_was' | t: { cell: guess.firstCell, last: guess.lastRow } }}
+      </span>
+    }
+  </div>
+
+  <div class="sbp-grid" data-testid="sbp-upload-grid">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" class="sbp-grid__corner"></th>
+          @for (letters of sheet.grid.letters; track letters) {
+            <th scope="col">{{ letters }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of sheet.grid.rows; track row.rowNo) {
+          <tr
+            [class.sbp-grid__skip]="row.kind === 'skip'"
+            [class.sbp-grid__header]="row.kind === 'header'"
+            [attr.data-kind]="row.kind"
+          >
+            <th scope="row">{{ row.rowNo }}</th>
+            @for (cell of row.cells; track $index) {
+              <td [class.sbp-grid__left]="isLeft($index)">{{ cell }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (sheet.grid.moreRows > 0) {
+    <p class="sbp-muted" data-testid="sbp-upload-more-rows">
+      {{ 'sbp.upload.more_rows' | t: { n: sheet.grid.moreRows } }}
+    </p>
+  }
+  @if (sheet.grid.moreColumns > 0) {
+    <p class="sbp-muted" data-testid="sbp-upload-more-columns">
+      {{ 'sbp.upload.more_columns' | t: { n: sheet.grid.moreColumns } }}
+    </p>
+  }
+}

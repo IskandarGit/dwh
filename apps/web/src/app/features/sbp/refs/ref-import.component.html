@@ -1,0 +1,143 @@
+<input
+  #picker
+  hidden
+  type="file"
+  accept=".xlsx"
+  data-testid="sbp-import-file"
+  [attr.aria-label]="'sbp.import.choose_file' | t"
+  (change)="onFile($event)"
+/>
+<button
+  smt-button
+  type="button"
+  smtVariant="secondary"
+  smtIcon="upload"
+  data-testid="sbp-import-open"
+  [smtSize]="small() ? 'sm' : 'md'"
+  (click)="picker.click()"
+>
+  {{ 'sbp.import.button' | t }}
+</button>
+
+<smt-dialog smtSize="lg" [open]="open()" [smtTitle]="('sbp.import.title' | t) + ' ' + ref().name" (closed)="close()">
+  <ng-template smtDialogContent>
+    <div body class="sbp-dialog" data-testid="sbp-import">
+      <div class="sbp-fields">
+        <smt-control class="form-group" [smtLabel]="'sbp.import.file' | t">
+          <smt-tag data-testid="sbp-import-name" [label]="fileName()" />
+        </smt-control>
+        @if (preview(); as sheet) {
+          <smt-control class="form-group" [smtLabel]="'sbp.import.sheet' | t">
+            <smt-select
+              smtTriggerId="sbp-import-sheet-field"
+              data-testid="sbp-import-sheet"
+              [disabled]="!!busy() || !!result()"
+              [options]="sheetOptions()"
+              [allowClear]="false"
+              [value]="sheet.sheet"
+              (valueChange)="onSheet($event ?? sheet.sheet)"
+            ></smt-select>
+          </smt-control>
+        }
+      </div>
+
+      @if (busy() === 'reading') {
+        <p class="sbp-muted" role="status">{{ 'sbp.import.reading' | t }}</p>
+      }
+
+      @if (preview(); as sheet) {
+        @if (result(); as done) {
+          <smt-alert [smtTone]="done.refusedCount > 0 ? 'warning' : 'success'" data-testid="sbp-import-done">
+            {{ 'sbp.import.done' | t: { sheet: done.sheet, added: done.added, refused: done.refusedCount } }}
+          </smt-alert>
+          @if (done.refusedCount > 0) {
+            <h3 class="sbp-section__title">{{ 'sbp.import.refused_title' | t }}</h3>
+            <div class="sbp-scroll">
+              <ui-local-table data-testid="sbp-import-refused" [rows]="refused()" [config]="refusedConfig()" />
+            </div>
+            @if (done.refusedCount > refused().length) {
+              <p class="sbp-muted" data-testid="sbp-import-refused-more">
+                {{ 'sbp.import.refused_more' | t: { shown: refused().length, total: done.refusedCount } }}
+              </p>
+            }
+          }
+        } @else {
+          <p class="sbp-muted" data-testid="sbp-import-info">
+            {{ 'sbp.import.sheet_info' | t: { row: sheet.headerRow, rows: sheet.rowCount } }}
+          </p>
+          <h3 class="sbp-section__title">{{ 'sbp.import.map_title' | t }}</h3>
+          <div class="table-card">
+            <div class="table-scroll sbp-scroll">
+              <table data-testid="sbp-import-columns" [attr.aria-label]="'sbp.import.map_title' | t">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'sbp.import.col.sheet' | t }}</th>
+                    <th scope="col">{{ 'sbp.import.col.samples' | t }}</th>
+                    <th scope="col">{{ 'sbp.import.col.target' | t }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (column of sheet.columns; track column.index) {
+                    <tr data-testid="sbp-import-column">
+                      <td>{{ column.name }}</td>
+                      <td class="sbp-muted">{{ column.samples.join(' · ') }}</td>
+                      <td>
+                        <smt-select
+                          [attr.data-testid]="'sbp-import-target-' + column.index"
+                          [ariaLabel]="column.name"
+                          [disabled]="!!busy()"
+                          [options]="targetOptions()"
+                          [allowClear]="false"
+                          [value]="target(column.index)"
+                          (valueChange)="setTarget(column.index, $event ?? target(column.index))"
+                        ></smt-select>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      }
+
+      @if (errors().length) {
+        <smt-alert smtTone="danger" data-testid="sbp-import-errors">
+          <ul class="sbp-alert-list">
+            @for (line of errors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+    </div>
+
+    <ui-form-actions
+      footer
+      data-testid="sbp-import-actions"
+      [showCancel]="!result()"
+      [submitLabel]="(result() ? 'common.close' : busy() === 'running' ? 'sbp.import.running' : 'sbp.import.run') | t"
+      [submitting]="busy() === 'running'"
+      [submitDisabled]="!preview()"
+      (submitted)="result() ? close() : run()"
+      (cancelled)="close()"
+    >
+      <button
+        uiFormActionsStart
+        smt-button
+        type="button"
+        smtVariant="ghost"
+        smtIcon="upload"
+        data-testid="sbp-import-other"
+        [disabled]="!!busy()"
+        (click)="picker.click()"
+      >
+        {{ 'sbp.import.other_file' | t }}
+      </button>
+    </ui-form-actions>
+  </ng-template>
+</smt-dialog>
+
+<ng-template #refusedRowCell let-line>
+  <span data-testid="sbp-import-refused-row">{{ line.rowNo }}</span>
+</ng-template>

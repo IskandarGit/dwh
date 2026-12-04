@@ -1,0 +1,107 @@
+@if (errors().length) {
+  <smt-alert smtTone="danger" data-testid="sbp-check-errors">
+    <ul class="sbp-alert-list">
+      @for (line of errors(); track line) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  </smt-alert>
+}
+
+@if (view(); as check) {
+  @if (check.blocked) {
+    <smt-alert smtTone="danger" data-testid="sbp-check-blocked">
+      {{ 'sbp.check.blocked.' + check.blocked | t }}
+    </smt-alert>
+  } @else {
+    @if (check.conflicts.length) {
+      <smt-alert smtTone="danger" data-testid="sbp-check-conflict">
+        {{ 'sbp.check.conflict' | t: { cols: conflictLetters() } }}
+      </smt-alert>
+    }
+
+    <div class="sbp-fields-row" data-testid="sbp-check-fields">
+      <smt-control class="sbp-period sbp-labelled" [smtLabel]="'sbp.check.period.label' | t">
+        <span class="sbp-labelled__extra">
+          <span
+            class="material-symbols-outlined sbp-hint-icon"
+            role="img"
+            tabindex="0"
+            data-testid="sbp-check-period-hint"
+            [attr.aria-label]="'sbp.check.period.hint' | t"
+            [smtTooltip]="'sbp.check.period.hint' | t"
+            >info</span
+          >
+        </span>
+        @for (turn of [redraw()]; track turn) {
+          <smt-select
+            class="sbp-labelled__field"
+            smtTriggerId="sbp-check-period-field"
+            data-testid="sbp-check-period"
+            [disabled]="busy() || !canEdit()"
+            [options]="periodOptions()"
+            [allowClear]="false"
+            [value]="check.period.selected"
+            (valueChange)="onPeriod($event)"
+          ></smt-select>
+        }
+      </smt-control>
+      @if (measuresShown()) {
+        <app-sbp-measures
+          class="sbp-contents"
+          data-testid="sbp-check-measures"
+          [lines]="measures()?.lines ?? []"
+          [options]="measures()?.options ?? []"
+          [editable]="canEdit()"
+          [disabled]="busy()"
+          (pick)="onMeasure($event)"
+        />
+      }
+      @if (card(); as load) {
+        <div class="sbp-fact" data-testid="sbp-check-belongs">
+          <span class="sbp-fact__label">{{ 'sbp.card.belongs' | t }}</span>
+          <span class="sbp-static sbp-inline">
+            @for (key of load.keys; track key.bookId) {
+              <smt-tag smtTone="primary" data-testid="sbp-check-key" [label]="keyLabel(key)" />
+            } @empty {
+              <span class="sbp-muted">{{ 'sbp.data.no_keys' | t }}</span>
+            }
+          </span>
+        </div>
+      }
+    </div>
+
+    <app-sbp-check-errors
+      class="sbp-stack"
+      [check]="check"
+      [disabled]="busy()"
+      (fix)="fix($event)"
+      (showAll)="allRejected()"
+      (failed)="onFailed($event)"
+    />
+
+    <app-sbp-check-outcome
+      class="sbp-stack"
+      [check]="check"
+      [loadedAt]="card()?.loadedAt ?? null"
+      [disabled]="busy()"
+      (recheck)="recheck()"
+    />
+  }
+} @else if (busy()) {
+  <p class="sbp-muted" role="status" data-testid="sbp-check-reading">{{ 'sbp.upload.reading' | t }}</p>
+} @else if (errors().length) {
+  <!-- The check did not come (the connection dropped): the person asks for it again, without leaving the step. -->
+  <div class="sbp-actions">
+    <button
+      smt-button
+      type="button"
+      smtVariant="secondary"
+      smtIcon="refresh"
+      data-testid="sbp-check-retry"
+      (click)="recheck()"
+    >
+      {{ 'sbp.check.recheck' | t }}
+    </button>
+  </div>
+}

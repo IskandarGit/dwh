@@ -1,0 +1,752 @@
+/*
+ * The "reports" screen of module sbp. Buttons, menu buttons, fields, selects, checkboxes, alerts, the windows and
+ * the side panel are the components of the kit; this sheet places them and draws what the kit has no component
+ * for: the list of fields with their drag handles, the strip of the shelves with the frame of a chip and the drop
+ * zone of a shelf, and the table of a report — which takes the look of the pivot table of the platform's own
+ * reports.
+ */
+
+/* --- the head of the page: the title, the saved reports and what is done with the report — in one line */
+.sbp-rpt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.sbp-rpt-head__saved {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+/* --- the page: the fields on the left, the layout and the table on the right */
+.sbp-rpt-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.sbp-rpt-grid--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sbp-rpt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (width <= 900px) {
+  .sbp-rpt-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- the saved reports: the list right after the title, the buttons at the right edge */
+.sbp-rpt-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sbp-rpt-saved__field {
+  flex: 0 1 20rem;
+  min-width: 12rem;
+}
+
+/* --- the fields a report may take */
+.sbp-rpt-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.sbp-rpt-fields__group {
+  margin: 0.375rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-fields__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sbp-rpt-fields__hint {
+  margin: -0.25rem 0 0;
+  font-size: 0.8125rem;
+}
+
+/* A field is one line: the handle it is dragged by, its sign and words, and its one small button on the right. */
+.sbp-rpt-field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.125rem;
+  border-radius: var(--radius-md);
+  cursor: grab;
+}
+
+.sbp-rpt-field:hover,
+.sbp-rpt-field:focus-within {
+  background: var(--bg-hover);
+}
+
+.sbp-rpt-field--sub {
+  padding-left: 1.5rem;
+}
+
+/* The handle reads as the handle of the sortable list of the kit. */
+.sbp-rpt-field__grip {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+  color: var(--text-muted);
+}
+
+/* The sign of a field and its words: the words wrap beside the sign, never under it. */
+.sbp-rpt-field__head {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.sbp-rpt-field__text {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.375rem;
+  min-width: 0;
+}
+
+.sbp-rpt-field__icon {
+  font-size: 1.125rem;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-field__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.sbp-rpt-field > button,
+.sbp-rpt-field > smt-dropdown-button {
+  flex-shrink: 0;
+}
+
+/* --- the shelves: one strip above the table, the four shelves in a row and the totals at its end */
+.sbp-rpt-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.25rem;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+/* A shelf is as wide as its chips; when the strip is tight, the whole shelf goes to the next line. Its edge is
+   not seen until something is dragged. */
+.sbp-rpt-shelf {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.125rem 0.375rem;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-md);
+}
+
+/* While a field or a chip is dragged, every shelf that would take it is lit; the one under the pointer — more. */
+.sbp-rpt-shelf--ready {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+
+.sbp-rpt-shelf--over {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.sbp-rpt-shelf__title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-shelf__empty {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* A chip: the button of its name and its "more" button in one frame. */
+.sbp-rpt-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  cursor: grab;
+}
+
+.sbp-rpt-chip--open {
+  border-color: var(--primary);
+}
+
+.sbp-rpt-chip__name {
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.sbp-rpt-chip--open .sbp-rpt-chip__name {
+  color: var(--primary);
+}
+
+.sbp-rpt-chip__hint {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.sbp-rpt-strip__end {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-left: 0.25rem;
+  border-left: 1px solid var(--border-color);
+}
+
+/* --- the setting of the chosen field */
+.sbp-rpt-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.sbp-rpt-setup .sbp-section__head {
+  justify-content: space-between;
+}
+
+.sbp-rpt-setup__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.sbp-rpt-setup__field {
+  display: flex;
+  flex: 0 1 16rem;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 12rem;
+}
+
+.sbp-rpt-setup__field--wide {
+  flex: 1 1 24rem;
+}
+
+.sbp-rpt-setup__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+/* --- the table: the standard look of a report, one for every report */
+.sbp-rpt-report .sbp-section__head {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+/* What is done with the report, in the head of its card: the format, the download, the whole window. */
+.sbp-rpt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.sbp-rpt-tools__look {
+  width: 14rem;
+}
+
+.sbp-rpt-report__names {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+/* A report with a colour of its own is drawn as a sheet: its name and its periods lie on the same paper as the
+   table, so the colours of the format read the same in the light and in the dark theme. */
+.sbp-rpt-report__names--sheet {
+  padding: 0.25rem 0.625rem;
+  border-radius: 6px;
+}
+
+/* The periods of the data, under the name of the report. */
+.sbp-rpt-report__period {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* In the whole window the card keeps its head and scrolls the table alone, so the head of the table stays in place. */
+.sbp-rpt-report--full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.sbp-rpt-report--full .sbp-rpt-wrap {
+  max-height: none;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.sbp-rpt-warnings {
+  margin: 0;
+  padding-left: 1.125rem;
+}
+
+/* The window of the table reaches the bottom of the screen when the shelves stand in one line above it; on a low
+   screen it is never lower than it was. */
+.sbp-rpt-wrap {
+  overflow: auto;
+  max-height: max(34rem, calc(100vh - 19rem));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.sbp-rpt-wrap:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Every column has the width its numbers need, so the table is as wide as its columns, not as its window. */
+.sbp-rpt-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.sbp-rpt-table th,
+.sbp-rpt-table td {
+  height: 30px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* The head: its names are wrapped by words, and every row of it stays in place (its place is set by the script). */
+.sbp-rpt-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: auto;
+  padding: 6px 10px;
+  background-color: var(--bg-hover);
+  color: var(--text-main);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+.sbp-rpt-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sbp-rpt-table thead .sbp-rpt-table__grp {
+  text-align: center;
+}
+
+/* A cut of the columns that has cuts under it: its name stays in sight while its columns scroll. */
+.sbp-rpt-table thead .sbp-rpt-table__grp--upper {
+  overflow: visible;
+  text-align: left;
+}
+
+.sbp-rpt-table__upper {
+  position: sticky;
+  left: var(--sbp-rpt-upper, 0);
+  display: inline-block;
+}
+
+/* The labels of the rows: the ones in place stay at the left edge (their place is set by the script). */
+.sbp-rpt-table .sbp-rpt-table__stuck {
+  position: sticky;
+  z-index: 2;
+}
+
+.sbp-rpt-table thead .sbp-rpt-table__stuck {
+  z-index: 6;
+}
+
+.sbp-rpt-table .sbp-rpt-table__lbl--last {
+  border-right: 1px solid var(--border-color);
+}
+
+.sbp-rpt-table .sbp-rpt-table__lbl--nested {
+  padding-left: 28px;
+}
+
+/* The first value of a column of the table starts a group: a line parts the groups, a heavier one — the first cuts. */
+.sbp-rpt-table .sbp-rpt-table__sep {
+  border-left: 1px solid var(--border-color);
+}
+
+.sbp-rpt-table .sbp-rpt-table__sep--heavy {
+  border-left-width: 2px;
+}
+
+/* The columns of a total and of a subtotal. */
+.sbp-rpt-table tbody .sbp-rpt-table__totalcol {
+  background-color: var(--bg-app);
+  font-weight: 600;
+}
+
+/* A group of rows: its name and its subtotal. */
+.sbp-rpt-table .sbp-rpt-table__group th,
+.sbp-rpt-table .sbp-rpt-table__group td {
+  background-color: var(--bg-hover);
+  font-weight: 600;
+}
+
+/* The total stays in place under the head. */
+.sbp-rpt-table .sbp-rpt-table__grand th,
+.sbp-rpt-table .sbp-rpt-table__grand td {
+  position: sticky;
+  top: var(--sbp-rpt-head, 0);
+  z-index: 3;
+  background-color: var(--primary-subtle);
+  font-weight: 600;
+}
+
+.sbp-rpt-table .sbp-rpt-table__grand .sbp-rpt-table__stuck {
+  z-index: 5;
+}
+
+/* A row of what is not set, empty or not in the book. */
+.sbp-rpt-table .sbp-rpt-table__miss th,
+.sbp-rpt-table .sbp-rpt-table__miss td {
+  color: var(--warning-text);
+  font-style: italic;
+}
+
+.sbp-rpt-table .sbp-rpt-table__zero {
+  color: var(--text-light);
+}
+
+.sbp-rpt-table .sbp-rpt-table__miss .sbp-rpt-table__zero {
+  color: var(--warning-text);
+}
+
+.sbp-rpt-table tbody .sbp-rpt-table__neg {
+  color: var(--danger-text);
+}
+
+/* A number of the table is a button that looks like the number it is. */
+.sbp-rpt-table__cell {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.sbp-rpt-table__cell:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.sbp-rpt-table__cell:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* --- a report painted by a format: the sizes, the lines and the places of its texts come from the format; what a
+   cell is painted with is set on the cell itself */
+.sbp-rpt-table.sbp-rpt-table--own th,
+.sbp-rpt-table.sbp-rpt-table--own td {
+  border-bottom-color: var(--sbp-f-grid);
+  font-size: var(--sbp-f-size);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own tbody th,
+.sbp-rpt-table.sbp-rpt-table--own tbody td {
+  height: var(--sbp-f-row);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own .num {
+  text-align: var(--sbp-f-align);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own thead .sbp-rpt-table__grp {
+  text-align: var(--sbp-f-head-align);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own thead .sbp-rpt-table__grp--upper {
+  text-align: left;
+}
+
+.sbp-rpt-table.sbp-rpt-table--own .sbp-rpt-table__sep {
+  border-left-color: var(--sbp-f-sep);
+}
+
+.sbp-rpt-table.sbp-rpt-table--own .sbp-rpt-table__lbl--last {
+  border-right-color: var(--sbp-f-sep);
+}
+
+/* Lines around every cell, as in a sheet: the line between two groups of columns is the darker one. */
+.sbp-rpt-table.sbp-rpt-table--full th,
+.sbp-rpt-table.sbp-rpt-table--full td {
+  border-right: 1px solid var(--sbp-f-grid);
+}
+
+.sbp-rpt-table.sbp-rpt-table--full .sbp-rpt-table__sep {
+  border-left-width: 0;
+}
+
+.sbp-rpt-table.sbp-rpt-table--full .sbp-rpt-table__sep--heavy {
+  border-left: 1px solid var(--sbp-f-sep);
+}
+
+.sbp-rpt-table.sbp-rpt-table--full .sbp-rpt-table__lbl--last {
+  border-right: 1px solid var(--sbp-f-sep);
+}
+
+.sbp-rpt-table.sbp-rpt-table--upper thead th {
+  font-size: 0.86em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sbp-rpt-table.sbp-rpt-table--nowrap thead th {
+  white-space: nowrap;
+}
+
+/* A long label goes on to a second line instead of being cut. */
+.sbp-rpt-table.sbp-rpt-table--wrap-labels tbody .sbp-rpt-table__lbl {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The total scrolls away with the rows when the format does not keep it in place. */
+.sbp-rpt-table .sbp-rpt-table__grand.sbp-rpt-table__grand--loose th,
+.sbp-rpt-table .sbp-rpt-table__grand.sbp-rpt-table__grand--loose td {
+  top: auto;
+  z-index: auto;
+}
+
+.sbp-rpt-table .sbp-rpt-table__grand.sbp-rpt-table__grand--loose .sbp-rpt-table__stuck {
+  z-index: 2;
+}
+
+/* --- the format is being set: a click picks a part, and the picked part is outlined; the colour of a cell stays
+   in sight under the lines */
+.sbp-rpt-report--formatting .sbp-section__title,
+.sbp-rpt-report--formatting .sbp-rpt-report__period,
+.sbp-rpt-report--formatting .sbp-rpt-table th,
+.sbp-rpt-report--formatting .sbp-rpt-table td,
+.sbp-rpt-report--formatting .sbp-rpt-table__cell {
+  cursor: pointer;
+}
+
+.sbp-rpt-report--formatting .sbp-rpt-table__cell:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sbp-rpt-report__picked {
+  border-radius: 4px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sbp-rpt-table .sbp-rpt-table__selr > th,
+.sbp-rpt-table .sbp-rpt-table__selr > td {
+  box-shadow:
+    inset 0 2px 0 var(--primary),
+    inset 0 -2px 0 var(--primary);
+}
+
+.sbp-rpt-table .sbp-rpt-table__selc {
+  box-shadow:
+    inset 2px 0 0 var(--primary),
+    inset -2px 0 0 var(--primary);
+}
+
+.sbp-rpt-table .sbp-rpt-table__selb {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.sbp-rpt-report__hint {
+  margin: 0 0 0.5rem;
+  padding: 0.4375rem 0.6875rem;
+  border-radius: 8px;
+  background-color: var(--primary-subtle);
+  color: var(--text-main);
+  font-size: 0.8125rem;
+}
+
+/* The right edge of a head cell: it is dragged to make the column wider or narrower. */
+.sbp-rpt-table__grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sbp-rpt-table__grip:hover,
+.sbp-rpt-table__grip:active {
+  background-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+/* The report and, beside it, the panel of its format; on a narrow screen the panel goes under the report. */
+.sbp-rpt-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.sbp-rpt-work--open {
+  grid-template-columns: minmax(0, 1fr) 21.75rem;
+}
+
+@media (max-width: 1100px) {
+  .sbp-rpt-work--open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- where the data is from */
+.sbp-rpt-sources .sbp-section__head {
+  justify-content: space-between;
+}
+
+.sbp-rpt-sources .sbp-section__title {
+  font-size: 1rem;
+}
+
+.sbp-rpt-sources .sbp-section__title .sbp-muted {
+  font-weight: 400;
+}
+
+.sbp-rpt-sources .sbp-section__title smt-badge {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
+.sbp-rpt-sources smt-alert {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.sbp-rpt-src {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sbp-rpt-src--warn {
+  border-left: 3px solid var(--warning-text);
+  padding-left: 0.75rem;
+}
+
+.sbp-rpt-src__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.sbp-rpt-src__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.125rem;
+  font-size: 0.875rem;
+}
+
+.sbp-rpt-src__name {
+  font-weight: 500;
+}
+
+.sbp-rpt-src__select {
+  display: inline-block;
+  min-width: 16rem;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+/* --- what a number is made of */
+.sbp-rpt-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}

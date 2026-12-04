@@ -17,6 +17,7 @@ import {
   COLLAPSED_SECTIONS_KEY,
   SECTION_ICON_MAP,
 } from '../app-shell.models';
+import { SBP_REFS_NAV_ID, SbpNavService } from '@features/sbp/sbp-nav.service';
 
 /**
  * Navigation state of one application shell: which sections the person may
@@ -30,10 +31,13 @@ export class AppShellNavService {
   private readonly navService = inject(NavigationService);
   private readonly notifService = inject(NotificationService);
   private readonly router = inject(Router);
+  /** Module sbp brings its section when the application provides its menu service. */
+  private readonly sbpNav = inject(SbpNavService, { optional: true });
 
   readonly isCollapsed = signal<boolean>(loadCollapsedState());
   readonly collapsedSections = signal<Set<string>>(loadCollapsedSections());
-  readonly expandedSubmenus = signal<Set<string>>(new Set<string>());
+  /** The submenu of reference books is open from the start: it is the list of the books. */
+  readonly expandedSubmenus = signal<Set<string>>(new Set<string>([SBP_REFS_NAV_ID]));
 
   readonly navSections = computed<NavSection[]>(() =>
     buildNavSections({
@@ -59,6 +63,7 @@ export class AppShellNavService {
       canViewSettings: () => this.canViewSettings(),
       hasPermission: (permission) => this.permService.hasPermissionKey(permission),
       unreadCount: () => this.notifService.unreadCount(),
+      leadingSection: this.sbpNav?.section() ?? null,
     }),
   );
 

@@ -1,0 +1,352 @@
+package com.smartup24.cms.instance.sbp.reports;
+
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.By;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Hit;
+import com.smartup24.cms.instance.sbp.loads.SbpBooks;
+import com.smartup24.cms.instance.sbp.loads.SbpCheck;
+import com.smartup24.cms.instance.sbp.loads.SbpCheck.Refused;
+import com.smartup24.cms.instance.sbp.loads.SbpCheck.Result;
+import com.smartup24.cms.instance.sbp.loads.SbpCheck.TotalCheck;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns;
+import com.smartup24.cms.instance.sbp.loads.SbpMeasures;
+import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
+import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
+import com.smartup24.cms.instance.sbp.loads.SbpTotals.Row;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.DateCol;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Entry;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.FileRow;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Info;
+import com.smartup24.cms.instance.sbp.reports.SbpLentaParts.Key;
+import com.smartup24.cms.instance.sbp.reports.SbpReportData.Source;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The ribbon of values every report is counted from: each number of each loaded row of each load is one entry —
+ * the load, the row of the file, the keys of the row (the rows of the reference books its link columns point at),
+ * the period named by the header, the name of the measure (the one a person chose for the column, else the lowest
+ * floor of the header, see {@link SbpMeasures}) and the number itself.
+ * A column of document numbers gives an entry per row with the number as a text: reports count the different ones.
+ * The rows of totals, the rows of the other cuts and the rows the check refuses are not in the ribbon: the very
+ * rules the counts of a load go by. Files of one form shadow each other by periods: the newer one takes the place
+ * of the older one in the months both have.
+ */
+final class SbpLenta {
+
+    /** The period source "the day the rows were loaded": such a load is a snapshot and shadows older ones whole. */
+    static final String NONE_KEY = "__none";
+
+    static final Pattern YEAR = Pattern.compile("(^|\\D)(20\\d\\d)(?!\\d)");
+    static final Pattern DAY = Pattern.compile("(\\d{2})\\.(\\d{2})\\.(\\d{4})");
+    static final Pattern DAY_TEXT = Pattern.compile("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})");
+    static final Pattern MONTH_TEXT = Pattern.compile("^(\\d{4})-(\\d{2})");
+    static final double EXCEL_EPOCH_DAY = 25569;
+    static final double LAST_EXCEL_DAY = 2958466;
+    static final double MILLIS_IN_DAY = 86_400_000d;
+    private static final double ROUND = 1e6;
+    static final int MONTHS_IN_YEAR = 12;
+
+    /** A month ({@code m} from 1), else a quarter ({@code q} from 1), else the year alone. */
+    record Period(int y, int m, int q) {
+
+        /** The key the periods of one form are compared by. */
+        String key() {
+            if (m > 0) {
+                return y + "-" + SbpPeriods.pad2(m);
+            }
+            return q > 0 ? y + "-Q" + q : String.valueOf(y);
+        }
+    }
+
+    /**
+     * The numbers of the ribbon, load after load, row after row of a file. The numbers of one row of a file stand
+     * together, with no number of another row between them: the count of the rows of data in a cell of a report
+     * ({@code SbpReportBuilder}) tells a new row from the same one by the row counted last. A change of this order
+     * has to change that count too.
+     */
+    final List<Entry> rows;
+
+    final Map<Long, Info> byLoad;
+    final ZoneId zone;
+
+    private SbpLenta(List<Entry> rows, Map<Long, Info> byLoad, ZoneId zone) {
+        this.rows = rows;
+        this.byLoad = byLoad;
+        this.zone = zone;
+    }
+
+    /**
+     * Builds the ribbon.
+     *
+     * @param sources the loaded loads, the newest first
+     * @param rowsOf the rows of each load as they are kept, by the number of the load
+     * @param zone the time zone the day of loading is told in
+     */
+    static SbpLenta build(List<Source> sources, Map<Long, List<Row>> rowsOf, SbpBooks books, ZoneId zone) {
+        List<Entry> all = new ArrayList<>();
+        Map<Long, Info> byLoad = new LinkedHashMap<>();
+        Map<String, String> canon = new HashMap<>();
+        for (Source source : sources) {
+            Info info = new Info(source, SbpPeriods.yearOf(source, zone), source.columns());
+            fill(info, rowsOf.getOrDefault(source.id(), List.of()), books, canon);
+            all.addAll(info.entries);
+            byLoad.put(source.load().id(), info);
+        }
+        shadowOlderPeriods(sources, byLoad, zone);
+        List<Entry> live = new ArrayList<>(all.size());
+        for (Entry entry : all) {
+            if (!entry.shadow) {
+                live.add(entry);
+            }
+        }
+        return new SbpLenta(live, byLoad, zone);
+    }
+
+    /** The period of an entry by the source of the period of its load. */
+    @Nullable
+    Period periodOf(Entry entry) {
+        return periodOf(entry, entry.info.periodSource(), zone);
+    }
+
+    private static @Nullable Period periodOf(Entry entry, String source, ZoneId zone) {
+        if (source.equals(SbpCheck.PERIOD_HEADER)) {
+            return entry.period;
+        }
+        if (source.equals(SbpCheck.PERIOD_LOAD)) {
+            ZonedDateTime when = when(entry.info.load).atZone(zone);
+            return new Period(when.getYear(), when.getMonthValue(), 0);
+        }
+        Integer at = entry.info.dateAt.get(source);
+        return at == null ? null : entry.k.dates[at];
+    }
+
+    static Instant when(Source source) {
+        Instant loadedAt = source.load().loadedAt();
+        return loadedAt == null ? source.load().modifiedAt() : loadedAt;
+    }
+
+    /** A link column of a load with its book. */
+    private record RefCol(Column column, int at, @Nullable Book book, String dk) {}
+
+    /** A number column of a load: the period its header names and the name of its measure. */
+    private record NumCol(Column column, int at, @Nullable Period period, String name) {}
+
+    /** The columns of a load by what they give the ribbon: links, dates, numbers and numbers of documents. */
+    private record Cols(List<RefCol> refs, List<Integer> dates, List<NumCol> nums, List<NumCol> ids) {}
+
+    private static void fill(Info info, List<Row> data, SbpBooks books, Map<String, String> canon) {
+        List<Column> columns = info.columns;
+        Cols cols = columnsByRole(info, books, canon);
+        Source source = info.load;
+        int cut = source.load().cut() == null ? 0 : source.load().cut();
+        Set<Integer> refused = refusedRows(info, data, cut, books);
+        for (Row row : data) {
+            if ((cut != 0 && row.cut() != cut) || row.total() || refused.contains(row.rowNo())) {
+                continue;
+            }
+            info.rowCount++;
+            @Nullable Cell[] cells = SbpReportBridge.cells(row);
+            FileRow k = fileRow(row.rowNo(), cells, columns, cols.refs(), cols.dates(), info.year, books);
+            for (NumCol col : cols.nums()) {
+                Cell cell = cells[col.at()];
+                if (cell == null || !SbpReportBridge.isNum(cell)) {
+                    continue;
+                }
+                double value = round(SbpReportBridge.toNum(cell) * col.column().unit());
+                add(
+                        info,
+                        new Entry(
+                                info, k, col.period(), col.name(), col.column().letters(), value, null));
+            }
+            for (NumCol col : cols.ids()) {
+                Cell cell = cells[col.at()];
+                if (cell != null) {
+                    add(info, new Entry(info, k, null, col.name(), col.column().letters(), 1, cell.text()));
+                }
+            }
+        }
+    }
+
+    /** Sorts the columns of a load by their roles and writes down what the load is known by. */
+    private static Cols columnsByRole(Info info, SbpBooks books, Map<String, String> canon) {
+        List<Column> columns = info.columns;
+        List<RefCol> refCols = new ArrayList<>();
+        List<Integer> dateCols = new ArrayList<>();
+        List<NumCol> numCols = new ArrayList<>();
+        List<NumCol> idCols = new ArrayList<>();
+        for (int at = 0; at < columns.size(); at++) {
+            Column column = columns.get(at);
+            info.columnAt.put(column.letters(), at);
+            String role = column.role();
+            if (column.link()) {
+                Target target = Target.of(role);
+                Book book = target == null ? null : books.book(target.bookId());
+                String dk = target == null ? "" : SbpDimKeys.key(target.bookId(), target.roleId());
+                info.keyAt.put(column.letters(), refCols.size());
+                refCols.add(new RefCol(column, at, book, dk));
+                if (!column.fb().isEmpty()) {
+                    info.fallbacks.put(column.letters(), column.fb());
+                }
+            } else if (role.equals(SbpColumns.ROLE_DATE)) {
+                info.dateAt.put(column.letters(), dateCols.size());
+                dateCols.add(at);
+                info.dateCols.add(new DateCol(column.letters(), column.name()));
+            } else if (role.equals(SbpColumns.ROLE_NUM)) {
+                String name = SbpPeriods.canonName(canon, SbpMeasures.name(column));
+                numCols.add(new NumCol(column, at, SbpPeriods.headerPeriod(column.name(), info.year), name));
+            } else if (role.equals(SbpColumns.ROLE_ID)) {
+                idCols.add(new NumCol(column, at, null, SbpPeriods.canonName(canon, SbpMeasures.name(column))));
+            }
+        }
+        for (NumCol col : numCols) {
+            info.hasHeaderPeriod |= col.period() != null;
+            info.measureCols
+                    .computeIfAbsent(col.name(), name -> new ArrayList<>())
+                    .add(col.column().letters());
+        }
+        for (NumCol col : idCols) {
+            info.measureCols
+                    .computeIfAbsent(col.name(), name -> new ArrayList<>())
+                    .add(col.column().letters());
+            info.idNames.add(col.name());
+        }
+        return new Cols(refCols, dateCols, numCols, idCols);
+    }
+
+    /** The rows the check of the load turns down; what the check says of the total of the file is written down. */
+    private static Set<Integer> refusedRows(Info info, List<Row> data, int cut, SbpBooks books) {
+        Set<Integer> refused = new HashSet<>();
+        Result check = SbpCheck.check(info.columns, data, cut, info.load.load().periodSource(), books);
+        for (Refused row : check.refused()) {
+            refused.add(row.row().rowNo());
+        }
+        info.rejected = refused.size();
+        TotalCheck total = check.totalCheck();
+        info.hasTotal = total != null;
+        info.totalCols = total == null ? 0 : total.cols().size();
+        info.totalBad = total == null ? 0 : total.bad();
+        return refused;
+    }
+
+    private static void add(Info info, Entry entry) {
+        info.entries.add(entry);
+        info.rows++;
+        info.measures.merge(entry.name, 1, Integer::sum);
+    }
+
+    private static FileRow fileRow(
+            int rowNo,
+            @Nullable Cell[] cells,
+            List<Column> columns,
+            List<RefCol> refCols,
+            List<Integer> dateCols,
+            int year,
+            SbpBooks books) {
+        Key[] keys = new Key[refCols.size()];
+        for (int index = 0; index < keys.length; index++) {
+            RefCol col = refCols.get(index);
+            Book book = col.book();
+            Long refId = book == null ? null : book.id();
+            Cell cell = cells[col.at()];
+            if (cell == null) {
+                keys[index] = new Key(refId, col.dk(), true, false, null);
+                continue;
+            }
+            By by = SbpColumns.BY_NAME.equals(col.column().by()) ? By.NAME : By.CODE;
+            Hit hit = book == null
+                    ? null
+                    : SbpReportBridge.lookup(
+                            books, book, cell.text(), by, col.column().kind());
+            keys[index] = hit == null
+                    ? new Key(refId, col.dk(), false, false, cell.text())
+                    : new Key(refId, col.dk(), false, true, hit.code());
+        }
+        @Nullable Period[] dates = new Period[dateCols.size()];
+        for (int index = 0; index < dates.length; index++) {
+            Cell cell = cells[dateCols.get(index)];
+            dates[index] = cell == null ? null : SbpPeriods.toPeriod(cell, year);
+        }
+        @Nullable String[] raw = new String[columns.size()];
+        for (int at = 0; at < raw.length; at++) {
+            String role = columns.get(at).role();
+            Cell cell = cells[at];
+            if (cell != null && !role.equals(SbpColumns.ROLE_NUM) && !role.equals(SbpColumns.ROLE_DATE)) {
+                raw[at] = cell.text();
+            }
+        }
+        return new FileRow(rowNo, keys, dates, raw);
+    }
+
+    /**
+     * Files of one form: the newer one shadows the older one by periods. An entry of an older file is not in the
+     * reports when a newer file of the same form has entries of the same period (a month, a quarter, a year or "no
+     * period"). A file whose period is the day of loading is a snapshot: it shadows the older files of the form
+     * whole. Files of different forms do not touch each other.
+     */
+    private static void shadowOlderPeriods(List<Source> sources, Map<Long, Info> byLoad, ZoneId zone) {
+        Map<Long, List<Source>> forms = new LinkedHashMap<>();
+        for (Source source : sources) {
+            Long formNo = source.load().formNo();
+            forms.computeIfAbsent(formNo == null ? source.load().id() : formNo, form -> new ArrayList<>())
+                    .add(source);
+        }
+        for (List<Source> form : forms.values()) {
+            form.sort((one, other) -> {
+                int byTime = when(other).compareTo(when(one));
+                return byTime != 0
+                        ? byTime
+                        : Long.compare(other.load().id(), one.load().id());
+            });
+            Map<String, Source> coveredBy = new HashMap<>();
+            Source snapshotBy = null;
+            for (Source source : form) {
+                Info info = byLoad.get(source.load().id());
+                if (info == null) {
+                    continue;
+                }
+                String periodSource = info.periodSource();
+                Map<String, @Nullable Period> own = new LinkedHashMap<>();
+                for (Entry entry : info.entries) {
+                    Period period = periodOf(entry, periodSource, zone);
+                    String key = period == null ? NONE_KEY : period.key();
+                    if (!own.containsKey(key)) {
+                        own.put(key, period);
+                    }
+                    Source by = snapshotBy != null ? snapshotBy : coveredBy.get(key);
+                    if (by != null) {
+                        entry.shadow = true;
+                        info.shadowed++;
+                        info.shadowedKeys.add(key);
+                        info.shadowedBy.add(by.load().id());
+                    }
+                }
+                info.periods = own;
+                info.snapshot = periodSource.equals(SbpCheck.PERIOD_LOAD);
+                for (String key : own.keySet()) {
+                    coveredBy.putIfAbsent(key, source);
+                }
+                if (info.snapshot && snapshotBy == null) {
+                    snapshotBy = source;
+                }
+            }
+        }
+    }
+
+    /** Numbers of the ribbon keep six decimals: the tails of binary fractions of Excel are cut, fair parts stay. */
+    private static double round(double value) {
+        return Math.round(value * ROUND) / ROUND;
+    }
+}

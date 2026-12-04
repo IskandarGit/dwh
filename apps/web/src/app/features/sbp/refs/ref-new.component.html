@@ -1,0 +1,100 @@
+<smt-dialog smtSize="lg" [open]="true" [smtTitle]="'sbp.nav.ref_new' | t" (closed)="close()">
+  <ng-template smtDialogContent>
+    <div body class="sbp-dialog" data-testid="sbp-new">
+      <smt-progress-stepper
+        data-testid="sbp-new-steps"
+        [smtLabel]="'sbp.new.steps' | t"
+        [smtSteps]="stepItems()"
+        [smtCurrent]="shownStep()"
+        (smtCurrentChange)="pickStep($event)"
+      />
+
+      @switch (step()) {
+        @case (1) {
+          <smt-control class="form-group" [smtLabel]="'sbp.struct.ref_name' | t" [required]="true">
+            <smt-input
+              smtFieldId="sbp-new-name"
+              smtTestId="sbp-new-name"
+              smtFocusInitial
+              [maxLength]="200"
+              [placeholder]="'sbp.new.name_ph' | t"
+              [value]="draft().name"
+              (input)="setText('name', $event)"
+              (keydown.enter)="next()"
+            />
+          </smt-control>
+          <smt-control class="form-group" [smtLabel]="'sbp.struct.ref_descr' | t">
+            <smt-input
+              smtFieldId="sbp-new-descr"
+              smtTestId="sbp-new-descr"
+              [placeholder]="'sbp.new.descr_ph' | t"
+              [value]="draft().descr"
+              (input)="setText('descr', $event)"
+              (keydown.enter)="next()"
+            />
+          </smt-control>
+        }
+        @case (2) {
+          <app-sbp-structure-editor class="sbp-stack" [(draft)]="draft" [targets]="targets()" />
+        }
+        @case (3) {
+          <p data-testid="sbp-new-saved">{{ 'sbp.new.saved' | t: { name: saved()?.name ?? '' } }}</p>
+          <p class="sbp-muted">{{ 'sbp.new.rows_hint' | t }}</p>
+          <div class="sbp-row">
+            @if (saved(); as book) {
+              <app-sbp-ref-import [ref]="book" (loaded)="onLoaded($event)" />
+            }
+            <button
+              smt-button
+              type="button"
+              smtVariant="secondary"
+              smtIcon="add"
+              data-testid="sbp-new-add-row"
+              (click)="addRow()"
+            >
+              {{ 'sbp.rows.add' | t }}
+            </button>
+            <span class="sbp-muted" data-testid="sbp-new-rows">
+              {{ 'sbp.rows.count_label' | t }}: {{ saved()?.rowCount ?? 0 }}
+            </span>
+          </div>
+        }
+      }
+
+      @if (errors().length) {
+        <smt-alert smtTone="danger" data-testid="sbp-new-errors">
+          {{ 'sbp.common.not_saved' | t }}
+          <ul class="sbp-alert-list">
+            @for (line of errors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+    </div>
+
+    <ui-form-actions
+      footer
+      data-testid="sbp-new-actions"
+      [submitLabel]="(step() === 3 ? 'sbp.new.done' : 'sbp.new.next') | t"
+      [cancelLabel]="(saved() ? 'common.close' : 'common.cancel') | t"
+      [submitting]="saving()"
+      (submitted)="next()"
+      (cancelled)="close()"
+    >
+      @if (step() > 1) {
+        <button
+          uiFormActionsStart
+          smt-button
+          type="button"
+          smtVariant="secondary"
+          smtIcon="arrow_back"
+          data-testid="sbp-new-back"
+          (click)="back()"
+        >
+          {{ 'sbp.new.back' | t }}
+        </button>
+      }
+    </ui-form-actions>
+  </ng-template>
+</smt-dialog>

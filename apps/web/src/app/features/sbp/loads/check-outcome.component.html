@@ -1,0 +1,50 @@
+<div class="sbp-out" role="status" data-testid="sbp-check-outcome">
+  @for (line of lines(); track line.kind) {
+    <div class="sbp-out__line" [attr.data-testid]="'sbp-check-out-' + line.kind">
+      <span [class]="'material-symbols-outlined sbp-out__icon sbp-out__icon--' + line.tone" aria-hidden="true">{{
+        line.icon
+      }}</span>
+      <p class="sbp-out__text" [class.sbp-muted]="line.kind === 'calc'">
+        @if (line.kind === 'calc') {
+          <span [attr.data-testid]="leadId(line.kind)">{{ line.lead }}</span>
+        } @else {
+          <strong
+            class="sbp-out__lead"
+            [class.sbp-out__lead--main]="line.kind === 'load'"
+            [class.sbp-danger-text]="line.tone === 'bad'"
+            [attr.data-testid]="leadId(line.kind)"
+            >{{ line.lead }}</strong
+          >
+        }
+        @if (line.parts.length) {
+          &ngsp;<span class="sbp-muted" [attr.data-testid]="'sbp-check-out-' + line.kind + '-rest'">
+            @for (part of line.parts; track $index) {
+              @if (part.tip) {
+                <span class="sbp-dotted" tabindex="0" [attr.data-testid]="part.testId" [smtTooltip]="part.tip">{{
+                  part.text
+                }}</span>
+              } @else {
+                <span [attr.data-testid]="part.testId">{{ part.text }}</span>
+              }
+            }
+          </span>
+        }
+      </p>
+      @if (line.kind === 'load') {
+        <button
+          smt-button
+          type="button"
+          smtVariant="ghost"
+          smtSize="sm"
+          smtIconOnly
+          smtIcon="refresh"
+          data-testid="sbp-check-recheck"
+          [attr.aria-label]="'sbp.check.recheck' | t"
+          [smtTooltip]="(pre() ? 'sbp.check.recheck' : 'sbp.check.recheck_loaded') | t"
+          [disabled]="disabled()"
+          (click)="recheck.emit()"
+        ></button>
+      }
+    </div>
+  }
+</div>

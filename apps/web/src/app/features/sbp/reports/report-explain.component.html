@@ -1,0 +1,53 @@
+<div class="sbp-rpt-explain" data-testid="sbp-rpt-explain">
+  <dl class="sbp-kv">
+    <dt>{{ 'sbp.reports.ui.explain.cell' | t }}</dt>
+    <dd data-testid="sbp-rpt-explain-cell">{{ data.title }}</dd>
+    <dt>{{ data.view.value }}</dt>
+    <dd>
+      <strong data-testid="sbp-rpt-explain-value">{{ data.text }}</strong>
+    </dd>
+    <dt>{{ 'sbp.reports.ui.explain.rows' | t }}</dt>
+    <dd data-testid="sbp-rpt-explain-rows">{{ rows() }}</dd>
+  </dl>
+
+  @for (part of data.view.parts; track $index) {
+    <section class="sbp-section" data-testid="sbp-rpt-explain-part">
+      @if (data.view.parts.length > 1) {
+        <h3 class="sbp-section__title">
+          {{ part.name }} · {{ 'sbp.reports.ui.explain.part_rows' | t: { n: part.n } }}
+        </h3>
+      }
+      <div class="table-card">
+        <div class="table-scroll sbp-scroll sbp-scroll--tall">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'sbp.reports.ui.explain.th.file' | t }}</th>
+                <th scope="col" class="num">{{ 'sbp.reports.ui.explain.th.row' | t }}</th>
+                <th scope="col">{{ 'sbp.reports.ui.explain.th.col' | t }}</th>
+                <th scope="col" class="num">{{ 'sbp.reports.ui.explain.th.value' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of part.rows; track $index) {
+                <tr data-testid="sbp-rpt-explain-row">
+                  <td>{{ row.file }} · {{ row.sheet }}</td>
+                  <td class="num">{{ row.rowNo }}</td>
+                  <td>{{ row.col }}</td>
+                  <td class="num">{{ value(row) }}</td>
+                </tr>
+              }
+              @if (more(part) > 0) {
+                <tr>
+                  <td colspan="4" class="sbp-muted" data-testid="sbp-rpt-explain-more">
+                    {{ 'sbp.reports.ui.explain.more' | t: { n: more(part) } }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  }
+</div>

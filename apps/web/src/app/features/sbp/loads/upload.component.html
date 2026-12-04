@@ -1,0 +1,187 @@
+<div class="sbp-page sbp-wizard" data-testid="sbp-upload" [class.sbp-wizard--fill]="step() === 3">
+  <div class="sbp-wizard__head">
+    <nav class="sbp-crumbs" aria-label="breadcrumb">
+      <a tabindex="0" class="sbp-link" routerLink="/sbp/data">{{ 'sbp.nav.data' | t }}</a>
+      <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
+    </nav>
+    <ui-page-header class="sbp-wizard__title" [title]="'sbp.upload.title' | t">
+      @if (load(); as current) {
+        <!-- One element follows the title: the file and, after a slash, the sheet the load reads — at every step. -->
+        <span pageHeaderAside class="sbp-muted sbp-wizard__where">
+          <span
+            class="sbp-ellipsis sbp-wizard__file"
+            data-testid="sbp-upload-file-name"
+            [attr.title]="current.fileName"
+            >{{ current.fileName }}</span
+          >
+          @if (current.sheet) {
+            <span class="sbp-crumbs__sep" aria-hidden="true">/</span>
+            <span
+              class="sbp-ellipsis sbp-wizard__file"
+              data-testid="sbp-upload-sheet-name"
+              [attr.title]="current.sheet"
+              >{{ 'sbp.upload.grid_title' | t: { sheet: current.sheet } }}</span
+            >
+          }
+        </span>
+      }
+      @if (originText()) {
+        <!-- What the file is brought for stands beside its name: a message of its own would take a line from the step. -->
+        <smt-tag pageHeaderAside smtTone="info" data-testid="sbp-upload-origin" [label]="originText()" />
+      }
+      <div class="sbp-wizard__nav" data-testid="sbp-upload-actions">
+        @if (isLoaded()) {
+          <smt-dropdown-button
+            data-testid="sbp-upload-more"
+            [label]="'common.actions' | t"
+            [items]="menu()"
+            [disabled]="!!busy()"
+            (itemSelect)="runMenu($event)"
+          />
+        } @else {
+          <!-- The buttons are drawn anew for every step: the hint of a button never names the step left behind. -->
+          @for (shown of [step()]; track shown) {
+            <button
+              smt-button
+              type="button"
+              smtVariant="secondary"
+              smtIconOnly
+              smtIcon="arrow_back"
+              data-testid="sbp-upload-back"
+              [attr.aria-label]="backLabel()"
+              [smtTooltip]="backLabel()"
+              [disabled]="shown === 1 || !!busy() || partBusy()"
+              (click)="back()"
+            ></button>
+            <button
+              smt-button
+              type="button"
+              smtIconOnly
+              data-testid="sbp-upload-next"
+              [smtVariant]="shown === checkStep ? 'primary' : 'secondary'"
+              [smtIcon]="shown === checkStep ? 'upload' : 'arrow_forward'"
+              [attr.aria-label]="nextLabel()"
+              [smtTooltip]="nextLabel()"
+              [disabled]="nextDisabled()"
+              (click)="next()"
+            ></button>
+          }
+        }
+        <a
+          tabindex="0"
+          smt-button
+          smtVariant="secondary"
+          smtIcon="close"
+          routerLink="/sbp/data"
+          data-testid="sbp-upload-close"
+        >
+          {{ 'common.close' | t }}
+        </a>
+      </div>
+    </ui-page-header>
+  </div>
+
+  <smt-progress-stepper
+    data-testid="sbp-upload-steps"
+    [smtLabel]="'sbp.upload.title' | t"
+    [smtSteps]="stepItems()"
+    [smtCurrent]="shownStep()"
+    (smtCurrentChange)="pickStep($event)"
+  />
+
+  <span class="sr-only" data-testid="sbp-upload-step-of">
+    {{ 'sbp.upload.step_of' | t: { n: step(), total: steps.length } }}
+  </span>
+  @if (step() === 2 && !headerSet()) {
+    <smt-alert smtTone="warning" data-testid="sbp-upload-header-unset">{{ 'sbp.upload.header_unset' | t }}</smt-alert>
+  }
+
+  @if (errors().length) {
+    <smt-alert smtTone="danger" data-testid="sbp-upload-errors">
+      <ul class="sbp-alert-list">
+        @for (line of errors(); track line) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    </smt-alert>
+  }
+  @if (busy() === 'file' || busy() === 'sheet' || busy() === 'open') {
+    <p class="sbp-muted" role="status" data-testid="sbp-upload-reading">{{ 'sbp.upload.reading' | t }}</p>
+  }
+
+  @if (step() === 1) {
+    <section class="sbp-block">
+      <div class="sbp-fields">
+        <smt-control class="form-group" [smtLabel]="'sbp.upload.file' | t">
+          <div class="sbp-inline">
+            <input
+              #picker
+              hidden
+              type="file"
+              accept=".xlsx"
+              data-testid="sbp-upload-file"
+              [attr.aria-label]="'sbp.upload.choose_file' | t"
+              (change)="onFile($event)"
+            />
+            <button
+              smt-button
+              type="button"
+              smtVariant="secondary"
+              smtIcon="upload_file"
+              data-testid="sbp-upload-pick"
+              [smtLoading]="busy() === 'file'"
+              [disabled]="!!busy()"
+              (click)="picker.click()"
+            >
+              {{ 'sbp.upload.choose_file' | t }}
+            </button>
+            @if (load(); as current) {
+              <smt-tag data-testid="sbp-upload-name" [label]="current.fileName" />
+            }
+          </div>
+        </smt-control>
+        <smt-control class="form-group" [smtLabel]="'sbp.upload.sheet' | t">
+          <smt-select
+            smtTriggerId="sbp-upload-sheet-field"
+            data-testid="sbp-upload-sheet"
+            placeholder="—"
+            [disabled]="!load() || !!busy()"
+            [options]="sheetOptions()"
+            [allowClear]="false"
+            [value]="load()?.sheet ?? null"
+            (valueChange)="onSheet($event)"
+          ></smt-select>
+        </smt-control>
+      </div>
+    </section>
+  }
+
+  @if (step() === 2 && load(); as current) {
+    <app-sbp-upload-header
+      class="sbp-stack"
+      [load]="current"
+      [busy]="!!busy() || partBusy()"
+      [applying]="busy() === 'header'"
+      (place)="apply($event)"
+      (working)="partBusy.set($event)"
+      (failed)="onFailed($event)"
+    />
+  }
+
+  @if (step() === 3 && load(); as current) {
+    <app-sbp-upload-columns
+      class="sbp-stack sbp-wizard__step"
+      [loadId]="current.id"
+      (ready)="columnsReady.set($event)"
+    />
+  }
+
+  @if (step() === checkStep && load(); as current) {
+    <app-sbp-upload-check
+      class="sbp-stack"
+      [loadId]="current.id"
+      (ready)="checkReady.set($event)"
+      (done)="onLoaded()"
+    />
+  }
+</div>

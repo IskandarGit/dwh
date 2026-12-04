@@ -1,0 +1,42 @@
+@for (line of lines(); track line.letters) {
+  <smt-control
+    class="sbp-measure sbp-labelled"
+    data-testid="sbp-measure"
+    [attr.data-letters]="line.letters"
+    [smtLabel]="'sbp.measures.label' | t: { name: line.header }"
+  >
+    <span class="sbp-labelled__extra">
+      <span
+        class="material-symbols-outlined sbp-hint-icon"
+        role="img"
+        tabindex="0"
+        data-testid="sbp-measure-hint"
+        [attr.aria-label]="hint(line)"
+        [smtTooltip]="hint(line)"
+        >info</span
+      >
+      @if (line.alone) {
+        <smt-tag
+          smtTone="warning"
+          data-testid="sbp-measure-alone"
+          [label]="'sbp.measures.alone_short' | t"
+          [smtTooltip]="'sbp.measures.alone' | t"
+        />
+      }
+    </span>
+    @if (editable()) {
+      <smt-select
+        class="sbp-labelled__field"
+        data-testid="sbp-measure-choice"
+        [smtTriggerId]="'sbp-measure-' + line.letters"
+        [disabled]="disabled()"
+        [options]="choices()[line.letters] ?? []"
+        [allowClear]="false"
+        [value]="chosen(line)"
+        (valueChange)="onPick(line, $event)"
+      ></smt-select>
+    } @else {
+      <span class="sbp-static sbp-labelled__field" data-testid="sbp-measure-name">{{ line.name }}</span>
+    }
+  </smt-control>
+}

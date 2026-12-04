@@ -1,0 +1,89 @@
+<div class="sbp-rpt-saved" data-testid="sbp-rpt-saved">
+  <smt-select
+    class="sbp-rpt-saved__field"
+    smtTriggerId="sbp-rpt-saved-field"
+    data-testid="sbp-rpt-saved-pick"
+    [options]="options()"
+    [disabled]="busy() || !reports().length"
+    [allowClear]="false"
+    [ariaLabel]="'sbp.reports.ui.saved' | t"
+    [placeholder]="(reports().length ? 'sbp.reports.ui.saved_pick' : 'sbp.reports.ui.saved_none') | t"
+    [value]="active()?.id ?? null"
+    (valueChange)="pick($event)"
+  />
+
+  <span class="sbp-spacer"></span>
+
+  <ng-content />
+  @if (canSave()) {
+    <button
+      smt-button
+      type="button"
+      smtVariant="primary"
+      smtIcon="save"
+      data-testid="sbp-rpt-save"
+      [smtLoading]="busy()"
+      (click)="save()"
+    >
+      {{ 'common.save' | t }}
+    </button>
+  }
+  <smt-dropdown-button
+    smtIconOnly
+    icon="more_horiz"
+    data-testid="sbp-rpt-more"
+    [items]="menu()"
+    [disabled]="busy()"
+    [smtAriaLabel]="'sbp.reports.ui.more' | t"
+    [attr.title]="'sbp.reports.ui.more' | t"
+    (itemSelect)="run($event)"
+  />
+  @if (active(); as report) {
+    @if (report.mine && canShare()) {
+      <!-- The sharing window of the platform is opened from the menu: its own button stays out of sight. -->
+      <smt-report-sharing hidden [path]="path()" (changed)="sharingChanged($event)" />
+    }
+  }
+</div>
+
+<smt-dialog
+  smtSize="sm"
+  [open]="saveAsOpen()"
+  [smtTitle]="'sbp.reports.ui.save_as' | t"
+  [dismissible]="!busy()"
+  (closed)="closeSaveAs()"
+>
+  <ng-template smtDialogContent>
+    <form
+      class="sbp-dialog"
+      novalidate
+      data-testid="sbp-rpt-save-form"
+      [id]="formId"
+      (submit)="$event.preventDefault(); submit()"
+    >
+      @if (saveError(); as text) {
+        <smt-alert smtTone="danger" data-testid="sbp-rpt-save-error">{{ text }}</smt-alert>
+      }
+      <smt-control [smtLabel]="'sbp.reports.ui.name' | t" [smtError]="nameError()" [required]="true">
+        <smt-input
+          smtTestId="sbp-rpt-name"
+          smtFieldId="sbp-rpt-name-field"
+          smtFocusInitial
+          [maxLength]="nameMax"
+          [value]="name()"
+          (valueChange)="setName($event)"
+        />
+      </smt-control>
+      @if (overwrites()) {
+        <p class="sbp-muted" data-testid="sbp-rpt-overwrites">{{ 'sbp.reports.ui.overwrites' | t }}</p>
+      }
+    </form>
+    <ui-form-actions
+      footer
+      data-testid="sbp-rpt-save-actions"
+      [form]="formId"
+      [submitting]="busy()"
+      (cancelled)="closeSaveAs()"
+    />
+  </ng-template>
+</smt-dialog>

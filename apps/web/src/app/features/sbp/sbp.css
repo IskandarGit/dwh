@@ -1,0 +1,824 @@
+/*
+ * The screens of module sbp. Buttons, fields, selects, tables, tags, badges, alerts, steps, tiles and windows are the
+ * components of the kit; this sheet only places them (as every feature sheet does) and draws the few things the kit
+ * has no component for: the sheet "as Excel shows it", the line of roles, the card of a load.
+ */
+
+/* --- the page and its blocks */
+.sbp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+ui-page-header {
+  margin-bottom: 0;
+}
+
+.sbp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sbp-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sbp-section__title {
+  margin: 0;
+  font-family: var(--font-family);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.sbp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+/* A block of a card (a page of one record), as the cards of the application draw it. */
+.sbp-block--card {
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+}
+
+.sbp-block--card .sbp-section__title {
+  font-size: 1.125rem;
+}
+
+.sbp-block:empty {
+  display: none;
+}
+
+.sbp-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sbp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sbp-row--end {
+  align-items: flex-end;
+}
+
+/* A button beside fields stands on the line of the fields: a field keeps room under itself. */
+.sbp-row--end > button,
+.sbp-row--end > .sbp-static {
+  margin-bottom: 14px;
+}
+
+.sbp-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* A part of a screen drawn by its own component: its pieces stand one under another. */
+.sbp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sbp-spacer {
+  flex: 1;
+}
+
+.sbp-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.sbp-fields .form-group {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.sbp-static {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+}
+
+/* --- text */
+.sbp-muted {
+  color: var(--text-muted);
+}
+
+.sbp-warn-text {
+  color: var(--warning-text);
+}
+
+.sbp-link {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.sbp-link:hover {
+  text-decoration: underline;
+}
+
+/* A link that does something on its page: a button that reads as the text of its cell. */
+.sbp-link--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The name that leads to a card takes the whole line of its cell. */
+.sbp-name,
+.sbp-name > a {
+  display: block;
+}
+
+.sbp-alert-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+/* --- the way back above the title of a card, as the cards of the application draw it */
+.sbp-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: -0.25rem;
+  color: var(--text-muted);
+}
+
+.sbp-crumbs__sep {
+  color: var(--text-light);
+}
+
+.sbp-crumbs__current {
+  color: var(--text-main);
+}
+
+/* --- an empty list */
+.sbp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.sbp-empty__icon {
+  font-size: 2.5rem;
+  color: var(--text-light);
+}
+
+.sbp-empty__text {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* --- widths of the controls of the kit where a full row is too wide */
+.sbp-narrow {
+  max-width: 7rem;
+}
+
+.sbp-grow {
+  flex: 1 1 12rem;
+}
+
+.sbp-select {
+  min-width: 12rem;
+  max-width: 22rem;
+}
+
+.sbp-select--wide {
+  max-width: 40rem;
+}
+
+.sbp-search {
+  width: 280px;
+}
+
+.sbp-role-input {
+  width: 12.5rem;
+}
+
+.sbp-period {
+  min-width: 18rem;
+}
+
+/* --- tables: the look is the table standard of the application (table-card, table-scroll) */
+.sbp-num {
+  text-align: right;
+}
+
+.sbp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.sbp-scroll {
+  max-height: 20rem;
+  overflow: auto;
+}
+
+.sbp-scroll--tall {
+  max-height: 34rem;
+}
+
+.sbp-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.sbp-wrap {
+  overflow-wrap: anywhere;
+}
+
+.sbp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A row of a book while it is edited: labelled fields and its buttons, above the list. */
+.sbp-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+}
+
+/* --- tiles: the tile grid of the application; a long file name wraps inside its tile */
+.sbp-tiles {
+  margin-bottom: 0;
+}
+
+.sbp-tiles > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- roles of a book: one line in its settings */
+.sbp-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.8125rem;
+}
+
+.sbp-roles__title {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.sbp-roles__list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.sbp-roles__errors {
+  width: 100%;
+}
+
+/* --- the window that merges two books: its facts and lists stand one under another */
+.sbp-merge__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sbp-merge__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.8125rem;
+}
+
+.sbp-merge__pairs {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* --- the wizard that loads a data file */
+
+/* The steps follow the title closely: the less stands above the table of a step, the more of it is seen. */
+.sbp-wizard {
+  gap: 0.5rem;
+}
+
+/* The way back, the title, the name of the file and the buttons of the step stand in one line. */
+.sbp-wizard__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sbp-wizard__head .sbp-crumbs {
+  margin-bottom: 0;
+}
+
+.sbp-wizard__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sbp-wizard__where {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.sbp-wizard__file {
+  max-width: 32rem;
+}
+
+.sbp-wizard__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/*
+ * The step of the columns takes the screen down to its bottom: the page does not scroll, the table of the columns
+ * does. A low screen keeps a height the table is still worth looking at, and the page scrolls then.
+ */
+.sbp-wizard--fill {
+  height: calc(100dvh - 98px);
+  min-height: 35rem;
+}
+
+.sbp-wizard__step {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The top of the sheet as Excel shows it: letters above, row numbers at the left. The kit has no such grid. */
+.sbp-grid {
+  max-height: 26rem;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.sbp-grid table {
+  width: auto;
+  border-collapse: collapse;
+}
+
+.sbp-grid th,
+.sbp-grid td {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.sbp-grid th {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-weight: 400;
+  text-align: center;
+}
+
+.sbp-grid thead th {
+  position: sticky;
+  top: 0;
+}
+
+.sbp-grid__header td {
+  background: var(--bg-active);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.sbp-grid__skip td,
+.sbp-grid td.sbp-grid__left {
+  background: var(--bg-surface);
+  color: var(--text-light);
+}
+
+/* --- the step of the columns: a table that takes the height left, and one line under it */
+.sbp-cols-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-height: 0;
+}
+
+.sbp-cols-card__table {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sbp-cols-card__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+
+/* The bar of the marked columns stands in the place of the line under the table. */
+.sbp-cols-card__bulk {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--primary-subtle);
+}
+
+/* A column that is not loaded is written quieter. */
+.sbp-cols__off {
+  opacity: 0.6;
+}
+
+/* The button of a line does not make the line taller than a line of text. */
+.sbp-cols__setup {
+  margin-block: -0.375rem;
+}
+
+.sbp-cols__edited {
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+
+/* "What it is" of a column: a symbol and a word in one line. */
+.sbp-what {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sbp-what--link {
+  color: var(--primary);
+}
+
+.sbp-what__icon {
+  flex: none;
+  font-size: 1rem;
+}
+
+.sbp-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sbp-nowrap {
+  white-space: nowrap;
+}
+
+/* A component whose fields stand in the row of fields of the screen that shows it. */
+.sbp-contents {
+  display: contents;
+}
+
+/* --- a row of fields of a step: the labels above, the fields on one line */
+.sbp-fields-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.sbp-field-md {
+  width: 13rem;
+}
+
+.sbp-cut {
+  width: 24rem;
+  max-width: 100%;
+}
+
+.sbp-measure {
+  width: 300px;
+  max-width: 100%;
+}
+
+/*
+ * A field whose label carries a sign or a mark: they stand on the line of the label, the field under them. The kit
+ * draws the label and the box of the field itself, so the box is dissolved and what is in it is placed on the grid.
+ */
+.sbp-labelled {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 0.375rem;
+}
+
+:host ::ng-deep .sbp-labelled > .smt-control__field {
+  display: contents;
+}
+
+.sbp-labelled__extra {
+  display: inline-flex;
+  grid-row: 1;
+  grid-column: 2;
+  align-items: center;
+  justify-self: start;
+  gap: 0.375rem;
+}
+
+.sbp-labelled__extra .sbp-hint-icon {
+  font-size: 16px;
+}
+
+.sbp-labelled__field {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.sbp-measure__field {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sbp-measure__select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The sign that holds a long explanation of a field. */
+.sbp-hint-icon {
+  flex: none;
+  font-size: 1.125rem;
+  color: var(--text-muted);
+  cursor: help;
+}
+
+/* A fact beside fields, named as a field is: its label above, what it says under it. */
+.sbp-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sbp-fact__label,
+.sbp-setup__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* --- the outcome of the check: a line per fate of the rows — a sign, the text, a quiet button at the end */
+.sbp-out {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sbp-out__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.sbp-out__icon {
+  flex: none;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.sbp-out__icon--ok {
+  color: var(--success);
+}
+
+.sbp-out__icon--warn {
+  color: var(--warning);
+}
+
+.sbp-out__icon--bad {
+  color: var(--danger-text);
+}
+
+.sbp-out__icon--quiet {
+  color: var(--text-light);
+}
+
+.sbp-out__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  line-height: 20px;
+}
+
+.sbp-out__lead {
+  font-weight: 600;
+}
+
+.sbp-out__lead--main {
+  font-size: 15px;
+}
+
+/* A word with an explanation over it. */
+.sbp-dotted {
+  border-bottom: 1px dotted var(--text-light);
+  cursor: help;
+}
+
+/* --- tabs with a button at their end: the button stands over the line of the tabs, at its right end */
+.sbp-tabs-head {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.sbp-tabs-head > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.sbp-tabs-head__aside {
+  justify-self: end;
+}
+
+/* A value of a column stands under the line of its column, moved in. */
+.sbp-err-child {
+  padding-left: 20px;
+}
+
+.sbp-danger-text {
+  color: var(--danger-text);
+}
+
+/* --- a side panel of the wizard: fields one under another, its buttons at the bottom */
+.sbp-setup {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.sbp-setup__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.sbp-setup__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.sbp-setup__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sbp-setup__hint {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sbp-setup__list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.sbp-setup__foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+/* --- pairs "name — value" of a side panel */
+.sbp-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-main);
+}
+
+.sbp-kv dt {
+  color: var(--text-muted);
+}
+
+.sbp-kv dd {
+  min-width: 0;
+  margin: 0;
+}
+
+/* A touch screen (the tablet of a manager): the buttons are tall enough for a finger. A mouse keeps the kit's size. */
+@media (pointer: coarse) {
+  [smt-button],
+  .sbp-link--button {
+    min-height: 40px;
+  }
+}
+
+/* --- the page of links of a file to the reference books: a column, its book and the links of the books, a line each */
+.sbp-links__col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sbp-links__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.sbp-links__what {
+  min-width: 16rem;
+}
+
+.sbp-links__book {
+  min-width: 12rem;
+}
+
+.sbp-links__name {
+  width: 18rem;
+  max-width: 100%;
+}
+
+.sbp-links__tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--border-color);
+  list-style: none;
+}
+
+/* The text columns of a file on the page of links: marks in columns, a file has dozens of them. */
+.sbp-links__texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 0.375rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

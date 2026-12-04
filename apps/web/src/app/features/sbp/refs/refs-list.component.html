@@ -1,0 +1,101 @@
+<div class="sbp-page">
+  <ui-page-header
+    countTestId="sbp-refs-count"
+    [title]="'sbp.nav.refs' | t"
+    [count]="store.loaded() ? store.refs().length : null"
+  >
+    @if (canArchive() && store.refs().length > 1) {
+      <button
+        smt-button
+        type="button"
+        smtVariant="secondary"
+        smtIcon="merge"
+        data-testid="sbp-refs-merge"
+        (click)="mergeOpen.set(true)"
+      >
+        {{ 'sbp.merge.open' | t }}
+      </button>
+    }
+    @if (canCreate()) {
+      <a
+        tabindex="0"
+        smt-button
+        smtVariant="primary"
+        smtIcon="add"
+        routerLink="/sbp/refs/new"
+        data-testid="sbp-refs-new"
+      >
+        {{ 'sbp.nav.ref_new' | t }}
+      </a>
+    }
+  </ui-page-header>
+
+  @if (notice(); as message) {
+    <smt-alert [smtTone]="message.tone" data-testid="sbp-refs-notice">{{ message.text }}</smt-alert>
+  } @else if (archivedNotice(); as text) {
+    <smt-alert smtTone="success" data-testid="sbp-refs-archived-notice">{{ text }}</smt-alert>
+  }
+  @if (store.error(); as problem) {
+    <smt-alert smtTone="danger" data-testid="sbp-refs-error">{{ problem.detail }}</smt-alert>
+  }
+
+  <ui-local-table
+    data-testid="sbp-refs"
+    [rows]="store.refs()"
+    [config]="config()"
+    [loading]="!store.loaded()"
+    [emptyTemplate]="emptyState"
+  />
+
+  @if (archived().length) {
+    <section class="sbp-section" [attr.aria-label]="'sbp.refs.archive_title' | t">
+      <h2 class="sbp-section__title">{{ 'sbp.refs.archive_title' | t }}</h2>
+      <ui-local-table data-testid="sbp-refs-archive" [rows]="archived()" [config]="archiveConfig()" />
+    </section>
+  }
+
+  @if (canArchive()) {
+    <app-sbp-ref-merge [open]="mergeOpen()" (closed)="mergeOpen.set(false)" (merged)="onMerged($event)" />
+  }
+</div>
+
+<ng-template #emptyState>
+  <div class="sbp-empty">
+    <span class="material-symbols-outlined sbp-empty__icon" aria-hidden="true">menu_book</span>
+    <p class="sbp-empty__text" data-testid="sbp-refs-empty">{{ 'sbp.refs.empty' | t }}</p>
+    @if (canCreate()) {
+      <a tabindex="0" smt-button smtVariant="primary" routerLink="/sbp/refs/new">{{ 'sbp.nav.ref_new' | t }}</a>
+    }
+  </div>
+</ng-template>
+<ng-template #nameCell let-item>
+  <span data-testid="sbp-refs-row">
+    <a tabindex="0" class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
+  </span>
+</ng-template>
+<ng-template #descrCell let-item>
+  <span class="sbp-muted">{{ item.descr }}</span>
+</ng-template>
+<ng-template #changedCell let-item>
+  <span class="sbp-muted">{{ item.modifiedAt | date: 'dd.MM.yyyy HH:mm' }}</span>
+</ng-template>
+<ng-template #archiveNameCell let-item>
+  <span data-testid="sbp-refs-archive-row">
+    <a tabindex="0" class="sbp-link" [routerLink]="['/sbp/refs', item.id]">{{ item.name }}</a>
+  </span>
+</ng-template>
+<ng-template #archiveActionsCell let-item>
+  @if (canArchive()) {
+    <button
+      smt-button
+      type="button"
+      smtVariant="ghost"
+      smtSize="sm"
+      smtIcon="unarchive"
+      data-testid="sbp-refs-restore"
+      (click)="restore(item)"
+    >
+      {{ 'sbp.ref.restore' | t }}
+    </button>
+  }
+</ng-template>

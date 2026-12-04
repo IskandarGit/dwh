@@ -54,7 +54,11 @@ class ErrorModelTest {
             "com.smartup24.cms.instance.common.formula.FormulaException",
             "a formula the checker refuses, caught where it is checked and answered as a field error of a 422 (ADR-0042)",
             "com.smartup24.cms.instance.common.formula.FormulaFailure",
-            "a formula that cannot give a value, caught by the runtime and answered as a field error of a 422 (ADR-0042)");
+            "a formula that cannot give a value, caught by the runtime and answered as a field error of a 422 (ADR-0042)",
+            "com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader$Unreadable",
+            "a data file the reader cannot read, caught by the load services and answered as a 422 of SbpLoadErrors",
+            "com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader$SheetMissing",
+            "a sheet that is not in the data file, caught by the load services and answered as a 422 of SbpLoadErrors");
 
     /**
      * Exceptions of modules not yet moved to the model. Empty since the fnd hierarchy joined it; kept so a temporary

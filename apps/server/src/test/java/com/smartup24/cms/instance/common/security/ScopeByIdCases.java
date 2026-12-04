@@ -390,5 +390,153 @@ final class ScopeByIdCases {
             Map.entry("UplSourceController#replaceDraft", "a data source format, instance-wide like its list"),
             Map.entry("UplSourceController#publish", "a data source format, instance-wide like its list"),
             Map.entry("WebhookSubscriptionController#updateSubscription", "a webhook subscription, instance-wide"),
-            Map.entry("WebhookSubscriptionController#deleteSubscription", "a webhook subscription, instance-wide"));
+            Map.entry("WebhookSubscriptionController#deleteSubscription", "a webhook subscription, instance-wide"),
+            Map.entry(
+                    "SbpRefController#get",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefController#update",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefController#archive",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefController#restore",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRowController#list",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRowController#create",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRowController#update",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRowController#delete",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRoleController#add",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRoleController#setRolesOn",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRoleController#rename",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefRoleController#delete",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefImportController#preview",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpRefImportController#run",
+                    "a reference book id: instance-wide like its list under sbp.refs, no owner and no org unit on it"
+                            + " (SbpRefControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#get",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#chooseSheet",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#setHeader",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#columns",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#changeColumns",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#resetColumns",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#check",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#setPeriod",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#load",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#rejected",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#card",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#keyOptions",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#setKey",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#clearKey",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#delete",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#setMeasure",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#links",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpLoadController#setLinks",
+                    "a data load id: instance-wide like its list under sbp.loads, no owner and no org unit on it"
+                            + " (SbpLoadControllerTest)"),
+            Map.entry(
+                    "SbpReportController#get",
+                    "a saved report id: answered only when the reader owns it or a role shares it, another id"
+                            + " answers 404; only its owner removes or shares it"
+                            + " (SbpReportControllerTest)"),
+            Map.entry(
+                    "SbpReportController#delete",
+                    "a saved report id: answered only when the reader owns it or a role shares it, another id"
+                            + " answers 404; only its owner removes or shares it"
+                            + " (SbpReportControllerTest)"),
+            Map.entry(
+                    "SbpReportController#sharing",
+                    "a saved report id: answered only when the reader owns it or a role shares it, another id"
+                            + " answers 404; only its owner removes or shares it"
+                            + " (SbpReportControllerTest)"),
+            Map.entry(
+                    "SbpReportController#share",
+                    "a saved report id: answered only when the reader owns it or a role shares it, another id"
+                            + " answers 404; only its owner removes or shares it"
+                            + " (SbpReportControllerTest)"));
 }

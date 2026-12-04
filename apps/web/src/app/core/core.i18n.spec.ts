@@ -19,8 +19,11 @@ describe('i18n: core', () => {
           ...['jobs', 'warehouse', 'units', 'versioning', 'actor'].flatMap((module) =>
             serverCodeKeys(`error.${module}.`, { toCode: (suffix) => suffix.toUpperCase() }),
           ),
+          // A reason of a reference book builds its key as error.sbp.<name>; the server names the tail (SbpRefErrors).
+          ...serverCodeKeys('error.sbp.'),
         ],
       }),
     ).toEqual([]);
-  });
+    // Every error key is looked for in every server source: the time grows with the catalog and the modules.
+  }, 20_000);
 });

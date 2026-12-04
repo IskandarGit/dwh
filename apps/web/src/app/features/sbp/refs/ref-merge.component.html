@@ -1,0 +1,228 @@
+<smt-dialog smtSize="lg" [open]="open()" [smtTitle]="'sbp.merge.title' | t" (closed)="closed.emit()">
+  <ng-template smtDialogContent>
+    <div body class="sbp-dialog" data-testid="sbp-merge">
+      <p class="sbp-muted">{{ 'sbp.merge.intro' | t }}</p>
+
+      @if (pairs(); as found) {
+        @if (found.length) {
+          <h3 class="sbp-section__title">{{ 'sbp.merge.pairs_title' | t }}</h3>
+          <ul class="sbp-merge__list sbp-merge__pairs" data-testid="sbp-merge-pairs">
+            @for (pair of found; track pair.a.id + ':' + pair.b.id) {
+              <li class="sbp-inline" data-testid="sbp-merge-pair">
+                <button
+                  smt-button
+                  type="button"
+                  smtVariant="secondary"
+                  smtSize="sm"
+                  [attr.data-testid]="'sbp-merge-take-' + pair.a.id + '-' + pair.b.id"
+                  (click)="take(pair)"
+                >
+                  {{ 'sbp.merge.take' | t }}
+                </button>
+                <span>«{{ pair.a.name }}» + «{{ pair.b.name }}»</span>
+                <span class="sbp-muted">{{ pairFacts(pair) }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="sbp-muted" data-testid="sbp-merge-no-pairs">{{ 'sbp.merge.no_pairs' | t }}</p>
+        }
+      } @else {
+        <p class="sbp-muted" role="status">{{ 'common.loading' | t }}</p>
+      }
+
+      <div class="sbp-fields">
+        <smt-control class="form-group" [smtLabel]="'sbp.merge.keep' | t">
+          <smt-select
+            data-testid="sbp-merge-keep"
+            placeholder="—"
+            [ariaLabel]="'sbp.merge.keep' | t"
+            [options]="bookOptions()"
+            [allowClear]="false"
+            [value]="keepId()"
+            (valueChange)="setKeep($event)"
+          ></smt-select>
+        </smt-control>
+        <smt-control class="form-group" [smtLabel]="'sbp.merge.absorb' | t">
+          <smt-select
+            data-testid="sbp-merge-absorb"
+            placeholder="—"
+            [ariaLabel]="'sbp.merge.absorb' | t"
+            [options]="bookOptions()"
+            [allowClear]="false"
+            [value]="absorbId()"
+            (valueChange)="setAbsorb($event)"
+          ></smt-select>
+        </smt-control>
+      </div>
+      @if (keepId() !== null && absorbId() !== null) {
+        <div class="sbp-row">
+          <button
+            smt-button
+            type="button"
+            smtVariant="ghost"
+            smtSize="sm"
+            smtIcon="swap_vert"
+            data-testid="sbp-merge-swap"
+            [disabled]="loading() || saving()"
+            (click)="swap()"
+          >
+            {{ 'sbp.merge.swap' | t }}
+          </button>
+        </div>
+      }
+      @if (keepId() !== null && keepId() === absorbId()) {
+        <smt-alert smtTone="warning" data-testid="sbp-merge-same">{{ 'sbp.merge.same' | t }}</smt-alert>
+      }
+      @if (loading()) {
+        <p class="sbp-muted" role="status" data-testid="sbp-merge-loading">{{ 'common.loading' | t }}</p>
+      }
+
+      @if (preview(); as plan) {
+        <section
+          class="sbp-merge__facts"
+          data-testid="sbp-merge-preview"
+          [attr.aria-label]="'sbp.merge.preview_title' | t"
+        >
+          <h3 class="sbp-section__title">{{ 'sbp.merge.preview_title' | t }}</h3>
+          <ul class="sbp-merge__list">
+            <li data-testid="sbp-merge-how">
+              {{ (plan.how === 'link' ? 'sbp.merge.fact.how_link' : 'sbp.merge.fact.how_name') | t }}
+            </li>
+            <li data-testid="sbp-merge-paired">
+              {{
+                'sbp.merge.fact.paired' | t: { absorb: plan.absorb.name, rows: plan.absorb.rows, paired: plan.paired }
+              }}
+            </li>
+            <li data-testid="sbp-merge-kept">
+              {{
+                'sbp.merge.fact.kept'
+                  | t
+                    : { keep: plan.keep.name, rows: plan.keep.rows, with: plan.keptWithCode, without: plan.keptWithout }
+              }}
+            </li>
+            @if (plan.carriedCount) {
+              <li data-testid="sbp-merge-carried">
+                {{ 'sbp.merge.fact.carried' | t: { n: plan.carriedCount } }}
+                <ul class="sbp-alert-list">
+                  @for (line of rowLines(plan.carried); track line) {
+                    <li>{{ line }}</li>
+                  }
+                  @if (plan.carriedCount > lines) {
+                    <li>{{ 'sbp.merge.more' | t: { n: plan.carriedCount - lines } }}</li>
+                  }
+                </ul>
+              </li>
+            }
+            @if (plan.nameDiffCount) {
+              <li data-testid="sbp-merge-name-diffs">
+                {{ 'sbp.merge.fact.name_diffs' | t: { n: plan.nameDiffCount, keep: plan.keep.name } }}
+                <ul class="sbp-alert-list">
+                  @for (diff of plan.nameDiffs.slice(0, lines); track diff.absorbedCode) {
+                    <li>
+                      {{ diff.absorbedCode }} «{{ diff.absorbedName }}» → {{ diff.keptCode }} «{{ diff.keptName }}»
+                    </li>
+                  }
+                  @if (plan.nameDiffCount > lines) {
+                    <li>{{ 'sbp.merge.more' | t: { n: plan.nameDiffCount - lines } }}</li>
+                  }
+                </ul>
+              </li>
+            }
+            @if (addedColumns()) {
+              <li data-testid="sbp-merge-columns">
+                {{ 'sbp.merge.fact.columns_added' | t: { names: addedColumns() } }}
+              </li>
+            }
+            @for (column of differingColumns(); track column.name) {
+              <li data-testid="sbp-merge-column-diffs">
+                {{ 'sbp.merge.fact.column_diffs' | t: { name: column.name, n: column.diffs, keep: plan.keep.name } }}
+              </li>
+            }
+            @if (movedRoles()) {
+              <li data-testid="sbp-merge-roles">{{ 'sbp.merge.fact.roles' | t: { names: movedRoles() } }}</li>
+            }
+            @if (mergedRoles()) {
+              <li>{{ 'sbp.merge.fact.roles_merged' | t: { names: mergedRoles() } }}</li>
+            }
+            @if (plan.mainRolesDiffer) {
+              <li>{{ 'sbp.merge.fact.main_differ' | t: { theirs: plan.absorbedMainRole, mine: plan.mainRole } }}</li>
+            }
+            <li data-testid="sbp-merge-usage">
+              {{
+                'sbp.merge.fact.usage'
+                  | t
+                    : {
+                        keep: plan.keep.name,
+                        loads: plan.usage.loads,
+                        memos: plan.usage.memos,
+                        reports: plan.usage.reports,
+                        keys: plan.usage.keys,
+                      }
+              }}
+            </li>
+            @if (plan.usage.bookColumns.length) {
+              <li>{{ 'sbp.merge.fact.usage_books' | t: { list: plan.usage.bookColumns.join('; ') } }}</li>
+            }
+            <li>{{ 'sbp.merge.fact.archive' | t: { absorb: plan.absorb.name } }}</li>
+          </ul>
+
+          @if (!plan.possible) {
+            <smt-alert smtTone="danger" data-testid="sbp-merge-blocked">
+              {{ 'sbp.merge.fact.blocked' | t: { n: plan.blockedCount } }}
+              <ul class="sbp-alert-list">
+                @for (line of rowLines(plan.blocked); track line) {
+                  <li>{{ line }}</li>
+                }
+                @if (plan.blockedCount > lines) {
+                  <li>{{ 'sbp.merge.more' | t: { n: plan.blockedCount - lines } }}</li>
+                }
+              </ul>
+            </smt-alert>
+          } @else {
+            <div class="sbp-fields">
+              <smt-control class="form-group" [smtLabel]="'sbp.merge.kind_name' | t">
+                <smt-input
+                  smtFieldId="sbp-merge-kind-name"
+                  smtTestId="sbp-merge-kind-name"
+                  [maxLength]="200"
+                  [value]="kindName()"
+                  (input)="setText('kindName', $event)"
+                />
+              </smt-control>
+              <smt-control class="form-group" [smtLabel]="'sbp.merge.name' | t">
+                <smt-input
+                  smtFieldId="sbp-merge-name"
+                  smtTestId="sbp-merge-name"
+                  [maxLength]="200"
+                  [value]="name()"
+                  (input)="setText('name', $event)"
+                />
+              </smt-control>
+            </div>
+          }
+        </section>
+      }
+
+      @if (errors().length) {
+        <smt-alert smtTone="danger" data-testid="sbp-merge-errors">
+          <ul class="sbp-alert-list">
+            @for (line of errors(); track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </smt-alert>
+      }
+    </div>
+
+    <ui-form-actions
+      footer
+      data-testid="sbp-merge-actions"
+      [submitLabel]="'sbp.merge.submit' | t"
+      [submitDisabled]="!canMerge()"
+      [submitting]="saving()"
+      (submitted)="merge()"
+      (cancelled)="closed.emit()"
+    />
+  </ng-template>
+</smt-dialog>
