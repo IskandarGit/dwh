@@ -989,6 +989,132 @@ class SbpReportEngineTest {
 
     @Test
     @DisplayName(
+            "связь справочника на себя пуста у верхней строки: строка считается в своей собственной строке, а не в «(пусто)», и путь идёт от неё дальше; пустая связь в другой справочник — по-прежнему «(пусто)»")
+    void rowWithAnEmptyLinkToItsOwnBookStandsForItself() throws Exception {
+        long banks = 6;
+        long offices = 7;
+        long headName = 77;
+        long bankOfHead = 78;
+        String toHead = "72";
+        String toBank = "73";
+        SbpBooks withOffices = new SbpBooks(List.of(
+                new Book(
+                        banks,
+                        "Банк (TEST)",
+                        10,
+                        "",
+                        false,
+                        List.of(),
+                        List.of(new BookRow("B1", "TEST банк Альфа", Map.of())),
+                        List.of(new BookRole(bankOfHead, "Банк головного"))),
+                new Book(
+                        offices,
+                        "Офис (TEST)",
+                        10,
+                        "",
+                        false,
+                        List.of(
+                                new BookCol(toHead, "Головной офис", Kind.REF, offices),
+                                new BookCol(toBank, "Банк", Kind.REF, banks)),
+                        List.of(
+                                new BookRow("F1", "TEST филиал головной", Map.of(toBank, "B1")),
+                                new BookRow("O1", "TEST офис первый", Map.of(toHead, "F1")),
+                                new BookRow("O2", "TEST офис без головного", Map.of(toHead, " ")),
+                                new BookRow("O3", "TEST офис без строк", Map.of(toHead, "F1"))),
+                        List.of(new BookRole(headName, "Головной офис банка")))));
+        Path file = folder.resolve("TEST офисы без головного.xlsx");
+        write(file, "Факт", sheet -> {
+            sheet.value(0, 0, "Офис");
+            sheet.value(0, 1, FACT_MEASURE);
+            sheet.value(1, 0, "F1");
+            sheet.value(1, 1, 10);
+            sheet.value(2, 0, "O1");
+            sheet.value(2, 1, 5);
+            sheet.value(3, 0, "O2");
+            sheet.value(3, 1, 7);
+        });
+        Header header = new Header(0, 0, 0);
+        Loaded load = SbpReportFixtures.load(
+                22,
+                "TEST офисы без головного.xlsx",
+                "Факт",
+                header,
+                SbpReportFixtures.read(
+                        file,
+                        "Факт",
+                        header,
+                        Map.of(
+                                "A",
+                                Left.link(offices, SbpColumns.BY_CODE, true)
+                                        .tied(
+                                                new Link(List.of(toHead), offices, headName),
+                                                new Link(List.of(toHead, toBank), banks, bankOfHead)),
+                                "B",
+                                Left.of(SbpColumns.ROLE_NUM)),
+                        withOffices),
+                Instant.parse("2026-03-01T10:00:00Z"),
+                22,
+                null,
+                List.of(),
+                withOffices);
+        Snapshot snapshot = SbpReportFixtures.snapshot(withOffices, List.of(load));
+        String own = String.valueOf(offices);
+        String head = offices + ":" + headName;
+
+        Result byHead = new SbpReportBuilder(
+                        snapshot,
+                        SbpReportSpec.clean(
+                                spec(List.of(level(head)), List.of(), List.of(measure(FACT_MEASURE)), List.of())),
+                        TEXTS)
+                .build();
+        assertThat(labels(byHead))
+                .as("no row \"(empty)\": the rows with no head office are rows themselves")
+                .containsExactly("Итого", "TEST офис без головного", "TEST филиал головной");
+        assertThat(cells(byHead, "F1"))
+                .as("the head office holds its own numbers and the numbers of its office")
+                .containsExactly(15d);
+        assertThat(cells(byHead, "O2")).containsExactly(7d);
+
+        Result byBank = new SbpReportBuilder(
+                        snapshot,
+                        SbpReportSpec.clean(spec(
+                                List.of(level(banks + ":" + bankOfHead)),
+                                List.of(),
+                                List.of(measure(FACT_MEASURE)),
+                                List.of())),
+                        TEXTS)
+                .build();
+        assertThat(labels(byBank))
+                .as("the way goes on from the row that stands for itself; an empty link to another book stays empty")
+                .containsExactly("Итого", "TEST банк Альфа", "(пусто)");
+        assertThat(cells(byBank, "B1")).containsExactly(15d);
+
+        Result nested = new SbpReportBuilder(
+                        snapshot,
+                        SbpReportSpec.clean(new Spec(
+                                List.of(level(head), level(own)),
+                                List.of(),
+                                List.of(measure(FACT_MEASURE)),
+                                List.of(),
+                                Map.of(),
+                                "month",
+                                false,
+                                true,
+                                true)),
+                        TEXTS)
+                .build();
+        assertThat(nested.lines().stream().map(Line::labels).toList())
+                .as("with every row of the book the row with no head office stands under itself")
+                .containsExactly(
+                        List.of("Итого", ""),
+                        List.of("TEST офис без головного", "TEST офис без головного"),
+                        List.of("TEST филиал головной", "TEST офис без строк"),
+                        List.of("TEST филиал головной", "TEST офис первый"),
+                        List.of("TEST филиал головной", "TEST филиал головной"));
+    }
+
+    @Test
+    @DisplayName(
             "текстовая колонка файла без справочника — поле отчёта как есть, но только по отметке человека: без отметки поля нет; с отметкой значения колонки идут строками, поле стоит в списке после полей справочников")
     void textColumnIsAFieldOnceAPersonMarkedIt() {
         Header header = new Header(0, 0, 0);

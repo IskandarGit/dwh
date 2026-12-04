@@ -294,15 +294,24 @@ final class SbpDims {
         return null;
     }
 
-    /** The code of the row a row of a book comes to by the links; null — a link is empty or names no row. */
+    /**
+     * The code of the row a row of a book comes to by the links; null — a link is empty or names no row. An empty
+     * link into the own book of the row is no end: the row has no row above it and stands for itself.
+     */
     @Nullable
     String follow(String code, List<Hop> hops, Book target) {
         String at = code;
         for (Hop hop : hops) {
             Book book = books.book(hop.bookId());
             BookRow row = book == null ? null : SbpReportBridge.row(books, book, at);
-            String next = row == null ? null : row.vals().get(hop.colKey());
+            if (row == null) {
+                return null;
+            }
+            String next = row.vals().get(hop.colKey());
             if (next == null || SbpReportBridge.trim(next).isEmpty()) {
+                if (SbpDimPaths.toItself(book, hop.colKey())) {
+                    continue;
+                }
                 return null;
             }
             at = next;

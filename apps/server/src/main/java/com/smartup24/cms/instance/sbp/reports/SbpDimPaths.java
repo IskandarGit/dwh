@@ -5,6 +5,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.By;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Hit;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
@@ -160,10 +161,26 @@ final class SbpDimPaths {
             }
             String next = bookRow.vals().get(hop.colKey());
             if (next == null || SbpReportBridge.trim(next).isEmpty()) {
+                if (toItself(book, hop.colKey())) {
+                    continue;
+                }
                 return Resolved.EMPTY;
             }
             code = next;
         }
         return SbpReportBridge.row(owner.books, target, code) == null ? Resolved.lost(code) : Resolved.found(code);
+    }
+
+    /**
+     * A link column that leads into its own book: a row that leaves it empty has no row above it, so it stands for
+     * itself — the way goes on from the row, and its numbers are counted in its own row, not in "(empty)".
+     */
+    static boolean toItself(@Nullable Book book, String colKey) {
+        if (book == null) {
+            return false;
+        }
+        BookCol col = col(book, colKey);
+        Long linked = col == null ? null : col.target();
+        return col != null && col.kind() == Kind.REF && linked != null && linked == book.id();
     }
 }
