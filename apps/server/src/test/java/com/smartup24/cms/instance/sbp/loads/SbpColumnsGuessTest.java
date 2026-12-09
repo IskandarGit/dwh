@@ -276,6 +276,10 @@ class SbpColumnsGuessTest {
         assertThat(kept.get(0).fbAuto()).isTrue();
         assertThat(kept.get(0).emptyMode()).isEqualTo(SbpColumns.EMPTY_SPARE);
         assertThat(kept.get(0).req()).as("the first link was required").isTrue();
+        ColumnEdit hide = new ColumnEdit("B", null, null, Boolean.TRUE, null, null, null, null, null, null, null, null);
+        assertThat(edited(kept, sheet, books, hide).get(0).fb())
+                .as("its spare column is not loaded any more: the column stays as it was kept, no other is chosen")
+                .isEqualTo("B");
 
         List<Column> fresh = SbpColumns.settle(
                 List.of(

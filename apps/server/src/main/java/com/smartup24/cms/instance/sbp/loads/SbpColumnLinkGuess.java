@@ -140,11 +140,13 @@ public final class SbpColumnLinkGuess {
      */
     /**
      * A column that is not loaded any more, or that the file works out itself, is nobody's spare column: a link that
-     * pointed at it has none, and says so, instead of naming a column whose values are never taken.
+     * pointed at it has none, and says so, instead of naming a column whose values are never taken. A link kept
+     * before the choice "when a cell is empty" was there keeps what it was kept with, as it always did: with its
+     * spare column taken away the program would choose it another one.
      */
     static void dropLostSpare(List<Col> cols) {
         for (Col col : cols) {
-            if (!col.link() || col.fb.isEmpty()) {
+            if (!col.link() || col.fb.isEmpty() || col.legacy) {
                 continue;
             }
             boolean lost = cols.stream()
