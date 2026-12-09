@@ -21872,6 +21872,12 @@
               "$ref" : "#/components/schemas/Cut"
             }
           },
+          "emptyFields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EmptyFieldView"
+            }
+          },
           "fileName" : {
             "type" : "string"
           },
@@ -21923,8 +21929,18 @@
           "sheet" : {
             "type" : "string"
           },
+          "spareRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "status" : {
             "type" : "string"
+          },
+          "sums" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SumView"
+            }
           },
           "totalCheck" : {
             "$ref" : "#/components/schemas/TotalCheck"
@@ -21996,7 +22012,13 @@
           "by" : {
             "type" : "string"
           },
+          "empty" : {
+            "type" : "string"
+          },
           "fb" : {
+            "type" : "string"
+          },
+          "fbBy" : {
             "type" : "string"
           },
           "field" : {
@@ -23025,6 +23047,18 @@
             "items" : {
               "$ref" : "#/components/schemas/EffectivePermission"
             }
+          }
+        }
+      },
+      "EmptyFieldView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -27162,6 +27196,9 @@
           "rows" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "via" : {
+            "type" : "string"
           }
         }
       },
@@ -33581,6 +33618,25 @@
           },
           "targetUrl" : {
             "type" : "string"
+          }
+        }
+      },
+      "SumView" : {
+        "type" : "object",
+        "properties" : {
+          "col" : {
+            "type" : "string"
+          },
+          "loaded" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sum" : {
+            "type" : "number",
+            "format" : "double"
           }
         }
       },

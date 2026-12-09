@@ -460,7 +460,11 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat((String) read(guess, "$.columns[1].by"))
                 .as("the values are names of the rows of the book")
                 .isEqualTo("name");
-        assertThat((Boolean) read(guess, "$.columns[1].req")).isTrue();
+        assertThat((String) read(guess, "$.columns[1].empty"))
+                .as("a link of a new file loads the rows with an empty cell until a person says otherwise")
+                .isEqualTo("load");
+        assertThat((Boolean) read(guess, "$.columns[1].req")).isFalse();
+        assertThat((String) read(guess, "$.columns[1].fb")).isEmpty();
         assertThat((Boolean) read(guess, "$.columns[5].hidden"))
                 .as("a column with no name in the header is not loaded")
                 .isTrue();
@@ -499,6 +503,36 @@ class SbpLoadControllerTest extends EmbeddedPostgresTest {
         assertThat((String) read(kept, "$.columns[3].name"))
                 .as("the change is kept")
                 .isEqualTo("TEST сумма");
+
+        var skip = send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "B", "empty", "skip"))));
+        assertThat(skip.getStatus()).as(skip.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(skip, "$.columns[1].empty")).isEqualTo("skip");
+        assertThat((Boolean) read(skip, "$.columns[1].req")).isTrue();
+        var spare = send(
+                admin,
+                put(url),
+                Map.of("columns", List.of(Map.of("letters", "B", "empty", "spare", "fb", "D", "fbBy", "name"))));
+        assertThat(spare.getStatus()).as(spare.getContentAsString()).isEqualTo(200);
+        assertThat((String) read(spare, "$.columns[1].empty")).isEqualTo("spare");
+        assertThat((String) read(spare, "$.columns[1].fb"))
+                .as("any other column of the file may be the spare one: a person knows the file")
+                .isEqualTo("D");
+        assertThat((String) read(spare, "$.columns[1].fbBy")).isEqualTo("name");
+        var load = send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "B", "empty", "load"))));
+        assertThat((String) read(load, "$.columns[1].empty")).isEqualTo("load");
+        assertThat((String) read(load, "$.columns[1].fb"))
+                .as("the first two choices leave no spare column")
+                .isEmpty();
+        assertThat((Boolean) read(load, "$.columns[1].req")).isFalse();
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "B", "empty", "maybe")))),
+                "error.sbp.load_column_setting_invalid");
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "B", "fbBy", "kind:gone")))),
+                "error.sbp.load_column_setting_invalid");
+        assertRefused(
+                send(admin, put(url), Map.of("columns", List.of(Map.of("letters", "C", "empty", "skip")))),
+                "error.sbp.load_column_not_link");
 
         var second = send(
                 admin, put(url), Map.of("columns", List.of(Map.of("letters", "A", "hidden", false, "role", link))));

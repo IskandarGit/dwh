@@ -71,7 +71,10 @@ class SbpColumnsGuessTest {
         assertThat(columns.stream().map(Column::role))
                 .containsExactly("ref:1", "num", "num", "num", "calc", "calc", "text");
         assertThat(columns.get(0).by()).isEqualTo("code");
-        assertThat(columns.get(0).req()).isTrue();
+        assertThat(columns.get(0).emptyMode())
+                .as("a link of a new file loads the rows with an empty cell until a person says otherwise")
+                .isEqualTo(SbpColumns.EMPTY_LOAD);
+        assertThat(columns.get(0).req()).isFalse();
         assertThat(columns.get(4).formula())
                 .as("the total equals the sum of the three months in every row")
                 .isEqualTo(new Formula("sum", List.of("B", "C", "D"), null, null, false, 5, 5));
@@ -244,6 +247,81 @@ class SbpColumnsGuessTest {
         assertThat(SbpColumns.kindKnown("ref:3", "k", books)).isTrue();
         assertThat(SbpColumns.kindKnown("ref:3", "gone", books)).isFalse();
         assertThat(SbpColumns.kindKnown("ref:1", "k", books)).isFalse();
+    }
+
+    @Test
+    @DisplayName(
+            "запасную колонку программа подбирает сама только колонке, сохранённой до выбора из трёх; у нового файла третий пункт сам не включается")
+    void spareColumnIsGuessedOnlyForAColumnKeptBefore() {
+        Book district = new Book(
+                6, "Район", 4, "", false, List.of(), List.of(new BookRow("0301", "TEST район 1", Map.of())), List.of());
+        Book office = new Book(
+                5,
+                "Офис",
+                2,
+                "",
+                false,
+                List.of(new BookCol("k", "Код района", Kind.CODE, null), new BookCol("d", "Район", Kind.REF, 6L)),
+                List.of(new BookRow("10", "TEST офис", Map.of("k", "0301", "d", "0301"))),
+                List.of());
+        SbpBooks books = new SbpBooks(List.of(office, district));
+        Sheet sheet = sheet(Map.of(), row("Офис", "Район", "Сумма"), row("10", "0301", 1), row(null, "0301", 2));
+
+        List<Column> kept = SbpColumns.settle(
+                List.of(link(0, "Офис", "ref:5", null), link(1, "Район", "ref:6", null)), sheet, books);
+        assertThat(kept.get(0).fb())
+                .as("kept before the choice of three: the program chooses the spare column as it did")
+                .isEqualTo("B");
+        assertThat(kept.get(0).fbAuto()).isTrue();
+        assertThat(kept.get(0).emptyMode()).isEqualTo(SbpColumns.EMPTY_SPARE);
+        assertThat(kept.get(0).req()).as("the first link was required").isTrue();
+
+        List<Column> fresh = SbpColumns.settle(
+                List.of(
+                        link(0, "Офис", "ref:5", SbpColumns.EMPTY_LOAD),
+                        link(1, "Район", "ref:6", SbpColumns.EMPTY_LOAD)),
+                sheet,
+                books);
+        assertThat(fresh.get(0).fb())
+                .as("a link of a new file gets no spare column by itself")
+                .isEmpty();
+        assertThat(fresh.get(0).emptyMode()).isEqualTo(SbpColumns.EMPTY_LOAD);
+
+        List<Column> guessed = SbpColumns.guess(sheet, books);
+        assertThat(guessed.stream().filter(Column::link).map(Column::emptyMode))
+                .as("whatever the program takes for a link in a new file, its empty cells are loaded")
+                .containsOnly(SbpColumns.EMPTY_LOAD);
+        assertThat(guessed.stream().filter(Column::link).map(Column::fb)).containsOnly("");
+    }
+
+    /** A link by code; {@code empty} null — as a column kept before the choice "when a cell is empty" was there. */
+    private static Column link(int index, String name, String role, @org.jspecify.annotations.Nullable String empty) {
+        return new Column(
+                index,
+                SbpSheet.columnLetters(index),
+                name,
+                name,
+                List.of(),
+                role,
+                false,
+                null,
+                null,
+                List.of(),
+                SbpColumns.BY_CODE,
+                empty == null ? null : Boolean.FALSE,
+                false,
+                1,
+                "",
+                false,
+                false,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                empty,
+                null);
     }
 
     @SafeVarargs

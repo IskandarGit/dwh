@@ -7,10 +7,12 @@ import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
+import { SMTDrawerRef, SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { UiPageHeaderComponent } from '@shared/ui/ui-page-header.component';
 import { isStale, problemLines } from '../refs/sbp-ref-draft';
+import { SbpFieldNameCardComponent, SbpFieldNameCardData } from './field-name-card.component';
 import { SbpLinkBook, SbpLinkColumnEdit, SbpLinkText, SbpLinksView, SbpLoadsApiService } from '../sbp-loads.api';
 import {
   SbpLinkDraft,
@@ -63,6 +65,7 @@ export class SbpLoadLinksComponent {
   private readonly i18n = inject(I18nService);
   private readonly permissions = inject(PermissionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly drawer = inject(SMTDrawerService);
 
   protected readonly view = signal<SbpLinksView | null>(null);
   protected readonly drafts = signal<SbpLinkDraft[]>([]);
@@ -84,6 +87,7 @@ export class SbpLoadLinksComponent {
   protected readonly ready = computed(() => draftsReady(this.drafts()));
 
   private loadId = 0;
+  private panel: SMTDrawerRef | null = null;
 
   constructor() {
     inject(ActivatedRoute)
@@ -92,6 +96,7 @@ export class SbpLoadLinksComponent {
         this.loadId = Number(params.get('id'));
         this.read();
       });
+    this.destroyRef.onDestroy(() => this.panel?.close());
   }
 
   /**
@@ -165,9 +170,34 @@ export class SbpLoadLinksComponent {
     });
   }
 
-  protected onField(draft: SbpLinkDraft, event: Event): void {
-    const field = (event.target as HTMLInputElement).value;
-    this.replace({ ...draft, field });
+  /**
+   * Opens the panel of a column with its name alone. The name is kept in the page as the other changes are, and
+   * "save" of the page sends it with them.
+   */
+  protected editName(draft: SbpLinkDraft): void {
+    this.panel?.close();
+    const letters = draft.letters;
+    const current = computed(() => this.drafts().find((one) => one.letters === letters)?.field ?? '');
+    const book = this.view()?.books.find((one) => one.id === draft.bookId) ?? null;
+    const data: SbpFieldNameCardData = {
+      letters,
+      fileName: draft.name,
+      book: book?.name ?? '',
+      name: computed(() => current() || this.defaultName(draft)),
+      byDefault: this.defaultName(draft),
+      given: (book?.names ?? []).filter((name) => name !== book?.fieldName),
+      busy: this.busy,
+      change: (field) => {
+        const now = this.drafts().find((one) => one.letters === letters);
+        if (now) this.replace({ ...now, field });
+      },
+    };
+    this.panel = this.drawer.open(SbpFieldNameCardComponent, {
+      title: this.i18n.translate('sbp.cols.setup.title'),
+      width: '440px',
+      closeOnBackdropClick: true,
+      data,
+    });
   }
 
   protected onMark(draft: SbpLinkDraft, row: LinkRow, on: boolean): void {

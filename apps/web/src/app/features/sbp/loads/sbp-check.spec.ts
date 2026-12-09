@@ -63,6 +63,32 @@ describe('checkLines', () => {
     expect(lines[1].where).toBe('');
   });
 
+  it('says of a value of the spare column which column it stands in, and offers no "add" for it', () => {
+    const missing = [
+      { code: 'TEST name', rows: 1, lostZero: false, via: 'F' },
+      { code: '394', rows: 1, lostZero: false, via: null },
+    ];
+    const lines = checkLines(view({ links: [link({ missingCount: 2, missing })] }), true, number);
+
+    expect(lines[1].what).toEqual([{ key: 'sbp.check.err.spare_value', args: { code: 'TEST name', col: 'F' } }]);
+    expect(lines[1].action).toBeNull();
+    expect(lines[2].what).toEqual([{ key: 'sbp.check.err.code', args: { code: '394' } }]);
+    expect(lines[2].action).toEqual({ kind: 'add', code: '394', bookId: 7 });
+  });
+
+  it('leads from the rows with an empty code to the panel of their column, until the rows are loaded', () => {
+    const problems: SbpCheckView['problems'] = [
+      { why: 'empty_key', col: 'B', name: 'Филиал', fb: '', rows: 3, rowNos: [5, 8, 11] },
+      { why: 'not_number', col: 'C', name: 'Сумма', fb: '', rows: 1, rowNos: [6] },
+    ];
+
+    expect(checkLines(view({ problems }), true, number).map((line) => line.action)).toEqual([
+      { kind: 'column', letters: 'B' },
+      null,
+    ]);
+    expect(checkLines(view({ problems }), false, number).map((line) => line.action)).toEqual([null, null]);
+  });
+
   it('offers no column actions once the rows are loaded, and no "add" for a link by name', () => {
     const lines = checkLines(view({ status: 'loaded', links: [link({ by: 'name' })] }), false, number);
 
@@ -198,6 +224,75 @@ describe('outcomeLines', () => {
     });
     expect(lines[1].parts[8].text).toEqual({ key: 'sbp.check.out.cut_rows', args: { from: 23, to: 41 } });
     expect(skippedRows(view(sheet))).toBe(20);
+  });
+
+  it('says of the loaded rows which fields have no value in how many of them, and how many took a spare value', () => {
+    const lines = outcomeLines(
+      view({
+        loaded: 11,
+        rejectedCount: 1,
+        emptyFields: [
+          { name: 'TEST mahalla', rows: 2 },
+          { name: 'TEST district', rows: 1 },
+        ],
+        spareRows: 1,
+      }),
+      true,
+      number,
+    );
+
+    expect(lines.map((line) => line.kind)).toEqual(['load', 'empty', 'empty', 'spare', 'rejected']);
+    expect(lines.map((line) => line.id)).toEqual([undefined, 'empty-0', 'empty-1', undefined, undefined]);
+    expect(lines[1].lead).toEqual({ key: 'sbp.check.out.empty_field', args: { count: 2, name: 'TEST mahalla' } });
+    expect(keys(lines[1].parts)).toEqual(['sbp.check.out.empty_field_rest']);
+    expect(lines[1].tone).toBe('info');
+    expect(lines[3].lead).toEqual({ key: 'sbp.check.out.via_spare', args: { count: 1 } });
+    // A sheet with none of the two says nothing of them, and an older answer that has no such counts neither.
+    expect(outcomeLines(view({ emptyFields: [], spareRows: 0 }), true, number).map((line) => line.kind)).toEqual([
+      'load',
+      'rejected',
+    ]);
+    expect(outcomeLines(view({}), true, number).map((line) => line.kind)).toEqual(['load', 'rejected']);
+  });
+
+  it('sets the sum of a number column of the file against the sum of the rows that are loaded', () => {
+    const sums = [{ col: 'D', name: 'TEST sum', sum: 1200, loaded: 990 }];
+    const lost = outcomeLines(view({ loaded: 9, rejectedCount: 3, sums }), true, number);
+
+    expect(lost.map((line) => line.kind)).toEqual(['load', 'rejected', 'sum']);
+    expect(lost[2].lead).toEqual({
+      key: 'sbp.check.out.sum_will',
+      args: { name: 'TEST sum', file: '1200', loaded: '990' },
+    });
+    expect(lost[2].parts).toEqual([{ text: { key: 'sbp.check.out.sum_short', args: { diff: '210' } } }]);
+    expect(lost[2].tone).toBe('bad');
+
+    const whole = outcomeLines(view({ sums: [{ ...sums[0], loaded: 1200.001 }] }), false, number);
+    expect(whole[2].lead.key).toBe('sbp.check.out.sum_done');
+    expect(whole[2].parts).toEqual([{ text: { key: 'sbp.check.out.sum_fits' } }]);
+    expect(whole[2].tone).toBe('ok');
+  });
+
+  it('names only the columns that lose something when the sheet has many number columns', () => {
+    const column = (col: string, loaded: number) => ({ col, name: 'TEST ' + col, sum: 100, loaded });
+    const many = ['C', 'D', 'E', 'F', 'G', 'H'];
+
+    const whole = outcomeLines(view({ sums: many.map((col) => column(col, 100)) }), true, number);
+    expect(whole.filter((line) => line.kind === 'sum').map((line) => line.lead)).toEqual([
+      { key: 'sbp.check.out.sums_fit', args: { n: 6 } },
+    ]);
+
+    const lost = outcomeLines(view({ sums: many.map((col, at) => column(col, at ? 90 : 100)) }), true, number);
+    expect(lost.filter((line) => line.kind === 'sum').map((line) => line.id)).toEqual([
+      'sum-D',
+      'sum-E',
+      'sum-F',
+      'sum-more',
+    ]);
+    expect(lost.find((line) => line.id === 'sum-more')?.lead).toEqual({
+      key: 'sbp.check.out.sums_more',
+      args: { n: 2 },
+    });
   });
 
   it('adds a line of the rows that are not loaded and says the total fits together with them', () => {

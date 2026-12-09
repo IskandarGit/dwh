@@ -1,6 +1,8 @@
 package com.smartup24.cms.instance.sbp.loads;
 
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpCheck.EmptyField;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.LinkStat;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Missing;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Refused;
@@ -8,11 +10,14 @@ import com.smartup24.cms.instance.sbp.loads.SbpCheck.Reject;
 import com.smartup24.cms.instance.sbp.loads.SbpCheck.Result;
 import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.CalcColumn;
 import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.CheckView;
+import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.EmptyFieldView;
 import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.KeyValue;
 import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.LinkView;
 import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.Problem;
 import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.RejectedRow;
+import com.smartup24.cms.instance.sbp.loads.SbpCheckViews.SumView;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadCheckService.Subject;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadRepository.Load;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
@@ -52,12 +57,6 @@ public final class SbpCheckViewBuilder {
                     texts.reject(why, byLetters, subject.books()),
                     keys(loaded, refused)));
         }
-        List<Total> totals = new ArrayList<>();
-        for (Row row : result.totals()) {
-            if (row.why != null) {
-                totals.add(new Total(row.rowNo, row.why));
-            }
-        }
         Map<String, String> names = new LinkedHashMap<>();
         loaded.forEach(column -> names.put(column.letters(), column.name()));
         List<CalcColumn> calc = subject.columns().stream()
@@ -77,7 +76,7 @@ public final class SbpCheckViewBuilder {
                 rejected,
                 links(result, byLetters, subject.books()),
                 problems(result, byLetters),
-                totals,
+                totals(result),
                 calc,
                 subject.cuts(),
                 subject.cut(),
@@ -85,7 +84,56 @@ public final class SbpCheckViewBuilder {
                 result.totalCheck(),
                 result.period(),
                 SbpColumnsViewBuilder.conflicts(subject.columns(), subject.books()),
-                names);
+                names,
+                emptyFields(result, subject.books()),
+                result.spareRows(),
+                sums(result, names));
+    }
+
+    /** The rows of totals the file has, with why each is one. */
+    private static List<Total> totals(Result result) {
+        List<Total> totals = new ArrayList<>();
+        for (Row row : result.totals()) {
+            if (row.why != null) {
+                totals.add(new Total(row.rowNo, row.why));
+            }
+        }
+        return totals;
+    }
+
+    /** The sums of the number columns, each under the name of its column. */
+    private static List<SumView> sums(Result result, Map<String, String> names) {
+        return result.sums().stream()
+                .map(sum -> new SumView(sum.col(), names.getOrDefault(sum.col(), ""), sum.sum(), sum.loaded()))
+                .toList();
+    }
+
+    /** The fields some loaded rows have no value for, under the names reports know them by. */
+    static List<EmptyFieldView> emptyFields(Result result, SbpBooks books) {
+        List<EmptyFieldView> fields = new ArrayList<>();
+        for (EmptyField field : result.emptyFields()) {
+            fields.add(new EmptyFieldView(fieldName(field.role(), books), field.rows()));
+        }
+        return fields;
+    }
+
+    /** The name of the field of reports a role of a link is: the name given to it, else the name its book goes by. */
+    static String fieldName(String role, SbpBooks books) {
+        Target target = Target.of(role);
+        Book book = target == null ? null : books.book(target.bookId());
+        if (book == null) {
+            return "";
+        }
+        if (target.roleId() != 0) {
+            for (Book member : books.family(book)) {
+                for (BookRole one : member.roles()) {
+                    if (one.id() == target.roleId()) {
+                        return one.name();
+                    }
+                }
+            }
+        }
+        return SbpBooks.fieldName(book);
     }
 
     static Map<String, Column> byLetters(List<Column> columns) {
@@ -102,7 +150,7 @@ public final class SbpCheckViewBuilder {
         for (int at = 0; at < loaded.size(); at++) {
             Column column = loaded.get(at);
             String letters = column.letters();
-            boolean spare = loaded.stream().anyMatch(other -> other.fb().equals(letters));
+            boolean spare = loaded.stream().anyMatch(other -> other.spare().equals(letters));
             if (column.link() || letters.equals(refused.why().col()) || spare) {
                 Cell cell = refused.row().cells[at];
                 keys.add(new KeyValue(letters, cell == null ? null : cell.text()));
@@ -177,7 +225,7 @@ public final class SbpCheckViewBuilder {
                     key.substring(0, split),
                     letters,
                     column == null ? "" : column.name(),
-                    column == null ? "" : column.fb(),
+                    column == null ? "" : column.spare(),
                     rowNos.size(),
                     List.copyOf(rowNos.subList(0, Math.min(rowNos.size(), SbpLoadCheckService.ROW_NUMBERS_SHOWN)))));
         });
@@ -226,9 +274,15 @@ public final class SbpCheckViewBuilder {
             boolean byName = column != null && SbpColumns.BY_NAME.equals(column.by());
             String where =
                     via == null ? col : fill("sbp.check.reject.spare_of", Map.of("via", via, "letters", reject.col()));
-            String text = fill(
-                    byName ? "sbp.check.reject.not_found_name" : "sbp.check.reject.not_found_code",
-                    Map.of("code", code, "book", book == null ? "?" : book.name(), "where", where));
+            String bookName = book == null ? "?" : book.name();
+            // A value of a spare column is looked for as the spare column says, and the reason says how.
+            String text = via != null && column != null
+                    ? fill(
+                            "sbp.check.reject.not_found_spare",
+                            Map.of("code", code, "book", bookName, "by", spareBy(column, book), "where", where))
+                    : fill(
+                            byName ? "sbp.check.reject.not_found_name" : "sbp.check.reject.not_found_code",
+                            Map.of("code", code, "book", bookName, "where", where));
             String note = null;
             if (reject.lostZero()) {
                 note = of("sbp.check.reject.lost_zero");
@@ -236,6 +290,28 @@ public final class SbpCheckViewBuilder {
                 note = fill("sbp.check.reject.too_long", Map.of("len", code.length(), "max", book.codeLen()));
             }
             return note == null ? text : fill("sbp.check.reject.with_note", Map.of("text", text, "note", note));
+        }
+
+        /** The field of the book a spare value is looked for by, in words: "by the code", "by the name". */
+        private String spareBy(Column column, @Nullable Book book) {
+            String by = column.fbBy();
+            if (by == null || by.equals(SbpColumns.SPARE_BY_ANY)) {
+                return of("sbp.cols.spare_by.any");
+            }
+            if (by.equals(SbpColumns.BY_NAME)) {
+                return of("sbp.cols.spare_by.name");
+            }
+            List<SbpBookParts.BookCol> kinds = book == null ? List.of() : SbpBookNames.kinds(book);
+            if (by.startsWith(SbpColumns.SPARE_BY_KIND)) {
+                String key = by.substring(SbpColumns.SPARE_BY_KIND.length());
+                String name = kinds.stream()
+                        .filter(kind -> kind.key().equals(key))
+                        .map(SbpBookParts.BookCol::name)
+                        .findFirst()
+                        .orElse(key);
+                return fill("sbp.cols.spare_by.kind", Map.of("name", name));
+            }
+            return of(kinds.isEmpty() ? "sbp.cols.spare_by.code" : "sbp.cols.spare_by.code_own");
         }
     }
 }

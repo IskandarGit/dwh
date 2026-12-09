@@ -89,6 +89,10 @@ public final class SbpColumnsViews {
      *     one its header names. The columns of the sheet that count in the same measure go with it
      * @param field a link: the name of the field of reports the column is; an empty text — as its book is named
      * @param inReports a text: whether the column is a field of reports
+     * @param empty a link: what becomes of a row with an empty cell — "load" (loaded with an empty value), "skip"
+     *     (not loaded) or "spare" (the value is taken from the column {@code fb})
+     * @param fbBy a link with a spare column: the field of the book the spare value is looked for by — "code",
+     *     "name", "any" or "kind:&lt;key&gt;"
      */
     public record ColumnEdit(
             @Nullable String letters,
@@ -102,11 +106,31 @@ public final class SbpColumnsViews {
             @Nullable String kind,
             @Nullable String measure,
             @Nullable String field,
-            @Nullable Boolean inReports) {
+            @Nullable Boolean inReports,
+            @Nullable String empty,
+            @Nullable String fbBy) {
+
+        /** A change that says nothing of an empty cell of a link. */
+        public ColumnEdit(
+                @Nullable String letters,
+                @Nullable String name,
+                @Nullable String role,
+                @Nullable Boolean hidden,
+                @Nullable String by,
+                @Nullable Boolean req,
+                @Nullable String fb,
+                @Nullable Integer unit,
+                @Nullable String kind,
+                @Nullable String measure,
+                @Nullable String field,
+                @Nullable Boolean inReports) {
+            this(letters, name, role, hidden, by, req, fb, unit, kind, measure, field, inReports, null, null);
+        }
 
         /** The same change with the name of the field told as the role of the link. */
         ColumnEdit named(String role) {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, null, inReports);
+            return new ColumnEdit(
+                    letters, name, role, hidden, by, req, fb, unit, kind, measure, null, inReports, empty, fbBy);
         }
     }
 

@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, Signal, WritableSignal, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Signal,
+  WritableSignal,
+  afterRenderEffect,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { SMTAlertComponent } from '@shared/ui-kit/components/alert';
 import { SMTButtonComponent } from '@shared/ui-kit/components/button';
@@ -6,10 +16,13 @@ import { SMT_DRAWER_DATA, SMT_DRAWER_REF } from '@shared/ui-kit/components/drawe
 import { SMTCheckboxComponent } from '@shared/ui-kit/components/forms/checkbox';
 import { SMTControlComponent } from '@shared/ui-kit/components/forms/control';
 import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
+import { SMTRadioGroupComponent, SMTRadioOption } from '@shared/ui-kit/components/forms/radio-group';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
-import { SbpBookOption, SbpColumnChange, SbpColumnsView, SbpLoadColumn } from '../sbp-loads.api';
+import { SMTTooltipDirective } from '@shared/ui-kit/directives/tooltip/tooltip.directive';
+import { SbpBookOption, SbpColumnChange, SbpColumnsView, SbpEmptyMode, SbpLoadColumn } from '../sbp-loads.api';
 import {
+  SBP_BY_KIND,
   SBP_PLAIN_ROLES,
   SBP_SKIP,
   SBP_UNITS,
@@ -17,15 +30,24 @@ import {
   bookOf,
   choiceChange,
   choiceOf,
+  emptyModeOf,
   exampleText,
   fieldNameOf,
   isLink,
   lettersText,
   ratioText,
+  spareByChoices,
+  spareByPart,
 } from './sbp-columns';
 
 /** The start of the choice "by a kind of code" in the select "how to look for": the key of the kind follows. */
-const KIND = 'kind:';
+const KIND = SBP_BY_KIND;
+
+/** The choices for an empty cell of a link, in the order a person reads them: the first is what a new file gets. */
+const EMPTY_MODES: readonly SbpEmptyMode[] = ['load', 'skip', 'spare'];
+
+/** How far the sign "?" stands from the words of the first item, in pixels. */
+const HELP_GAP = 8;
 
 /**
  * What the side panel of a column is opened with. The step of the columns owns the columns and sends every change
@@ -46,8 +68,9 @@ export interface SbpColumnSetupData {
 
 /**
  * "Set up the column", a side panel of the step "what every column holds": every setting of one column, a field
- * per line — its name in reports, what it is, the role and the way a link is looked for, what to do with an empty
- * cell, the unit of a number. The line of the column in the table stays one line of text.
+ * per line — its name in reports (one name: of a link it is the name of its field), what it is, the way a link is
+ * looked for, one choice of three for an empty cell (load the row, do not load it, take the value from another
+ * column), the unit of a number. The line of the column in the table stays one line of text.
  */
 @Component({
   selector: 'app-sbp-column-setup',
@@ -59,8 +82,10 @@ export interface SbpColumnSetupData {
     SMTCheckboxComponent,
     SMTControlComponent,
     SMTInputComponent,
+    SMTRadioGroupComponent,
     SMTSelectComponent,
     SMTTagComponent,
+    SMTTooltipDirective,
   ],
   templateUrl: './column-setup.component.html',
   styleUrl: '../sbp.css',
@@ -69,6 +94,9 @@ export class SbpColumnSetupComponent {
   protected readonly data = inject<SbpColumnSetupData>(SMT_DRAWER_DATA);
   private readonly drawerRef = inject(SMT_DRAWER_REF);
   private readonly i18n = inject(I18nService);
+
+  /** The three items for an empty cell with the sign "?" beside them. */
+  private readonly blank = viewChild<ElementRef<HTMLElement>>('blank');
 
   protected readonly column = computed<SbpLoadColumn | null>(() => {
     const letters = this.data.letters();
@@ -96,7 +124,7 @@ export class SbpColumnSetupComponent {
   /** Under the name: that the header gave none, or the name the file gives when a person changed it. */
   protected readonly nameHint = computed(() => {
     const column = this.column();
-    if (!column) return '';
+    if (!column || column.hidden) return '';
     if (column.junk) {
       return column.junk.args['few']
         ? this.i18n.translate('sbp.cols.note.no_name_few', column.junk.args)
@@ -141,18 +169,23 @@ export class SbpColumnSetupComponent {
     return this.i18n.translate(all ? 'sbp.cols.note.sibling_all' : 'sbp.cols.note.sibling_some', sibling.args);
   });
 
-  /** Under "when a cell is empty": how many cells are empty and what becomes of their rows. */
-  protected readonly emptyHint = computed(() => {
+  /** Beside "when a cell is empty": how many cells of the column are empty in the rows that are loaded. */
+  protected readonly emptyCount = computed(() => {
+    const cut = this.data.view()?.cut ?? 0;
+    return cut > 0
+      ? this.i18n.translate('sbp.cols.empty.count_cut', { n: this.emptyCells(), cut })
+      : this.i18n.translate('sbp.cols.empty.count', { n: this.emptyCells() });
+  });
+
+  /** What becomes of a row with an empty cell: one of three. */
+  protected readonly mode = computed<SbpEmptyMode>(() => {
     const column = this.column();
-    const view = this.data.view();
-    if (!column || !view) return '';
-    const count =
-      view.cut > 0
-        ? this.i18n.translate('sbp.cols.empty.count_cut', { n: this.emptyCells(), cut: view.cut })
-        : this.i18n.translate('sbp.cols.empty.count', { n: this.emptyCells() });
-    if (column.fb) return count;
-    const outcome = column.req !== false ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty';
-    return `${count} — ${this.i18n.translate(outcome)}`;
+    return column ? emptyModeOf(column) : 'load';
+  });
+
+  protected readonly modeOptions = computed<SMTRadioOption<SbpEmptyMode>[]>(() => {
+    this.i18n.currentLang();
+    return EMPTY_MODES.map((mode) => ({ value: mode, label: this.i18n.translate(`sbp.cols.empty.${mode}`) }));
   });
 
   /** "What it is": a link to a book, a plain kind, what the file works out, or "not loaded". */
@@ -216,9 +249,25 @@ export class SbpColumnSetupComponent {
     if (!view || !column) return [];
     return backupChoices(view, column).map((other) => ({
       id: other.letters,
-      label: this.i18n.translate('sbp.cols.empty.from', { col: other.letters, name: other.name }),
+      label: this.i18n.translate('sbp.cols.empty.spare_option', {
+        col: other.letters,
+        name: other.fileName || other.name,
+      }),
     }));
   });
+
+  /** The fields of the book the value of the spare column may be looked for by: its codes, its name, any of them. */
+  protected readonly spareByOptions = computed<SMTSelectOption<string>[]>(() => {
+    this.i18n.currentLang();
+    const book = this.book();
+    return spareByChoices(book).map((by) => {
+      const part = spareByPart(book, by);
+      return { id: by, label: 'key' in part ? this.i18n.translate(part.key, part.args) : part.text };
+    });
+  });
+
+  /** The field the spare value is looked for by; nothing chosen is "by any". */
+  protected readonly spareBy = computed(() => this.column()?.fbBy || 'any');
 
   protected readonly unitOptions = computed<SMTSelectOption<number>[]>(() => {
     this.i18n.currentLang();
@@ -235,6 +284,23 @@ export class SbpColumnSetupComponent {
     return shown.some((column) => column.letters === letters) ? shown : (this.data.view()?.columns ?? []);
   });
   private readonly at = computed(() => this.list().findIndex((column) => column.letters === this.data.letters()));
+
+  constructor() {
+    // The sign "?" stands right after the words of the first item. The group of the kit draws its items itself and
+    // takes nothing between them, so the sign is put where those words end, anew whenever they are drawn anew.
+    afterRenderEffect(() => {
+      this.turn();
+      this.modeOptions();
+      const wrap = this.blank()?.nativeElement;
+      const words = wrap?.querySelector<HTMLElement>('.smt-radio-group__label');
+      const sign = wrap?.querySelector<HTMLElement>('.sbp-blank__help');
+      if (!wrap || !words || !sign) return;
+      const from = wrap.getBoundingClientRect();
+      const at = words.getBoundingClientRect();
+      sign.style.left = `${Math.round(at.right - from.left + HELP_GAP)}px`;
+      sign.style.top = `${Math.round(at.top - from.top + (at.height - sign.offsetHeight) / 2)}px`;
+    });
+  }
 
   protected onName(column: SbpLoadColumn, event: Event): void {
     const name = (event.target as HTMLInputElement).value;
@@ -265,12 +331,16 @@ export class SbpColumnSetupComponent {
     this.data.change([{ letters: column.letters, inReports }]);
   }
 
-  protected onReq(column: SbpLoadColumn, req: boolean): void {
-    this.data.change([{ letters: column.letters, req }]);
+  protected onMode(column: SbpLoadColumn, mode: SbpEmptyMode | null): void {
+    if (mode && mode !== this.mode()) this.data.change([{ letters: column.letters, empty: mode }]);
   }
 
   protected onBackup(column: SbpLoadColumn, letters: string | null): void {
     if ((letters ?? '') !== column.fb) this.data.change([{ letters: column.letters, fb: letters ?? '' }]);
+  }
+
+  protected onSpareBy(column: SbpLoadColumn, by: string | null): void {
+    if (by && by !== this.spareBy()) this.data.change([{ letters: column.letters, fbBy: by }]);
   }
 
   protected onUnit(column: SbpLoadColumn, unit: number | null): void {

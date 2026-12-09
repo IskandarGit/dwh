@@ -178,18 +178,27 @@
 <ng-template #nameCell let-column>
   <span
     class="sbp-ellipsis"
-    data-testid="sbp-cols-name-text"
+    data-testid="sbp-cols-file-name"
     [class.sbp-cols__off]="column.hidden"
-    [attr.title]="
-      column.name !== column.fileName ? ('sbp.cols.setup.in_file' | t: { name: column.fileName }) : column.name
-    "
+    [attr.title]="column.fileName"
   >
-    @if (column.junk && column.name === column.fileName) {
+    @if (column.junk || !column.fileName) {
       <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
     } @else {
-      {{ column.name }}
+      {{ column.fileName }}
     }
-    @if (column.name !== column.fileName) {
+  </span>
+</ng-template>
+<ng-template #reportCell let-column>
+  <span class="sbp-ellipsis" data-testid="sbp-cols-name-text" [attr.title]="reportName(column)">
+    @if (column.hidden || column.role === 'calc') {
+      <span class="sbp-muted">—</span>
+    } @else if (column.junk && column.name === column.fileName && !link(column)) {
+      <span class="sbp-muted">{{ 'sbp.upload.col_unnamed' | t }}</span>
+    } @else {
+      {{ reportName(column) }}
+    }
+    @if (renamed(column)) {
       <span class="material-symbols-outlined sbp-cols__edited" aria-hidden="true">edit</span>
     }
   </span>
@@ -214,7 +223,7 @@
       </span>
     }
     @if (emptyCells(column); as empty) {
-      <span [attr.title]="(column.req !== false ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty') | t">
+      <span [attr.title]="emptyTitle(column)">
         <smt-tag smtTone="warning" data-testid="sbp-cols-empty" [label]="'sbp.cols.empty.count' | t: { n: empty }" />
       </span>
     }

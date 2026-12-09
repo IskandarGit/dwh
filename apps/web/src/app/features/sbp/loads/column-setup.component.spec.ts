@@ -60,7 +60,7 @@ describe('SbpColumnSetupComponent', () => {
     const { fixture, field } = await render(view, 'A');
 
     expect(textOf(byTestId(fixture, 'sbp-col-setup-letters'))).toBe('Колонка A');
-    for (const id of ['sbp-cols-what', 'sbp-cols-by', 'sbp-cols-backup']) {
+    for (const id of ['sbp-cols-what', 'sbp-cols-by']) {
       expect(field(id).name).toBe('smt-select');
       expect((field(id).nativeElement as HTMLElement).closest('smt-control')).not.toBeNull();
     }
@@ -68,6 +68,8 @@ describe('SbpColumnSetupComponent', () => {
     const name = byTestId(fixture, 'sbp-cols-field') as HTMLInputElement;
     expect(name.value).toBe('TEST borrower');
     expect(textOf(name.closest('smt-control'))).toContain('Название поля в отчёте');
+    // One name for a column: a link has the name of its field and no other.
+    expect(byTestId(fixture, 'sbp-cols-name')).toBeNull();
     expect(byTestId(fixture, 'sbp-cols-book-role')).toBeNull();
     expect(
       field('sbp-cols-by')
@@ -79,9 +81,108 @@ describe('SbpColumnSetupComponent', () => {
       ['name', 'по названию'],
     ]);
     expect(field('sbp-cols-by').componentInstance.value()).toBe('kind:33');
-    expect(textOf(byTestId(fixture, 'sbp-cols-empty'))).toContain('пустых: 3 — строки не загрузятся');
-    expect(byTestId(fixture, 'sbp-cols-req')).not.toBeNull();
+    expect(textOf(byTestId(fixture, 'sbp-cols-empty-count'))).toBe('пустых: 3');
+    expect(byTestId(fixture, 'sbp-cols-req')).toBeNull();
     expect(byTestId(fixture, 'sbp-cols-unit')).toBeNull();
+  });
+
+  it('asks one thing of an empty cell: one choice of three, "load the row" first and chosen for a new file', async () => {
+    const view = aColumnsView({ columns: [aLoadColumn('A', 'ref:1'), aLoadColumn('B', 'text')], books: BOOKS });
+    const { fixture, changes, field } = await render(view, 'A');
+
+    const mode = field('sbp-cols-empty-mode');
+    expect(mode.name).toBe('smt-radio-group');
+    expect(
+      (mode.componentInstance.options() as { value: string; label: string; hint?: string }[]).map((option) => [
+        option.value,
+        option.label,
+        option.hint,
+      ]),
+    ).toEqual([
+      ['load', 'Загрузить строку', undefined],
+      ['skip', 'Не загружать строку', undefined],
+      ['spare', 'Взять значение из другой колонки', undefined],
+    ]);
+    expect(mode.componentInstance.value()).toBe('load');
+    // Nothing is explained under the items: only a sign at "load the row", and it is no part of the choice.
+    const help = byTestId(fixture, 'sbp-cols-empty-help') as HTMLElement;
+    expect(help.getAttribute('aria-label')).toBe('В отчёте строка будет в «(пусто)»');
+    expect(help.closest('smt-radio-group')).toBeNull();
+    help.click();
+    expect(changes).toEqual([]);
+    // The two fields of the third item are there only when it is chosen.
+    expect(byTestId(fixture, 'sbp-cols-backup')).toBeNull();
+    expect(byTestId(fixture, 'sbp-cols-spare-by')).toBeNull();
+
+    mode.triggerEventHandler('valueChange', 'load');
+    mode.triggerEventHandler('valueChange', 'skip');
+    mode.triggerEventHandler('valueChange', 'spare');
+    expect(changes).toEqual([[{ letters: 'A', empty: 'skip' }], [{ letters: 'A', empty: 'spare' }]]);
+  });
+
+  it('shows at the third item the spare column of the file and the field of the book its value is looked for by', async () => {
+    const view = aColumnsView({
+      columns: [
+        aLoadColumn('A', 'ref:1', { empty: 'spare', fb: 'D' }),
+        aLoadColumn('B', 'num'),
+        aLoadColumn('C', 'text', { hidden: true }),
+        aLoadColumn('D', 'text', { fileName: 'TEST name', name: 'Renamed' }),
+        aLoadColumn('E', 'calc'),
+      ],
+      books: BOOKS,
+      empty: { A: 2 },
+    });
+    const { fixture, changes, field } = await render(view, 'A');
+
+    expect(field('sbp-cols-empty-mode').componentInstance.value()).toBe('spare');
+    // Any loaded column but the column itself, with no look at its values; the column itself is not named again.
+    expect(
+      (field('sbp-cols-backup').componentInstance.options() as { id: string; label: string }[]).map((option) => [
+        option.id,
+        option.label,
+      ]),
+    ).toEqual([
+      ['B', 'B — Column B'],
+      ['D', 'D — TEST name'],
+    ]);
+    expect(field('sbp-cols-backup').componentInstance.value()).toBe('D');
+    expect(field('sbp-cols-backup').componentInstance.placeholder()).toBe('Выберите колонку');
+    const by = field('sbp-cols-spare-by');
+    expect(textOf((by.nativeElement as HTMLElement).closest('smt-control'))).toContain(
+      'Искать в справочнике «District» по',
+    );
+    expect(
+      (by.componentInstance.options() as { id: string; label: string }[]).map((option) => [option.id, option.label]),
+    ).toEqual([
+      ['code', 'основному коду'],
+      ['kind:33', 'коду «Код (4 знака)»'],
+      ['name', 'названию'],
+      ['any', 'коду или названию'],
+    ]);
+    expect(by.componentInstance.value()).toBe('any');
+    expect(textOf(byTestId(fixture, 'sbp-cols-empty-count'))).toBe('пустых: 2');
+
+    field('sbp-cols-backup').triggerEventHandler('valueChange', 'B');
+    by.triggerEventHandler('valueChange', 'name');
+    by.triggerEventHandler('valueChange', 'any');
+    expect(changes).toEqual([[{ letters: 'A', fb: 'B' }], [{ letters: 'A', fbBy: 'name' }]]);
+  });
+
+  it('reads the choice of a column kept before it was there from its older settings', async () => {
+    const kept = (patch: object) => aLoadColumn('A', 'ref:2', { empty: null, ...patch });
+    const mode = async (patch: object) => {
+      TestBed.resetTestingModule();
+      const { field } = await render(
+        aColumnsView({ columns: [kept(patch), aLoadColumn('B', 'text')], books: BOOKS }),
+        'A',
+      );
+      return field('sbp-cols-empty-mode').componentInstance.value();
+    };
+
+    expect(await mode({ req: true })).toBe('skip');
+    expect(await mode({ req: false })).toBe('load');
+    expect(await mode({ req: false, fb: 'B' })).toBe('spare');
+    expect(await mode({ req: true, fb: 'B' })).toBe('spare');
   });
 
   it('sends every change of a link to the step that owns the columns', async () => {
@@ -99,21 +200,36 @@ describe('SbpColumnSetupComponent', () => {
     fieldName.dispatchEvent(new Event('change', { bubbles: true }));
     field('sbp-cols-by').triggerEventHandler('valueChange', 'code');
     field('sbp-cols-by').triggerEventHandler('valueChange', 'name');
-    field('sbp-cols-backup').triggerEventHandler('valueChange', 'B');
-    field('sbp-cols-req').triggerEventHandler('smtCheckedChange', false);
-    const name = byTestId(fixture, 'sbp-cols-name') as HTMLInputElement;
-    name.value = 'TEST district';
-    name.dispatchEvent(new Event('change', { bubbles: true }));
+    field('sbp-cols-empty-mode').triggerEventHandler('valueChange', 'skip');
 
     expect(changes).toEqual([
       [{ letters: 'A', hidden: true }],
       [{ letters: 'A', field: 'TEST issued' }],
       [{ letters: 'A', by: 'code', kind: '' }],
       [{ letters: 'A', by: 'name' }],
-      [{ letters: 'A', fb: 'B' }],
-      [{ letters: 'A', req: false }],
-      [{ letters: 'A', name: 'TEST district' }],
+      [{ letters: 'A', empty: 'skip' }],
     ]);
+  });
+
+  it('gives any other column the same one name, its own; a column that is not loaded has none to give', async () => {
+    const view = aColumnsView({
+      columns: [aLoadColumn('B', 'num', { name: 'TEST sum' }), aLoadColumn('C', 'text', { hidden: true })],
+    });
+    const { fixture, changes, state } = await render(view, 'B');
+
+    const name = byTestId(fixture, 'sbp-cols-name') as HTMLInputElement;
+    expect(textOf(name.closest('smt-control'))).toContain('Название поля в отчёте');
+    expect(textOf(name.closest('smt-control'))).toContain('в файле: Column B');
+    expect(byTestId(fixture, 'sbp-cols-field')).toBeNull();
+    name.value = 'TEST issued';
+    name.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(changes).toEqual([[{ letters: 'B', name: 'TEST issued' }]]);
+
+    state.letters.set('C');
+    await settle(fixture);
+    const off = byTestId(fixture, 'sbp-cols-name') as HTMLInputElement;
+    expect(off.disabled).toBe(true);
+    expect(off.value).toBe('');
   });
 
   it('offers a plain link the code and the name only, and says there are no empty cells', async () => {
@@ -128,6 +244,11 @@ describe('SbpColumnSetupComponent', () => {
     expect((byTestId(fixture, 'sbp-cols-field') as HTMLInputElement).placeholder).toBe('Bank');
     expect(byTestId(fixture, 'sbp-cols-backup')).toBeNull();
     expect(textOf(byTestId(fixture, 'sbp-cols-no-empty'))).toBe('пустых ячеек нет');
+    // The choice is there with no empty cell too: the next file of the form may have some.
+    expect(field('sbp-cols-empty-mode').componentInstance.value()).toBe('load');
+    expect(
+      (field('sbp-cols-empty-mode').componentInstance.options() as { value: string }[]).map((option) => option.value),
+    ).toEqual(['load', 'skip', 'spare']);
   });
 
   it('gives a number its unit and names its measure, with no field of a link', async () => {

@@ -60,16 +60,25 @@
             {{ 'sbp.links.column' | t: { col: draft.letters, name: draft.name } }}
           </strong>
           <span class="sbp-muted sbp-links__book" data-testid="sbp-links-col-book">→ {{ bookName(draft) }}</span>
-          <smt-input
-            class="sbp-links__name"
-            smtTestId="sbp-links-field"
-            [smtAriaLabel]="'sbp.links.field_of' | t: { col: draft.letters }"
-            [maxLength]="60"
-            [placeholder]="defaultName(draft)"
-            [value]="draft.field"
-            [disabled]="busy() || !canEdit()"
-            (change)="onField(draft, $event)"
-          />
+          <!-- The name of the field is only shown here: "change" opens the panel of the column with the name alone. -->
+          <span class="sbp-links__own">
+            <span data-testid="sbp-links-field">{{ draft.field || defaultName(draft) }}</span>
+            @if (canEdit()) {
+              <button
+                smt-button
+                type="button"
+                smtVariant="ghost"
+                smtSize="sm"
+                smtIcon="edit"
+                data-testid="sbp-links-edit-name"
+                [attr.aria-label]="'sbp.links.edit_name_of' | t: { col: draft.letters }"
+                [disabled]="busy()"
+                (click)="editName(draft)"
+              >
+                {{ 'sbp.links.edit_name' | t }}
+              </button>
+            }
+          </span>
         </div>
         <ng-container
           [ngTemplateOutlet]="level"

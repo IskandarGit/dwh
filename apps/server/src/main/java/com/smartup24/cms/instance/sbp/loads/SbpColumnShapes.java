@@ -222,6 +222,20 @@ public final class SbpColumnShapes {
         @Nullable
         Boolean inReports;
 
+        /** What becomes of a row with an empty cell of the link; null — nobody chose yet. */
+        @Nullable
+        String empty;
+
+        /** The field of the book the value of the spare column is looked for by; null — by any. */
+        @Nullable
+        String fbBy;
+
+        /**
+         * A link kept before the choice "when a cell is empty" was there: the program still guesses whether it is
+         * required and which column is its spare one, as it did when the column was kept.
+         */
+        boolean legacy;
+
         Col(int j, String fileName) {
             this.j = j;
             this.letters = SbpSheet.columnLetters(j);
@@ -252,6 +266,9 @@ public final class SbpColumnShapes {
             measure = stored.measure();
             links = stored.links();
             inReports = stored.inReports();
+            empty = stored.empty();
+            fbBy = stored.fbBy();
+            legacy = stored.link() && stored.empty() == null;
         }
 
         boolean link() {
@@ -282,7 +299,9 @@ public final class SbpColumnShapes {
                     kind,
                     measure,
                     link() ? links : null,
-                    role.equals(SbpColumns.ROLE_TEXT) && Boolean.TRUE.equals(inReports) ? Boolean.TRUE : null);
+                    role.equals(SbpColumns.ROLE_TEXT) && Boolean.TRUE.equals(inReports) ? Boolean.TRUE : null,
+                    link() ? empty : null,
+                    link() ? fbBy : null);
         }
     }
 }

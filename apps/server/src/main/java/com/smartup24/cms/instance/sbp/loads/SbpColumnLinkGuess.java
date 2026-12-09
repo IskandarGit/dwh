@@ -135,8 +135,22 @@ public final class SbpColumnLinkGuess {
     }
 
     /**
-     * A row with an empty cell of a required link is not loaded. Required by default are the first link — the key
-     * of the row — and the links that have no empty cell in the file.
+     * A link nobody chose anything for loads the rows with an empty cell: reports show them in the row "(empty)".
+     * A link kept before this choice was there is left to the older guesses.
+     */
+    static void loadEmpty(List<Col> cols) {
+        for (Col col : cols) {
+            if (col.link() && col.empty == null && !col.legacy) {
+                col.empty = SbpColumns.EMPTY_LOAD;
+                col.req = Boolean.FALSE;
+            }
+        }
+    }
+
+    /**
+     * The guess for a link kept before the choice "when a cell is empty" was there: a row with an empty cell of a
+     * required link is not loaded; required are the first link — the key of the row — and the links that have no
+     * empty cell in the file.
      */
     static void guessReq(List<Col> cols, Sheet sheet) {
         boolean first = true;
@@ -161,7 +175,8 @@ public final class SbpColumnLinkGuess {
     }
 
     /**
-     * For a link with empty cells: the column an empty cell is taken from. It is a link to a book tied to the book
+     * For a link kept before the choice "when a cell is empty" was there, with empty cells: the column an empty
+     * cell is taken from; the program chooses none for a link of a newer file. It is a link to a book tied to the book
      * of the key, and its values in the rows with an empty key are found in the book of the key in nine cases of
      * ten — with at least one found for a reason stronger than a code that happens to be the same.
      */
@@ -170,7 +185,7 @@ public final class SbpColumnLinkGuess {
         List<Col> links = cols.stream().filter(col -> !col.hidden && col.link()).toList();
         for (Col key : links) {
             Book keyBook = SbpColumns.bookOf(key, books);
-            if (!key.fb.isEmpty() || key.fbSet || keyBook == null) {
+            if (!key.legacy || !key.fb.isEmpty() || key.fbSet || keyBook == null) {
                 continue;
             }
             List<Integer> empty =

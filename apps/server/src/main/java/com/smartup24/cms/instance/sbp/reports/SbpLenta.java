@@ -197,8 +197,8 @@ final class SbpLenta {
                 String dk = target == null ? "" : SbpDimKeys.key(target.bookId(), target.roleId());
                 info.keyAt.put(column.letters(), refCols.size());
                 refCols.add(new RefCol(column, at, book, dk));
-                if (!column.fb().isEmpty()) {
-                    info.fallbacks.put(column.letters(), column.fb());
+                if (!column.spare().isEmpty()) {
+                    info.fallbacks.put(column.letters(), column.spare());
                 }
             } else if (role.equals(SbpColumns.ROLE_DATE)) {
                 info.dateAt.put(column.letters(), dateCols.size());

@@ -108,13 +108,23 @@ public final class SbpColumnEdits {
         if (target != null && (old == null || old.bookId() != target.bookId())) {
             col.by = null;
             col.kind = null;
-            col.req = null;
-            col.reqSet = false;
             col.sibling = null;
-            if (col.fbAuto) {
-                col.fb = "";
-                col.fbAuto = false;
+            // Another book has other fields to look a spare value for by.
+            col.fbBy = null;
+            if (col.legacy || old == null) {
+                col.req = null;
+                col.reqSet = false;
+                if (col.fbAuto) {
+                    col.fb = "";
+                    col.fbAuto = false;
+                }
             }
+        }
+        if (target == null) {
+            // What is chosen for an empty cell is of a link: a column that became something else has none.
+            col.empty = null;
+            col.fbBy = null;
+            col.legacy = false;
         }
         col.role = role;
         // A measure was chosen for a number or a number of a document: another kind of column does not keep it.
@@ -146,7 +156,9 @@ public final class SbpColumnEdits {
         Boolean req = change.req();
         String fb = change.fb();
         String kind = change.kind();
-        if (by == null && req == null && fb == null && kind == null) {
+        String empty = change.empty();
+        String fbBy = change.fbBy();
+        if (by == null && req == null && fb == null && kind == null && empty == null && fbBy == null) {
             return;
         }
         if (!col.link()) {
@@ -172,6 +184,12 @@ public final class SbpColumnEdits {
         if (req != null) {
             col.req = req;
             col.reqSet = true;
+            if (empty == null && col.empty != null) {
+                col.empty = req ? SbpColumns.EMPTY_SKIP : SbpColumns.EMPTY_LOAD;
+            }
+        }
+        if (empty != null) {
+            setEmpty(col, empty);
         }
         if (fb != null) {
             boolean other = fb.isEmpty() || cols.stream().anyMatch(one -> one != col && one.letters.equals(fb));
@@ -181,6 +199,51 @@ public final class SbpColumnEdits {
             col.fb = fb;
             col.fbAuto = false;
             col.fbSet = true;
+            if (empty == null && col.empty != null && !fb.isEmpty()) {
+                col.empty = SbpColumns.EMPTY_SPARE;
+                col.req = Boolean.FALSE;
+            }
         }
+        if (fbBy != null) {
+            col.fbBy = spareBy(col, fbBy, books);
+        }
+    }
+
+    /**
+     * One of three for an empty cell of a link: the row is loaded with an empty value, the row is not loaded, or the
+     * value is taken from another column. The first two leave no spare column; the third keeps the one chosen
+     * before and waits for a person to name one. From here on the program guesses nothing for the column.
+     */
+    private static void setEmpty(Col col, String empty) {
+        boolean spare = empty.equals(SbpColumns.EMPTY_SPARE);
+        if (!spare && !empty.equals(SbpColumns.EMPTY_LOAD) && !empty.equals(SbpColumns.EMPTY_SKIP)) {
+            throw SbpLoadErrors.columnSettingInvalid(col.letters);
+        }
+        col.empty = empty;
+        col.legacy = false;
+        col.req = empty.equals(SbpColumns.EMPTY_SKIP);
+        col.reqSet = true;
+        col.fbAuto = false;
+        col.fbSet = true;
+        if (!spare) {
+            col.fb = "";
+            col.fbBy = null;
+        }
+    }
+
+    /** The field of the book a spare value is looked for by: the code, the name, anything, or a kind of code of the book. */
+    private static @org.jspecify.annotations.Nullable String spareBy(Col col, String fbBy, SbpBooks books) {
+        if (fbBy.isEmpty() || fbBy.equals(SbpColumns.SPARE_BY_ANY)) {
+            return fbBy.isEmpty() ? null : fbBy;
+        }
+        if (fbBy.equals(SbpColumns.BY_CODE) || fbBy.equals(SbpColumns.BY_NAME)) {
+            return fbBy;
+        }
+        boolean kind = fbBy.startsWith(SbpColumns.SPARE_BY_KIND)
+                && SbpColumns.kindKnown(col.role, fbBy.substring(SbpColumns.SPARE_BY_KIND.length()), books);
+        if (!kind) {
+            throw SbpLoadErrors.columnSettingInvalid(col.letters);
+        }
+        return fbBy;
     }
 }

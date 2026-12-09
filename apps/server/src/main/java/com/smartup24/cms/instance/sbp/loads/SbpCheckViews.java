@@ -58,10 +58,26 @@ public final class SbpCheckViews {
     /**
      * Rows that are not loaded for one reason in one column.
      *
-     * @param fb the letters of the spare column of a link; empty — none
+     * @param fb the letters of the spare column of a link that is in force; empty — none
      * @param rowNos the numbers of the first of those rows
      */
     public record Problem(String why, String col, String name, String fb, int rows, List<Integer> rowNos) {}
+
+    /**
+     * A field of reports some of the loaded rows have no value for: reports show them in the row "(empty)".
+     *
+     * @param name the name of the field in reports
+     * @param rows in how many loaded rows it has no value
+     */
+    public record EmptyFieldView(String name, int rows) {}
+
+    /**
+     * A number column over the rows of data, under its name in reports.
+     *
+     * @param sum the sum over all the rows of data, loaded and not, as the file writes the numbers
+     * @param loaded the sum over the rows that are, or will be, loaded
+     */
+    public record SumView(String col, String name, double sum, double loaded) {}
 
     /** A column the file works out itself: not loaded. */
     public record CalcColumn(
@@ -82,6 +98,9 @@ public final class SbpCheckViews {
      * @param otherCutRows how many rows lie in the other cuts
      * @param conflicts columns that point at one book with no role: the rows cannot be loaded until told apart
      * @param columnNames the names of the columns that are loaded, by their letters
+     * @param emptyFields the fields of reports some loaded rows have no value for, in the order of their columns
+     * @param spareRows in how many loaded rows a value came from a spare column
+     * @param sums the number columns: the sum of all the rows of data and of the loaded ones
      */
     public record CheckView(
             long loadId,
@@ -104,7 +123,10 @@ public final class SbpCheckViews {
             @Nullable TotalCheck totalCheck,
             Period period,
             List<Conflict> conflicts,
-            Map<String, String> columnNames)
+            Map<String, String> columnNames,
+            List<EmptyFieldView> emptyFields,
+            int spareRows,
+            List<SumView> sums)
             implements Revisioned {}
 
     /** A file to hand to the browser. */

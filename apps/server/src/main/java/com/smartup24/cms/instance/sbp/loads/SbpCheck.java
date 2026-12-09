@@ -66,8 +66,22 @@ public final class SbpCheck {
     /** A row that is not loaded, with the reason. */
     public record Refused(Row row, Reject why) {}
 
-    /** A value of a link column that is not in its book, and in how many rows it stands. */
-    public record Missing(String code, int rows, boolean lostZero) {}
+    /**
+     * A value of a link column that is not in its book, and in how many rows it stands.
+     *
+     * @param via the letters of the spare column the value stands in; null — in the column of the link itself
+     */
+    public record Missing(
+            String code,
+            int rows,
+            boolean lostZero,
+            @Nullable String via) {
+
+        /** A value that stands in the column of the link itself. */
+        public Missing(String code, int rows, boolean lostZero) {
+            this(code, rows, lostZero, null);
+        }
+    }
 
     /**
      * A link column over all the rows of data: the count for "add to the book".
@@ -81,6 +95,14 @@ public final class SbpCheck {
             String col, @Nullable Long bookId, int found, int byName, int empty, List<Missing> missing) {}
 
     /**
+     * A field of reports some of the loaded rows have no value for: reports show them in the row "(empty)".
+     *
+     * @param role the role of the columns of the field: the book and the name they point at it under
+     * @param rows in how many loaded rows every column of the field, and its spare column, is empty
+     */
+    public record EmptyField(String role, int rows) {}
+
+    /**
      * A number column against the total of the file.
      *
      * @param file the number in the row of totals
@@ -89,6 +111,14 @@ public final class SbpCheck {
      * @param rejected the sum over the rows that are not
      */
     public record TotalCol(String col, double file, double sum, double loaded, double rejected, boolean ok) {}
+
+    /**
+     * A number column over the rows of data: what the rows left out cost.
+     *
+     * @param sum the sum over all the rows of data, loaded and not, as the file writes the numbers
+     * @param loaded the sum over the rows that are loaded
+     */
+    public record SumCol(String col, double sum, double loaded) {}
 
     /**
      * The first row of totals of the file against the sums of the rows of data.
@@ -113,6 +143,9 @@ public final class SbpCheck {
      * @param loaded how many of them are loaded
      * @param totals the rows of totals of the loaded cut
      * @param otherCuts how many rows lie in the other cuts
+     * @param emptyFields the fields of reports some loaded rows have no value for
+     * @param spareRows in how many loaded rows a value came from a spare column
+     * @param sums the number columns: the sum of all the rows of data and of the loaded ones
      */
     public record Result(
             List<Column> columns,
@@ -123,7 +156,10 @@ public final class SbpCheck {
             List<Row> totals,
             @Nullable TotalCheck totalCheck,
             int otherCuts,
-            Period period) {}
+            Period period,
+            List<EmptyField> emptyFields,
+            int spareRows,
+            List<SumCol> sums) {}
 
     /** The columns that are loaded: not hidden and not worked out by the file itself. */
     public static List<Column> loaded(List<Column> columns) {
@@ -199,12 +235,24 @@ public final class SbpCheck {
                 continue;
             }
             loadedRows++;
+            context.countLoaded(row);
             context.add(sumsLoaded, row);
         }
         TotalCheck totalCheck =
                 totals.isEmpty() ? null : context.totalCheck(totals.getFirst(), sumsAll, sumsLoaded, sumsRefused);
         return new Result(
-                loaded, data.size(), loadedRows, refused, context.stats(), totals, totalCheck, otherCuts, period);
+                loaded,
+                data.size(),
+                loadedRows,
+                refused,
+                context.stats(),
+                totals,
+                totalCheck,
+                otherCuts,
+                period,
+                context.emptyFields(),
+                context.spareRows(),
+                context.sums(sumsAll, sumsLoaded));
     }
 
     /** A header names a month or a quarter on one of its floors, and not two different months. */

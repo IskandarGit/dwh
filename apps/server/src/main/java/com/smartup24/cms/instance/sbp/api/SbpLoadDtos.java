@@ -104,6 +104,11 @@ public final class SbpLoadDtos {
      * @param field a link: the name of the field of reports the column is — a name already given to a field of its
      *     book, or a new one; an empty text — as the book is named
      * @param inReports a text: the column is a field of reports — its values go as the rows of a report
+     * @param empty a link: what becomes of a row with an empty cell — "load" (the row is loaded with an empty
+     *     value), "skip" (the row is not loaded) or "spare" (the value is taken from the column {@code fb}; empty
+     *     there too — the row is loaded with an empty value)
+     * @param fbBy a link with a spare column: the field of the book the value of the spare column is looked for
+     *     by — "code", "name", "any" or "kind:" and the key of a kind of code of the book
      */
     public record ColumnChange(
             @Nullable String letters,
@@ -117,10 +122,13 @@ public final class SbpLoadDtos {
             @Nullable String kind,
             @Nullable String measure,
             @Nullable String field,
-            @Nullable Boolean inReports) {
+            @Nullable Boolean inReports,
+            @Nullable String empty,
+            @Nullable String fbBy) {
 
         ColumnEdit edit() {
-            return new ColumnEdit(letters, name, role, hidden, by, req, fb, unit, kind, measure, field, inReports);
+            return new ColumnEdit(
+                    letters, name, role, hidden, by, req, fb, unit, kind, measure, field, inReports, empty, fbBy);
         }
     }
 

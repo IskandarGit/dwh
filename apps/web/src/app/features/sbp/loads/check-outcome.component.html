@@ -1,5 +1,5 @@
 <div class="sbp-out" role="status" data-testid="sbp-check-outcome">
-  @for (line of lines(); track line.kind) {
+  @for (line of lines(); track line.id) {
     <div class="sbp-out__line" [attr.data-testid]="'sbp-check-out-' + line.kind">
       <span [class]="'material-symbols-outlined sbp-out__icon sbp-out__icon--' + line.tone" aria-hidden="true">{{
         line.icon

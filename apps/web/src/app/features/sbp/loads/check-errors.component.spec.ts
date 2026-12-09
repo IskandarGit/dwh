@@ -106,15 +106,21 @@ describe('SbpCheckErrorsComponent', () => {
 
     const fix = fixture.debugElement.query(By.css('[data-testid="sbp-check-fix"]'));
     expect(fix.name).toBe('smt-dropdown-button');
-    expect((fix.componentInstance.items() as { id: string }[]).map((item) => item.id)).toEqual(['text', 'skip']);
+    expect((fix.componentInstance.items() as { id: string }[]).map((item) => item.id)).toEqual([
+      'setup',
+      'text',
+      'skip',
+    ]);
     expect(allByTestId(fixture, 'sbp-check-add').length).toBe(1);
     expect(byTestId(fixture, 'sbp-check-add')?.getAttribute('href')).toContain(
       '/sbp/refs/1?addRow=1&code=62&fromLoad=7',
     );
 
+    fix.triggerEventHandler('itemSelect', 'setup');
     fix.triggerEventHandler('itemSelect', 'text');
     fix.triggerEventHandler('itemSelect', 'skip');
     expect(fixes).toEqual([
+      { letters: 'A', how: 'setup' },
       { letters: 'A', how: 'text' },
       { letters: 'A', how: 'skip' },
     ]);

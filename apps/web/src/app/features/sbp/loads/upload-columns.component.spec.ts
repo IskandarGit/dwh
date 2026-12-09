@@ -8,7 +8,7 @@ import { aColumnsView, aLoadColumn, allByTestId, byTestId, settle, textOf } from
 import { SbpColumnSetupComponent, SbpColumnSetupData } from './column-setup.component';
 import { SbpUploadColumnsComponent } from './upload-columns.component';
 
-async function render(view = aColumnsView()) {
+async function render(view = aColumnsView(), openFor: string | null = null) {
   const api = {
     columns: vi.fn(() => of(view)),
     changeColumns: vi.fn(() => of({ ...view, changed: true })),
@@ -25,6 +25,7 @@ async function render(view = aColumnsView()) {
   });
   const fixture = TestBed.createComponent(SbpUploadColumnsComponent);
   fixture.componentRef.setInput('loadId', 7);
+  if (openFor) fixture.componentRef.setInput('openFor', openFor);
   const ready: boolean[] = [];
   fixture.componentInstance.ready.subscribe((value) => ready.push(value));
   await settle(fixture);
@@ -62,7 +63,7 @@ describe('SbpUploadColumnsComponent', () => {
   it('says in the line what the column is and names its settings in words', async () => {
     const view = aColumnsView({
       columns: [
-        aLoadColumn('A', 'ref:1', { kind: '33', req: false }),
+        aLoadColumn('A', 'ref:1', { kind: '33', empty: 'skip', req: true }),
         aLoadColumn('B', 'num', { unit: 1000, examples: ['1234567.8912345678', '26'] }),
         aLoadColumn('C', 'text', { hidden: true }),
       ],
@@ -70,7 +71,7 @@ describe('SbpUploadColumnsComponent', () => {
         {
           id: 1,
           name: 'Bank',
-          mainRole: '',
+          mainRole: 'Bank',
           rolesOn: false,
           roles: [],
           family: [1],
@@ -85,8 +86,12 @@ describe('SbpUploadColumnsComponent', () => {
       'Справочник «Bank»',
     );
     expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-settings"]'))).toContain(
-      'по коду «Код (4 знака)» · необязательна',
+      'по коду «Код (4 знака)» · пустые — не загружать строку',
     );
+    // The name in the file and the name in reports stand apart: of a link the second is the name of its field.
+    expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-file-name"]'))).toBe('Column A');
+    expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-name-text"]'))).toBe('Bank');
+    expect(textOf(row(fixture, 'C')?.querySelector('[data-testid="sbp-cols-name-text"]'))).toBe('—');
     expect(textOf(row(fixture, 'A')?.querySelector('[data-testid="sbp-cols-empty"]'))).toBe('пустых: 2');
     expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-what-text"]'))).toContain('Число');
     expect(textOf(row(fixture, 'B')?.querySelector('[data-testid="sbp-cols-settings"]'))).toBe('в тысячах');
@@ -114,6 +119,19 @@ describe('SbpUploadColumnsComponent', () => {
     expect(api.changeColumns).toHaveBeenCalledWith(7, [{ letters: 'B', hidden: true }]);
     expect(config.data.view()?.changed).toBe(true);
     expect(byTestId(fixture, 'sbp-cols-reset')?.classList.contains('smt-button')).toBe(true);
+  });
+
+  it('opens the panel of the column the check asked for as soon as the columns are read, and only once', async () => {
+    const { fixture, drawer } = await render(aColumnsView(), 'A');
+
+    expect(drawer.open).toHaveBeenCalledTimes(1);
+    expect(drawer.open.mock.calls[0][1].data.letters()).toBe('A');
+    await settle(fixture);
+    expect(drawer.open).toHaveBeenCalledTimes(1);
+
+    TestBed.resetTestingModule();
+    const none = await render(aColumnsView(), 'ZZ');
+    expect(none.drawer.open).not.toHaveBeenCalled();
   });
 
   it('gathers the marked columns in a bar under the table and applies one choice to all of them', async () => {

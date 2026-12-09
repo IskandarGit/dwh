@@ -46,14 +46,30 @@ describe('the line of a column on the step "what every column holds"', () => {
     expect(byPart(view, aLoadColumn('A', 'ref:2'))).toEqual({ key: 'sbp.cols.by.code' });
   });
 
-  it('names in the line of a link its role, the way it is looked for and what differs from the usual', () => {
+  it('names in the line of a link the way it is looked for and what becomes of its empty cells', () => {
     const view = aColumnsView({ books: [book()] });
+    const by = { key: 'sbp.cols.by.kind', args: { name: 'TEST code 4' } };
 
-    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33', req: false, fb: 'D' }))).toEqual([
-      { text: 'TEST borrower' },
-      { key: 'sbp.cols.by.kind', args: { name: 'TEST code 4' } },
-      { key: 'sbp.cols.detail.optional' },
+    // "Load the row" is the usual: the line says nothing of it. The name of the field has a column of its own.
+    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33' }))).toEqual([by]);
+    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33', empty: 'skip' }))).toEqual([
+      by,
+      { key: 'sbp.cols.detail.skip_empty' },
+    ]);
+    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33', empty: 'spare', fb: 'D' }))).toEqual([
+      by,
       { key: 'sbp.cols.detail.backup', args: { col: 'D' } },
+    ]);
+    // The third choice with no column named yet takes nothing from anywhere.
+    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33', empty: 'spare' }))).toEqual([by]);
+    // A column kept before the choice was there: required and with a spare column is the third choice.
+    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33', empty: null, req: true, fb: 'D' }))).toEqual([
+      by,
+      { key: 'sbp.cols.detail.backup', args: { col: 'D' } },
+    ]);
+    expect(settingParts(view, aLoadColumn('A', 'ref:1:5', { kind: '33', empty: null, req: true }))).toEqual([
+      by,
+      { key: 'sbp.cols.detail.skip_empty' },
     ]);
   });
 
@@ -62,6 +78,9 @@ describe('the line of a column on the step "what every column holds"', () => {
 
     expect(settingParts(view, aLoadColumn('B', 'num'))).toEqual([]);
     expect(settingParts(view, aLoadColumn('B', 'text'))).toEqual([]);
+    expect(settingParts(view, aLoadColumn('B', 'text', { inReports: true }))).toEqual([
+      { key: 'sbp.cols.detail.in_reports' },
+    ]);
     expect(settingParts(view, aLoadColumn('B', 'num', { unit: 1000 }))).toEqual([{ key: 'sbp.cols.unit.thousands' }]);
     expect(settingParts(view, aLoadColumn('B', 'num', { unit: 1000000 }))).toEqual([{ key: 'sbp.cols.unit.millions' }]);
   });

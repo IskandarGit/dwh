@@ -9,6 +9,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Link;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
+import com.smartup24.cms.instance.sbp.loads.SbpColumns.SpareWay;
 import com.smartup24.cms.instance.sbp.loads.SbpReportBridge;
 import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Dim;
 import com.smartup24.cms.instance.sbp.reports.SbpDimParts.Hop;
@@ -140,7 +141,14 @@ final class SbpDimPaths {
                 }
                 Book from = key != null && key.refId != null ? owner.books.book(key.refId) : null;
                 Book searched = from == null ? target : from;
-                Hit hit = SbpReportBridge.lookup(owner.books, searched, value, By.ANY);
+                // The value of the spare column is looked for the way the check of the rows looks for it.
+                Integer columnAt = info.columnAt.get(path.letter());
+                SpareWay way = columnAt == null
+                        ? new SpareWay(By.ANY, null)
+                        : info.columns.get(columnAt).spareWay();
+                // "By anything" has always been looked for here with no kind of code set first.
+                String kind = way.by() == By.ANY ? null : way.kind();
+                Hit hit = SbpReportBridge.lookup(owner.books, searched, value, way.by(), kind);
                 if (hit == null) {
                     return Resolved.lost(value);
                 }

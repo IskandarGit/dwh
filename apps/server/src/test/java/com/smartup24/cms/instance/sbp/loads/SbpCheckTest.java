@@ -123,6 +123,128 @@ class SbpCheckTest {
     }
 
     @Test
+    @DisplayName("«Загрузить строку»: строка с пустой ячейкой ссылки грузится и считается у поля «(пусто)»")
+    void emptyCellLoadsTheRow() {
+        List<Column> columns = List.of(link(0, SbpColumns.EMPTY_LOAD, "", null), plain(1, SbpColumns.ROLE_NUM));
+        List<Row> data = List.of(row(5, text("001"), number("10")), row(6, null, number("20")));
+
+        Result result = SbpCheck.check(columns, data, 0, null, BOOKS);
+
+        assertThat(result.loaded()).isEqualTo(2);
+        assertThat(result.refused()).isEmpty();
+        assertThat(result.emptyFields()).containsExactly(new SbpCheck.EmptyField("ref:1:0", 1));
+        assertThat(result.spareRows()).isZero();
+    }
+
+    @Test
+    @DisplayName("«Не загружать строку»: строка с пустой ячейкой ссылки не грузится, причина — пустой код")
+    void emptyCellTurnsTheRowDown() {
+        List<Column> columns = List.of(link(0, SbpColumns.EMPTY_SKIP, "", null), plain(1, SbpColumns.ROLE_NUM));
+        List<Row> data = List.of(row(5, text("001"), number("10")), row(6, null, number("20")));
+
+        Result result = SbpCheck.check(columns, data, 0, null, BOOKS);
+
+        assertThat(result.loaded()).isEqualTo(1);
+        assertThat(result.refused().stream().map(SbpCheck.Refused::why).toList())
+                .containsExactly(new Reject(SbpCheck.WHY_EMPTY_KEY, "A", null, null, null, false, false));
+        assertThat(result.emptyFields()).isEmpty();
+        assertThat(result.sums())
+                .as("the sum of the file and of the rows that are loaded: what the row left out costs")
+                .containsExactly(new SbpCheck.SumCol("B", 30, 10));
+    }
+
+    @Test
+    @DisplayName(
+            "«Взять значение из другой колонки»: нашлось — грузится, нет в справочнике — не грузится, пусто и там — в «(пусто)»")
+    void emptyCellTakesTheSpareColumn() {
+        List<Column> columns = List.of(
+                link(0, SbpColumns.EMPTY_SPARE, "B", SbpColumns.BY_NAME),
+                plain(1, SbpColumns.ROLE_TEXT),
+                plain(2, SbpColumns.ROLE_NUM));
+        List<Row> data = List.of(
+                row(5, text("001"), text("нет такого"), number("10")),
+                row(6, null, text("TEST банк 2"), number("20")),
+                row(7, null, text("TEST банк 9"), number("30")),
+                row(8, null, null, number("40")),
+                row(9, null, text("002"), number("50")));
+
+        Result result = SbpCheck.check(columns, data, 0, null, BOOKS);
+
+        assertThat(result.loaded())
+                .as("the code of the column itself, the name from the spare column, and the row empty in both")
+                .isEqualTo(3);
+        assertThat(result.spareRows()).isEqualTo(1);
+        assertThat(result.emptyFields()).containsExactly(new SbpCheck.EmptyField("ref:1:0", 1));
+        assertThat(result.refused().stream().map(SbpCheck.Refused::why).toList())
+                .as("the spare value is looked for by the name only: a code in the spare column is not found")
+                .containsExactly(
+                        new Reject(SbpCheck.WHY_NOT_FOUND, "A", "B", "TEST банк 9", 1L, false, false),
+                        new Reject(SbpCheck.WHY_NOT_FOUND, "A", "B", "002", 1L, false, false));
+        assertThat(result.links().getFirst().missing())
+                .as("a value of the spare column says which column it stands in")
+                .containsExactly(
+                        new SbpCheck.Missing("002", 1, false, "B"), new SbpCheck.Missing("TEST банк 9", 1, false, "B"));
+    }
+
+    @Test
+    @DisplayName("значение запасной колонки ищется по выбранному полю справочника: по коду, по названию, по любому")
+    void spareValueIsLookedForByTheChosenField() {
+        List<Row> data = List.of(row(5, null, text("002")), row(6, null, text("TEST банк 1")));
+
+        assertThat(SbpCheck.check(spared(SbpColumns.BY_CODE), data, 0, null, BOOKS).refused().stream()
+                        .map(SbpCheck.Refused::why)
+                        .toList())
+                .as("a name in the spare column is no code that is too long: the reason says only that it is not found")
+                .containsExactly(new Reject(SbpCheck.WHY_NOT_FOUND, "A", "B", "TEST банк 1", 1L, false, false));
+        assertThat(SbpCheck.check(spared(SbpColumns.BY_NAME), data, 0, null, BOOKS).refused().stream()
+                        .map(refused -> refused.row().rowNo())
+                        .toList())
+                .containsExactly(5);
+        assertThat(SbpCheck.check(spared(SbpColumns.SPARE_BY_ANY), data, 0, null, BOOKS)
+                        .refused())
+                .isEmpty();
+        assertThat(SbpCheck.check(spared(null), data, 0, null, BOOKS).refused())
+                .as("nothing chosen is by anything")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("две колонки одного поля: строка без значения считается, только когда пусты обе")
+    void fieldOfTwoColumnsIsEmptyWhenBothAre() {
+        List<Column> columns =
+                List.of(link(0, SbpColumns.EMPTY_LOAD, "", null), link(1, SbpColumns.EMPTY_LOAD, "", null));
+        List<Row> data = List.of(row(5, text("001"), null), row(6, null, text("002")), row(7, null, null));
+
+        Result result = SbpCheck.check(columns, data, 0, null, BOOKS);
+
+        assertThat(result.loaded()).isEqualTo(3);
+        assertThat(result.emptyFields()).containsExactly(new SbpCheck.EmptyField("ref:1:0", 1));
+    }
+
+    @Test
+    @DisplayName(
+            "колонка, сохранённая до выбора из трёх, считается по-прежнему: обязательна — не грузить, с запасной — пусто в обеих не грузить")
+    void columnKeptBeforeTheChoiceCountsAsBefore() {
+        Column required = column(0, "Банк", "ref:1", SbpColumns.BY_CODE, "");
+        Column withSpare = column(0, "Банк", "ref:1", SbpColumns.BY_CODE, "B");
+        Column optional = new Column(
+                0, "A", "Банк", "Банк", List.of(), "ref:1", false, null, null, List.of(), "code", false, true, 1, "",
+                false, false, null, null, null);
+
+        assertThat(required.emptyMode()).isEqualTo(SbpColumns.EMPTY_SKIP);
+        assertThat(withSpare.emptyMode())
+                .as("required and with a spare column is the third choice")
+                .isEqualTo(SbpColumns.EMPTY_SPARE);
+        assertThat(optional.emptyMode()).isEqualTo(SbpColumns.EMPTY_LOAD);
+        assertThat(required.loadsEmpty()).isFalse();
+        assertThat(withSpare.loadsEmpty())
+                .as("a row empty in the column and in its spare one was not loaded, and is not")
+                .isFalse();
+        assertThat(optional.loadsEmpty()).isTrue();
+        assertThat(withSpare.spare()).isEqualTo("B");
+    }
+
+    @Test
     @DisplayName("источник периода: месяцы шапки, если они есть, иначе первая колонка-дата, иначе дата загрузки")
     void periodSources() {
         Column january = column(2, "План / январь", SbpColumns.ROLE_NUM, null, "");
@@ -191,6 +313,45 @@ class SbpCheckTest {
                 null,
                 null,
                 null);
+    }
+
+    /** A link to the book of banks by code, with the choice for an empty cell a person made. */
+    private static Column link(int index, String empty, String fb, @Nullable String fbBy) {
+        return new Column(
+                index,
+                SbpSheet.columnLetters(index),
+                "Банк",
+                "Банк",
+                List.of(),
+                "ref:1",
+                false,
+                null,
+                null,
+                List.of(),
+                SbpColumns.BY_CODE,
+                empty.equals(SbpColumns.EMPTY_SKIP),
+                true,
+                1,
+                fb,
+                false,
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                empty,
+                fbBy);
+    }
+
+    private static Column plain(int index, String role) {
+        return column(index, "Колонка " + index, role, null, "");
+    }
+
+    /** A link whose empty cell is taken from column B, looked for by the field given. */
+    private static List<Column> spared(@Nullable String fbBy) {
+        return List.of(link(0, SbpColumns.EMPTY_SPARE, "B", fbBy), plain(1, SbpColumns.ROLE_TEXT));
     }
 
     private static Row row(int rowNo, @Nullable Cell... cells) {

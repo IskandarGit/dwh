@@ -70,6 +70,8 @@ export class SbpUploadCheckComponent {
   readonly ready = output<boolean>();
   /** The rows are loaded. */
   readonly done = output<SbpCheckView>();
+  /** A person asks for the panel of a column, by its letters: it is of the step of the columns. */
+  readonly setup = output<string>();
 
   protected readonly view = signal<SbpCheckView | null>(null);
   protected readonly busy = signal(false);
@@ -185,6 +187,10 @@ export class SbpUploadCheckComponent {
 
   /** A link reports do not need: the column becomes a text, and its rows are loaded, or it is left out. */
   protected fix({ letters, how }: SbpCheckFix): void {
+    if (how === 'setup') {
+      this.setup.emit(letters);
+      return;
+    }
     this.changeColumn(how === 'text' ? { letters, role: 'text' } : { letters, hidden: true });
   }
 

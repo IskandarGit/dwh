@@ -253,7 +253,18 @@ export interface SbpLoadColumn {
   measure: string | null;
   /** A text: a person marked the column as a field of reports. */
   inReports?: boolean | null;
+  /**
+   * A link: what becomes of a row with an empty cell — it is loaded with an empty value, it is not loaded, or the
+   * value is taken from the spare column `fb`. Null — a column kept before this choice was there: `req` and `fb`
+   * say the same (see `emptyModeOf`).
+   */
+  empty?: SbpEmptyMode | null;
+  /** A link with a spare column: the field of the book its value is looked for by; null — by any. */
+  fbBy?: string | null;
 }
+
+/** What becomes of a row with an empty cell of a link. */
+export type SbpEmptyMode = 'load' | 'skip' | 'spare';
 
 /** A row of totals: its number in Excel and why it is one. */
 export interface SbpTotalRow {
@@ -323,6 +334,10 @@ export interface SbpColumnChange {
   field?: string;
   /** A text: the column is a field of reports — its values go as the rows of a report. */
   inReports?: boolean;
+  /** A link: what becomes of a row with an empty cell. */
+  empty?: SbpEmptyMode;
+  /** A link with a spare column: "code", "name", "any" or "kind:" and the key of a kind of code of the book. */
+  fbBy?: string;
 }
 
 /** A link of a file further on from the book of a column: the link columns walked and the name of the field. */
@@ -406,6 +421,24 @@ export interface SbpMissingCode {
   code: string;
   rows: number;
   lostZero: boolean;
+  /** The letters of the spare column the value stands in; nothing — in the column of the link itself. */
+  via?: string | null;
+}
+
+/** A number column: what all the rows of data of the file sum to and what the loaded ones do. */
+export interface SbpCheckSum {
+  col: string;
+  name: string;
+  /** The sum over all the rows of data, loaded and not, as the file writes the numbers. */
+  sum: number;
+  /** The sum over the rows that are loaded. */
+  loaded: number;
+}
+
+/** A field of reports some of the loaded rows have no value for: reports show them in the row "(empty)". */
+export interface SbpEmptyField {
+  name: string;
+  rows: number;
 }
 
 /** A link column some of whose values are not in its book. */
@@ -484,6 +517,12 @@ export interface SbpCheckView {
   conflicts: { books: number[]; letters: string[] }[];
   /** The names of the columns that are loaded, by their letters. */
   columnNames: Record<string, string>;
+  /** The fields of reports some loaded rows have no value for, in the order of their columns. */
+  emptyFields?: SbpEmptyField[];
+  /** In how many loaded rows a value came from a spare column. */
+  spareRows?: number;
+  /** The number columns: the sum of all the rows of data of the file and of the rows that are loaded. */
+  sums?: SbpCheckSum[];
 }
 
 const LOADS = '/sbp/loads';

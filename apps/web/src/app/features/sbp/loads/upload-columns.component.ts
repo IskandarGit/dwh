@@ -43,6 +43,8 @@ import {
   isLink,
   lettersText,
   ratioText,
+  emptyModeOf,
+  reportNameOf,
   settingParts,
   whatIcon,
 } from './sbp-columns';
@@ -77,12 +79,15 @@ export class SbpUploadColumnsComponent {
   private readonly drawer = inject(SMTDrawerService);
 
   readonly loadId = input.required<number>();
+  /** The letters of the column whose panel is opened as soon as the columns are read; nothing — none is. */
+  readonly openFor = input<string | null>(null);
   /** Whether a person may go on from the step. */
   readonly ready = output<boolean>();
 
   private readonly markHead = viewChild.required<TemplateRef<never>>('markHead');
   private readonly markCell = viewChild.required<TemplateRef<unknown>>('markCell');
   private readonly nameCell = viewChild.required<TemplateRef<unknown>>('nameCell');
+  private readonly reportCell = viewChild.required<TemplateRef<unknown>>('reportCell');
   private readonly whatCell = viewChild.required<TemplateRef<unknown>>('whatCell');
   private readonly settingsCell = viewChild.required<TemplateRef<unknown>>('settingsCell');
   private readonly examplesCell = viewChild.required<TemplateRef<unknown>>('examplesCell');
@@ -142,20 +147,23 @@ export class SbpUploadColumnsComponent {
         content: { type: 'templateRef', value: this.markCell },
         width: '7%',
       },
-      name: { ...this.tableColumn('sbp.cols.th.file_name', this.nameCell), width: '27%' },
+      name: { ...this.tableColumn('sbp.cols.th.file_name', this.nameCell), width: '19%' },
       what: { ...this.tableColumn('sbp.cols.th.what', this.whatCell), width: '17%' },
-      settings: { ...this.tableColumn('sbp.cols.th.settings', this.settingsCell), width: '27%' },
-      examples: { ...this.tableColumn('sbp.cols.th.examples', this.examplesCell), width: '17%' },
+      report: { ...this.tableColumn('sbp.cols.th.report_name', this.reportCell), width: '17%' },
+      settings: { ...this.tableColumn('sbp.cols.th.settings', this.settingsCell), width: '22%' },
+      examples: { ...this.tableColumn('sbp.cols.th.examples', this.examplesCell), width: '13%' },
       setup: {
         header: { type: 'primitive', value: '' },
         content: { type: 'templateRef', value: this.setupCell },
         width: '5%',
       },
     },
-    columnsOrder: ['mark', 'name', 'what', 'settings', 'examples', 'setup'],
+    columnsOrder: ['mark', 'name', 'what', 'report', 'settings', 'examples', 'setup'],
   }));
 
   private panel: SMTDrawerRef | null = null;
+  /** The column the panel was opened for on the word of the check: it is opened once. */
+  private openedFor: string | null = null;
 
   constructor() {
     effect(() => {
@@ -164,6 +172,13 @@ export class SbpUploadColumnsComponent {
         this.marked.set(new Set());
         this.run(this.api.columns(id));
       });
+    });
+    effect(() => {
+      const letters = this.openFor();
+      const view = this.view();
+      if (!letters || !view || this.openedFor === letters) return;
+      this.openedFor = letters;
+      if (view.columns.some((column) => column.letters === letters)) untracked(() => this.openSetup(letters));
     });
     this.destroyRef.onDestroy(() => this.panel?.close());
   }
@@ -203,9 +218,27 @@ export class SbpUploadColumnsComponent {
     return !!view && inConflict(view, column);
   }
 
-  /** The empty cells of a link that nothing fills: their rows are lost or come with an empty value. */
+  /** The empty cells of a link: what becomes of their rows is the choice a person makes in the panel. */
   protected emptyCells(column: SbpLoadColumn): number {
-    return isLink(column) && !column.fb ? (this.view()?.empty[column.letters] ?? 0) : 0;
+    return isLink(column) ? (this.view()?.empty[column.letters] ?? 0) : 0;
+  }
+
+  /** Over the count of empty cells: what becomes of their rows. */
+  protected emptyTitle(column: SbpLoadColumn): string {
+    const mode = emptyModeOf(column);
+    if (mode === 'spare' && column.fb) return this.i18n.translate('sbp.cols.detail.backup', { col: column.fb });
+    return this.i18n.translate(mode === 'skip' ? 'sbp.cols.empty.not_loaded' : 'sbp.cols.empty.loaded_empty');
+  }
+
+  /** The name a column has in reports: of a link — the name of its field, of any other — its own. */
+  protected reportName(column: SbpLoadColumn): string {
+    const view = this.view();
+    return view ? reportNameOf(view, column) : column.name;
+  }
+
+  /** A person gave the column another name than the file does; a link goes by the name of its field, not by this. */
+  protected renamed(column: SbpLoadColumn): boolean {
+    return !column.hidden && column.role !== 'calc' && !isLink(column) && column.name !== column.fileName;
   }
 
   /** Why the program made the column a text; empty — it says nothing. */

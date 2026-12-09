@@ -1,4 +1,11 @@
-import { SbpBookOption, SbpColumnChange, SbpColumnFormula, SbpColumnsView, SbpLoadColumn } from '../sbp-loads.api';
+import {
+  SbpBookOption,
+  SbpColumnChange,
+  SbpColumnFormula,
+  SbpColumnsView,
+  SbpEmptyMode,
+  SbpLoadColumn,
+} from '../sbp-loads.api';
 
 /** The choice "not loaded" in the list "what it is": a column takes it in place of a role. */
 export const SBP_SKIP = 'skip';
@@ -91,16 +98,52 @@ export function ratioText(formula: SbpColumnFormula): string {
   return `${formula.a ?? '?'} / ${formula.b ?? '?'}${formula.pct ? ' × 100' : ''}`;
 }
 
-/** The columns an empty cell of a link may be taken from: loaded ones that are not numbers, dates or worked out. */
+/**
+ * The columns an empty cell of a link may be taken from: every loaded column but the column itself, with no look at
+ * what they hold — a person knows the file. A column the file works out itself is not loaded, so it is not one.
+ */
 export function backupChoices(view: SbpColumnsView, column: SbpLoadColumn): SbpLoadColumn[] {
-  return view.columns.filter(
-    (other) =>
-      other.letters !== column.letters &&
-      !other.hidden &&
-      other.role !== 'num' &&
-      other.role !== 'date' &&
-      other.role !== 'calc',
-  );
+  return view.columns.filter((other) => other.letters !== column.letters && !other.hidden && other.role !== 'calc');
+}
+
+/**
+ * What becomes of a row with an empty cell of a link. A column kept before the choice of three was there says it by
+ * its older settings: a spare column — the value is taken from it; else "not required" — the row is loaded; else
+ * it is not.
+ */
+export function emptyModeOf(column: SbpLoadColumn): SbpEmptyMode {
+  if (column.empty) return column.empty;
+  if (column.fb) return 'spare';
+  return column.req === false ? 'load' : 'skip';
+}
+
+/** The letters of the spare column that is in force; empty — none. */
+export function spareOf(column: SbpLoadColumn): string {
+  return emptyModeOf(column) === 'spare' ? column.fb : '';
+}
+
+/** The start of the choice "by a kind of code": the key of the kind follows. */
+export const SBP_BY_KIND = 'kind:';
+
+/** The fields of a book a spare value may be looked for by: its code, its other codes, its name, any of them. */
+export function spareByChoices(book: SbpBookOption | null): string[] {
+  return ['code', ...(book?.kinds ?? []).map((kind) => SBP_BY_KIND + kind.key), 'name', 'any'];
+}
+
+/** A field of a book a spare value is looked for by, in the words that follow "look in the book … by". */
+export function spareByPart(book: SbpBookOption | null, by: string): SbpColumnPart {
+  if (by === 'name' || by === 'any') return { key: `sbp.cols.spare_by.${by}` };
+  const kinds = book?.kinds ?? [];
+  if (by.startsWith(SBP_BY_KIND)) {
+    const kind = kinds.find((one) => one.key === by.slice(SBP_BY_KIND.length));
+    return { key: 'sbp.cols.spare_by.kind', args: { name: kind?.name ?? '' } };
+  }
+  return { key: kinds.length ? 'sbp.cols.spare_by.code_own' : 'sbp.cols.spare_by.code' };
+}
+
+/** The name a column has in reports: of a link — the name of its field, of any other — its own. */
+export function reportNameOf(view: SbpColumnsView, column: SbpLoadColumn): string {
+  return isLink(column) ? fieldNameOf(view, column) : column.name;
 }
 
 /** The changes that leave only the marked columns loaded. */
@@ -173,23 +216,25 @@ export function inConflict(view: SbpColumnsView, column: SbpLoadColumn): boolean
 }
 
 /**
- * The settings of a column its line names: only what a person should see without opening the column — the role of a
- * link and how its values are looked for, a unit other than "as in the file", what the file works the column out of.
+ * The settings of a column its line names: only what a person should see without opening the column — how the
+ * values of a link are looked for and what becomes of its empty cells, a unit other than "as in the file", a text
+ * that is a field of reports, what the file works the column out of. The name of the field of a link stands in the
+ * column "name in reports".
  */
 export function settingParts(view: SbpColumnsView, column: SbpLoadColumn): SbpColumnPart[] {
   const parts: SbpColumnPart[] = [];
   if (column.junk) parts.push({ key: 'sbp.cols.note.no_name' });
   if (column.hidden) return column.formula ? [...parts, formulaPart(column.formula)] : parts;
   if (isLink(column)) {
-    const role = roleNameOf(view, column);
-    if (role) parts.push({ text: role });
     parts.push(byPart(view, column));
-    if (column.req === false) parts.push({ key: 'sbp.cols.detail.optional' });
-    if (column.fb) parts.push({ key: 'sbp.cols.detail.backup', args: { col: column.fb } });
+    if (emptyModeOf(column) === 'skip') parts.push({ key: 'sbp.cols.detail.skip_empty' });
+    const spare = spareOf(column);
+    if (spare) parts.push({ key: 'sbp.cols.detail.backup', args: { col: spare } });
   }
   if (column.role === 'num' && column.unit !== 1) {
     parts.push({ key: column.unit === 1000 ? 'sbp.cols.unit.thousands' : 'sbp.cols.unit.millions' });
   }
+  if (column.role === 'text' && column.inReports) parts.push({ key: 'sbp.cols.detail.in_reports' });
   if (column.role === 'calc' && column.formula) {
     parts.push({ key: 'sbp.cols.detail.formula_fit', args: { ok: column.formula.ok, rows: column.formula.rows } });
   }

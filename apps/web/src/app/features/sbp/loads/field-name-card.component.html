@@ -1,0 +1,35 @@
+<div class="sbp-setup" data-testid="sbp-field-name-card" [attr.data-letters]="data.letters">
+  <div class="sbp-setup__body">
+    <p class="sbp-setup__head">
+      <strong data-testid="sbp-field-name-letters">{{ 'sbp.cols.setup.column' | t: { col: data.letters } }}</strong>
+      <span class="sbp-muted sbp-ellipsis" [attr.title]="data.fileName">{{ data.fileName }}</span>
+    </p>
+
+    <smt-control
+      [smtLabel]="'sbp.cols.setup.field' | t"
+      [smtHint]="data.given.length ? ('sbp.cols.setup.field_given' | t: { names: data.given.join(', ') }) : ''"
+    >
+      <smt-input
+        smtFieldId="sbp-field-name-input"
+        smtTestId="sbp-field-name"
+        [maxLength]="60"
+        [placeholder]="data.byDefault"
+        [value]="data.name()"
+        [disabled]="data.busy()"
+        (change)="onName($event)"
+      />
+    </smt-control>
+
+    <div class="sbp-setup__fact">
+      <span class="sbp-setup__label">{{ 'sbp.cols.th.what' | t }}</span>
+      <span data-testid="sbp-field-name-what">{{ 'sbp.cols.role.book' | t: { name: data.book } }}</span>
+    </div>
+  </div>
+
+  <div class="sbp-setup__foot">
+    <span class="sbp-spacer"></span>
+    <button smt-button type="button" smtVariant="primary" data-testid="sbp-field-name-done" (click)="done()">
+      {{ 'sbp.cols.setup.done' | t }}
+    </button>
+  </div>
+</div>

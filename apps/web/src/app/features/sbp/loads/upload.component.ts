@@ -96,6 +96,7 @@ export class SbpUploadComponent {
 
   protected readonly load = signal<SbpLoad | null>(null);
   protected readonly step = signal<SbpUploadStep>(1);
+  protected readonly setupFor = signal<string | null>(null);
   protected readonly busy = signal<Busy | null>(null);
   protected readonly errors = signal<string[]>([]);
   /** The step of the columns says whether a person may go on from it. */
@@ -250,8 +251,15 @@ export class SbpUploadComponent {
 
   protected go(step: number): void {
     if (!this.canOpen(step) || this.busy() || this.partBusy()) return;
+    if (step !== 3) this.setupFor.set(null);
     this.step.set(step as SbpUploadStep);
     this.errors.set([]);
+  }
+
+  /** The check asks for the panel of a column: the step of the columns opens with it, and only then. */
+  protected openColumn(letters: string): void {
+    this.setupFor.set(letters);
+    this.go(3);
   }
 
   protected next(): void {

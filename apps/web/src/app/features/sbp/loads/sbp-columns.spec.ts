@@ -9,12 +9,16 @@ import {
   choiceOf,
   columnsReady,
   countColumns,
+  emptyModeOf,
   fieldNameOf,
   hideOthers,
   isLink,
   lettersText,
   ratioText,
   roleNameOf,
+  spareByChoices,
+  spareByPart,
+  spareOf,
   targetOf,
 } from './sbp-columns';
 
@@ -131,7 +135,7 @@ describe('sbp upload wizard, the columns', () => {
     expect(ratioText({ ...formula, pct: true })).toBe('C / D × 100');
   });
 
-  it('offers as a backup the loaded columns that are not numbers, dates or worked out', () => {
+  it('offers as a spare column every loaded column but the column itself, with no look at what it holds', () => {
     const key = column('A', 'ref:7');
     const sheet = view([
       key,
@@ -142,7 +146,35 @@ describe('sbp upload wizard, the columns', () => {
       column('F', 'calc'),
       column('G', 'date'),
     ]);
-    expect(backupChoices(sheet, key).map((other) => other.letters)).toEqual(['B', 'D']);
+    expect(backupChoices(sheet, key).map((other) => other.letters)).toEqual(['B', 'C', 'D', 'G']);
+  });
+
+  it('reads what becomes of an empty cell: the choice of a person, else the older settings of the column', () => {
+    expect(emptyModeOf(column('A', 'ref:7', { empty: 'load', req: false }))).toBe('load');
+    expect(emptyModeOf(column('A', 'ref:7', { empty: 'skip', req: true }))).toBe('skip');
+    expect(emptyModeOf(column('A', 'ref:7', { empty: 'spare', fb: '' }))).toBe('spare');
+    // Kept before the choice of three was there.
+    expect(emptyModeOf(column('A', 'ref:7', { empty: null, req: true }))).toBe('skip');
+    expect(emptyModeOf(column('A', 'ref:7', { empty: null, req: null }))).toBe('skip');
+    expect(emptyModeOf(column('A', 'ref:7', { empty: null, req: false }))).toBe('load');
+    expect(emptyModeOf(column('A', 'ref:7', { empty: null, req: true, fb: 'B' }))).toBe('spare');
+    // A spare column counts only while the third choice stands.
+    expect(spareOf(column('A', 'ref:7', { empty: 'spare', fb: 'B' }))).toBe('B');
+    expect(spareOf(column('A', 'ref:7', { empty: 'load', fb: 'B' }))).toBe('');
+    expect(spareOf(column('A', 'ref:7', { empty: null, req: true, fb: 'B' }))).toBe('B');
+  });
+
+  it('offers to look a spare value for by the code, each other code, the name or any of them', () => {
+    const plain = { id: 7, name: 'TEST', mainRole: 'TEST', rolesOn: true, roles: [], family: [7], kinds: [] };
+    const coded = { ...plain, kinds: [{ key: 'm', name: 'TEST code' }] };
+
+    expect(spareByChoices(plain)).toEqual(['code', 'name', 'any']);
+    expect(spareByChoices(coded)).toEqual(['code', 'kind:m', 'name', 'any']);
+    expect(spareByPart(plain, 'code')).toEqual({ key: 'sbp.cols.spare_by.code' });
+    expect(spareByPart(coded, 'code')).toEqual({ key: 'sbp.cols.spare_by.code_own' });
+    expect(spareByPart(coded, 'kind:m')).toEqual({ key: 'sbp.cols.spare_by.kind', args: { name: 'TEST code' } });
+    expect(spareByPart(coded, 'name')).toEqual({ key: 'sbp.cols.spare_by.name' });
+    expect(spareByPart(coded, 'any')).toEqual({ key: 'sbp.cols.spare_by.any' });
   });
 
   it('builds the changes of the marked columns', () => {

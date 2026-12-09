@@ -3,8 +3,10 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SMTDrawerService } from '@shared/ui-kit/components/drawer';
 import { SbpLinksView, SbpLoadsApiService } from '../sbp-loads.api';
 import { allByTestId, byTestId, permissions, settle, textOf } from '../sbp-testing';
+import { SbpFieldNameCardComponent, SbpFieldNameCardData } from './field-name-card.component';
 import { SbpLoadLinksComponent } from './load-links.component';
 
 const VIEW: SbpLinksView = {
@@ -49,11 +51,14 @@ async function render(allowed = true, saved: SbpLinksView | null = VIEW, read: S
     links: vi.fn(() => of(read)),
     setLinks: vi.fn(() => (saved ? of(saved) : throwError(() => ({ status: 400, detail: 'TEST refused' })))),
   };
+  const panel = { close: vi.fn(), afterClosed: vi.fn(() => of(undefined)), componentInstance: null };
+  const drawer = { open: vi.fn((_component: unknown, _config: { data: SbpFieldNameCardData }) => panel) };
   TestBed.configureTestingModule({
     imports: [SbpLoadLinksComponent],
     providers: [
       provideRouter([]),
       permissions(allowed),
+      { provide: SMTDrawerService, useValue: drawer },
       { provide: SbpLoadsApiService, useValue: api },
       { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: '7' })) } },
     ],
@@ -72,7 +77,7 @@ async function render(allowed = true, saved: SbpLinksView | null = VIEW, read: S
       .triggerEventHandler('change', { target: { value } });
     await settle(fixture);
   };
-  return { fixture, api, mark, name };
+  return { fixture, api, mark, name, drawer };
 }
 
 describe('SbpLoadLinksComponent', () => {
@@ -87,6 +92,36 @@ describe('SbpLoadLinksComponent', () => {
     expect(allByTestId(fixture, 'sbp-links-link').map((link) => link.dataset['way'])).toEqual(['11', '12']);
     expect(byTestId(fixture, 'sbp-links-further')).toBeNull();
     expect(textOf(byTestId(fixture, 'sbp-links-about'))).toContain('2');
+  });
+
+  it('only shows the name of the field of a column; "change" opens the panel with the name alone, and "save" keeps it', async () => {
+    const { fixture, api, drawer } = await render();
+
+    const shown = byTestId(fixture, 'sbp-links-field') as HTMLElement;
+    expect(textOf(shown)).toBe('Office');
+    expect(shown.closest('[data-testid="sbp-links-col"]')?.querySelector('.sbp-links__line smt-input')).toBeNull();
+    expect((byTestId(fixture, 'sbp-links-save') as HTMLButtonElement).disabled).toBe(true);
+
+    byTestId(fixture, 'sbp-links-edit-name')?.click();
+    await settle(fixture);
+    expect(drawer.open).toHaveBeenCalledTimes(1);
+    const [component, config] = drawer.open.mock.calls[0];
+    expect(component).toBe(SbpFieldNameCardComponent);
+    expect(config.data.letters).toBe('C');
+    expect(config.data.fileName).toBe('TEST office');
+    expect(config.data.book).toBe('Office');
+    expect(config.data.name()).toBe('Office');
+
+    config.data.change('TEST issuing office');
+    await settle(fixture);
+    expect(config.data.name()).toBe('TEST issuing office');
+    expect(textOf(byTestId(fixture, 'sbp-links-field'))).toBe('TEST issuing office');
+    const save = byTestId(fixture, 'sbp-links-save') as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    save.click();
+    await settle(fixture);
+    expect(api.setLinks).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(api.setLinks.mock.calls[0])).toContain('"field":"TEST issuing office"');
   });
 
   it('opens the links of the next book by "further", only at a marked link', async () => {

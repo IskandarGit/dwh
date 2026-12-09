@@ -1,4 +1,4 @@
-import { SbpCheckView } from '../sbp-loads.api';
+import { SbpCheckSum, SbpCheckView } from '../sbp-loads.api';
 
 /** A text of the dictionary with what fills its placeholders. */
 export interface SbpCheckText {
@@ -74,8 +74,11 @@ function linkLines(view: SbpCheckView, pre: boolean): SbpCheckLine[] {
     });
     const byName = link.by === 'name';
     for (const missing of link.missing) {
+      // A value of the spare column says which column it stands in: it may be a name where the column holds codes.
       const what: SbpCheckText[] = [
-        { key: byName ? 'sbp.check.err.name' : 'sbp.check.err.code', args: { code: missing.code } },
+        missing.via
+          ? { key: 'sbp.check.err.spare_value', args: { code: missing.code, col: missing.via } }
+          : { key: byName ? 'sbp.check.err.name' : 'sbp.check.err.code', args: { code: missing.code } },
       ];
       if (missing.lostZero) what.push({ key: 'sbp.check.what.lost_zero' });
       lines.push({
@@ -83,9 +86,10 @@ function linkLines(view: SbpCheckView, pre: boolean): SbpCheckLine[] {
         where: '',
         note: null,
         rows: missing.rows,
-        // A name cannot be added as a code, nor can a code of another kind: the book is filled by its own screen.
+        // A name cannot be added as a code, nor can a code of another kind or a value of the spare column: the
+        // book is filled by its own screen.
         action:
-          byName || link.kindName || link.bookId === null
+          byName || link.kindName || link.bookId === null || missing.via
             ? null
             : { kind: 'add', code: missing.code, bookId: link.bookId },
         child: true,
@@ -106,7 +110,7 @@ function linkLines(view: SbpCheckView, pre: boolean): SbpCheckLine[] {
   return lines;
 }
 
-function problemLines(view: SbpCheckView): SbpCheckLine[] {
+function problemLines(view: SbpCheckView, pre: boolean): SbpCheckLine[] {
   return view.problems.map((problem) => {
     let what: SbpCheckText = { key: `sbp.check.what.${problem.why}` };
     if (problem.why === 'empty_key' && problem.fb) {
@@ -117,7 +121,8 @@ function problemLines(view: SbpCheckView): SbpCheckLine[] {
       where: columnLabel(problem.col, problem.name),
       note: rowNumbers(problem.rowNos, problem.rows),
       rows: problem.rows,
-      action: null,
+      // Before loading, what becomes of an empty code is a choice of the column: its panel is a click away.
+      action: pre && problem.why === 'empty_key' ? { kind: 'column', letters: problem.col } : null,
       child: false,
     };
   });
@@ -136,7 +141,7 @@ function signed(diff: number, number: (value: number) => string): string {
  * — is not here: the outcome says it. `pre` — before the rows are loaded.
  */
 export function checkLines(view: SbpCheckView, pre: boolean, number: (value: number) => string): SbpCheckLine[] {
-  const lines = [...linkLines(view, pre), ...problemLines(view)];
+  const lines = [...linkLines(view, pre), ...problemLines(view, pre)];
   for (const col of view.totalCheck?.cols ?? []) {
     if (col.ok) continue;
     lines.push({
@@ -183,12 +188,14 @@ export interface SbpOutPart {
 }
 
 /** What a line of the outcome is about. */
-export type SbpOutKind = 'load' | 'rejected' | 'total' | 'skipped' | 'calc';
+export type SbpOutKind = 'load' | 'empty' | 'spare' | 'rejected' | 'sum' | 'total' | 'skipped' | 'calc';
 
 /** A line of the outcome: its lead in bold and, after it, what explains it. */
 export interface SbpOutLine {
   kind: SbpOutKind;
-  tone: 'ok' | 'warn' | 'bad' | 'quiet';
+  /** Tells the lines of one kind apart: there is a line "with an empty value" per field of reports. */
+  id?: string;
+  tone: 'ok' | 'info' | 'warn' | 'bad' | 'quiet';
   lead: SbpCheckText;
   parts: SbpOutPart[];
 }
@@ -247,6 +254,64 @@ function skippedItems(view: SbpCheckView): SbpOutPart[][] {
   return items;
 }
 
+/** How many number columns are named one by one: a sheet of a plan by months has dozens of them. */
+export const SBP_SUMS_SHOWN = 3;
+
+/** Two sums of a column are one number: what is less than a hundredth is the way a file keeps fractions. */
+const sameSum = (sum: SbpCheckSum): boolean => Math.abs(sum.sum - sum.loaded) < 0.005;
+
+/**
+ * The sums of the number columns against the file: what all its rows of data sum to and what the loaded rows do, so
+ * a person sees what the rows left out cost. Every column is named while they are few; of many, only the ones that
+ * lose something — the first of them — or one line that all of them agree.
+ */
+function sumLines(view: SbpCheckView, pre: boolean, number: (value: number) => string): SbpOutLine[] {
+  const sums = view.sums ?? [];
+  const short = sums.filter((sum) => !sameSum(sum));
+  if (sums.length > SBP_SUMS_SHOWN && !short.length) {
+    return [
+      {
+        kind: 'sum',
+        id: 'sum-all',
+        tone: 'ok',
+        lead: { key: 'sbp.check.out.sums_fit', args: { n: sums.length } },
+        parts: [],
+      },
+    ];
+  }
+  const shown = (sums.length > SBP_SUMS_SHOWN ? short : sums).slice(0, SBP_SUMS_SHOWN);
+  const lines = shown.map((sum): SbpOutLine => {
+    const fits = sameSum(sum);
+    return {
+      kind: 'sum',
+      id: `sum-${sum.col}`,
+      tone: fits ? 'ok' : 'bad',
+      lead: {
+        key: pre ? 'sbp.check.out.sum_will' : 'sbp.check.out.sum_done',
+        args: { name: sum.name, file: number(sum.sum), loaded: number(sum.loaded) },
+      },
+      parts: [
+        {
+          text: fits
+            ? { key: 'sbp.check.out.sum_fits' }
+            : { key: 'sbp.check.out.sum_short', args: { diff: number(sum.sum - sum.loaded) } },
+        },
+      ],
+    };
+  });
+  const more = short.length - shown.filter((sum) => !sameSum(sum)).length;
+  if (more > 0) {
+    lines.push({
+      kind: 'sum',
+      id: 'sum-more',
+      tone: 'bad',
+      lead: { key: 'sbp.check.out.sums_more', args: { n: more } },
+      parts: [],
+    });
+  }
+  return lines;
+}
+
 /** How the rows of totals are named: the one total by its word and its row, several — by the numbers of the rows. */
 function totalsText(view: SbpCheckView): SbpCheckText {
   const [first] = view.totals;
@@ -293,6 +358,20 @@ export function outcomeLines(
     parts: tail.length ? [{ text: '· ' }, ...joined(tail)] : [],
   });
 
+  // Of the rows that are loaded: the ones a field of reports has no value for, and the ones a spare column gave it.
+  (view.emptyFields ?? []).forEach((field, index) => {
+    lines.push({
+      kind: 'empty',
+      id: `empty-${index}`,
+      tone: 'info',
+      lead: { key: 'sbp.check.out.empty_field', args: { count: field.rows, name: field.name } },
+      parts: [{ text: { key: 'sbp.check.out.empty_field_rest' } }],
+    });
+  });
+  if (view.spareRows) {
+    lines.push({ kind: 'spare', tone: 'info', lead: counted('sbp.check.out.via_spare', view.spareRows), parts: [] });
+  }
+
   if (view.rejectedCount) {
     lines.push({
       kind: 'rejected',
@@ -301,6 +380,8 @@ export function outcomeLines(
       parts: [{ text: { key: 'sbp.check.out.errors_above' } }],
     });
   }
+
+  lines.push(...sumLines(view, pre, number));
 
   if (state === 'bad' && view.totalCheck) {
     const bad = view.totalCheck.bad;

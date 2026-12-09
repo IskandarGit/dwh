@@ -16,6 +16,7 @@ interface OutPart {
 /** A line of the outcome as it is drawn. */
 interface OutLine {
   kind: SbpOutKind;
+  id: string;
   tone: SbpOutLine['tone'];
   icon: string;
   lead: string;
@@ -24,6 +25,7 @@ interface OutLine {
 
 const ICONS: Record<SbpOutLine['tone'], string> = {
   ok: 'task_alt',
+  info: 'info',
   warn: 'report',
   bad: 'report',
   quiet: 'do_not_disturb_on',
@@ -32,7 +34,10 @@ const ICONS: Record<SbpOutLine['tone'], string> = {
 /** The names the leads of the lines are found by; three of them are the names the old line of the outcome had. */
 const LEAD_IDS: Record<SbpOutKind, string> = {
   load: 'sbp-check-loaded',
+  empty: 'sbp-check-empty-field',
+  spare: 'sbp-check-via-spare',
   rejected: 'sbp-check-rejected-count',
+  sum: 'sbp-check-sum',
   total: 'sbp-check-total',
   skipped: 'sbp-check-skipped',
   calc: 'sbp-check-calc',
@@ -71,6 +76,7 @@ export class SbpCheckOutcomeComponent {
     const at = loadedAt ? formatDate(loadedAt, 'dd.MM.yyyy HH:mm', this.locale) : '';
     return outcomeLines(this.check(), this.pre(), number, at).map((line) => ({
       kind: line.kind,
+      id: line.id ?? line.kind,
       tone: line.tone,
       icon: line.kind === 'calc' ? 'functions' : ICONS[line.tone],
       lead: this.text(line.lead),

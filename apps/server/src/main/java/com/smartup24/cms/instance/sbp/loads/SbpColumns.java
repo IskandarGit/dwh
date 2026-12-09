@@ -34,6 +34,30 @@ public final class SbpColumns {
     public static final String BY_CODE = "code";
     public static final String BY_NAME = "name";
 
+    /** A row with an empty cell of a link is loaded with an empty value: reports show it in the row "(empty)". */
+    public static final String EMPTY_LOAD = "load";
+
+    /** A row with an empty cell of a link is not loaded. */
+    public static final String EMPTY_SKIP = "skip";
+
+    /** An empty cell of a link takes the value of the spare column; empty there too — as {@link #EMPTY_LOAD}. */
+    public static final String EMPTY_SPARE = "spare";
+
+    /** The value of a spare column is looked for by the code, by the name or by anything of the book. */
+    public static final String SPARE_BY_ANY = "any";
+
+    /** The start of "by a kind of code" in the way a spare column is looked for: the key of the kind follows. */
+    public static final String SPARE_BY_KIND = "kind:";
+
+    /**
+     * How a value is looked for in a book.
+     *
+     * @param kind the key of the kind of code the value is written in; null — the own code of the book
+     */
+    public record SpareWay(
+            SbpBookParts.By by,
+            @org.jspecify.annotations.Nullable String kind) {}
+
     /** A link guessed by the header, though the column holds long free text nothing of which is in the book. */
     public static final String NOTE_FREE_TEXT = "free_text";
 
@@ -102,10 +126,11 @@ public final class SbpColumns {
             SbpColumnDemotions.demoteNameWhenCode(cols, sheet, books);
             SbpColumnDemotions.demoteUnfound(cols, sheet, books);
         }
+        // A link of a new file loads the rows with an empty cell, and nothing is chosen for it by the program: no
+        // row is turned down and no spare column is taken until a person says so. The links a memory of an older
+        // form brought keep the rules they were kept with.
+        SbpColumnLinkGuess.loadEmpty(cols);
         SbpColumnLinkGuess.guessReq(cols, sheet);
-        if (!remembered) {
-            SbpColumnLinkGuess.guessBackup(cols, sheet, books);
-        }
         return cols.stream().map(Col::column).toList();
     }
 
@@ -184,7 +209,12 @@ public final class SbpColumns {
             col.fbAuto = kept.fbAuto();
             col.fbSet = kept.fbSet();
             col.by = kept.by();
-            col.req = kept.reqSet() ? kept.req() : null;
+            col.empty = kept.empty();
+            col.fbBy = kept.fbBy();
+            // A link kept before the choice "when a cell is empty" was there: what the program guessed for the older
+            // file is guessed anew for this one, as it always was.
+            col.legacy = kept.link() && kept.empty() == null;
+            col.req = kept.reqSet() || kept.empty() != null ? kept.req() : null;
             col.reqSet = kept.reqSet();
             col.sibling = kept.sibling();
             col.kind = kept.kind();
@@ -208,10 +238,13 @@ public final class SbpColumns {
 
     /**
      * The columns after a person changed them: a link without its settings gets them by the values of the file.
+     * Only a link kept before the choice "when a cell is empty" was there is still guessed required and given a
+     * spare column by the program; a link of a newer file loads its empty cells until a person says otherwise.
      */
     public static List<Column> settle(List<Column> columns, Sheet sheet, SbpBooks books) {
         List<Col> cols = columns.stream().map(Col::new).toList();
         SbpColumnLinkGuess.guessBy(cols, sheet, books);
+        SbpColumnLinkGuess.loadEmpty(cols);
         SbpColumnLinkGuess.guessReq(cols, sheet);
         SbpColumnLinkGuess.guessBackup(cols, sheet, books);
         return cols.stream().map(Col::column).toList();

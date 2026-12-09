@@ -116,7 +116,8 @@ export function aLoadColumn(letters: string, role: string, patch: Partial<SbpLoa
     note: null,
     formulaSheets: [],
     by: role.startsWith('ref:') ? 'code' : null,
-    req: role.startsWith('ref:') ? true : null,
+    // A link of a new file loads the rows with an empty cell until a person says otherwise.
+    req: role.startsWith('ref:') ? false : null,
     unit: 1,
     fb: '',
     fbAuto: false,
@@ -124,6 +125,8 @@ export function aLoadColumn(letters: string, role: string, patch: Partial<SbpLoa
     junk: null,
     kind: null,
     measure: null,
+    empty: role.startsWith('ref:') ? 'load' : null,
+    fbBy: null,
     ...patch,
   };
 }

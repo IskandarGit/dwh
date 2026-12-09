@@ -19,17 +19,32 @@
       }
 
       @for (key of [turn()]; track key) {
-        <smt-control [smtLabel]="'sbp.cols.th.name' | t" [smtHint]="nameHint()">
-          <smt-input
-            smtFieldId="sbp-col-setup-name"
-            smtTestId="sbp-cols-name"
-            [maxLength]="500"
-            [placeholder]="column.junk ? ('sbp.upload.col_unnamed' | t) : ''"
-            [value]="column.junk && column.name === column.fileName ? '' : column.name"
-            [disabled]="data.busy()"
-            (change)="onName(column, $event)"
-          />
-        </smt-control>
+        <!-- One name for any column: the name it has in reports. Of a link it is the name of its field. -->
+        @if (link()) {
+          <smt-control [smtLabel]="'sbp.cols.setup.field' | t" [smtHint]="fieldHint()">
+            <smt-input
+              smtFieldId="sbp-col-setup-field"
+              smtTestId="sbp-cols-field"
+              [maxLength]="60"
+              [placeholder]="book()?.mainRole ?? ''"
+              [value]="fieldName()"
+              [disabled]="data.busy()"
+              (change)="onField(column, $event)"
+            />
+          </smt-control>
+        } @else {
+          <smt-control [smtLabel]="'sbp.cols.setup.field' | t" [smtHint]="nameHint()">
+            <smt-input
+              smtFieldId="sbp-col-setup-name"
+              smtTestId="sbp-cols-name"
+              [maxLength]="500"
+              [placeholder]="column.junk && !column.hidden ? ('sbp.upload.col_unnamed' | t) : ''"
+              [value]="column.hidden || (column.junk && column.name === column.fileName) ? '' : column.name"
+              [disabled]="data.busy() || column.hidden"
+              (change)="onName(column, $event)"
+            />
+          </smt-control>
+        }
 
         <smt-control [smtLabel]="'sbp.cols.th.what' | t" [smtHint]="whatHint()">
           <smt-select
@@ -44,18 +59,6 @@
         </smt-control>
 
         @if (link()) {
-          <smt-control [smtLabel]="'sbp.cols.setup.field' | t" [smtHint]="fieldHint()">
-            <smt-input
-              smtFieldId="sbp-col-setup-field"
-              smtTestId="sbp-cols-field"
-              [maxLength]="60"
-              [placeholder]="book()?.mainRole ?? ''"
-              [value]="fieldName()"
-              [disabled]="data.busy()"
-              (change)="onField(column, $event)"
-            />
-          </smt-control>
-
           <smt-control [smtLabel]="'sbp.cols.th.by' | t" [smtHint]="byHint()">
             <smt-select
               smtTriggerId="sbp-col-setup-by"
@@ -68,36 +71,62 @@
             ></smt-select>
           </smt-control>
 
-          @if (emptyCells() > 0) {
-            <smt-control data-testid="sbp-cols-empty" [smtLabel]="'sbp.cols.setup.empty' | t" [smtHint]="emptyHint()">
-              <smt-select
-                smtTriggerId="sbp-col-setup-backup"
-                data-testid="sbp-cols-backup"
-                [placeholder]="'sbp.cols.empty.keep' | t"
-                [emptyLabel]="'sbp.cols.empty.keep' | t"
+          <!-- One choice of three for an empty cell. Nothing is explained under the items; only "load the row"
+               has a sign with a word over it, and the sign stands outside the item: a click on it chooses nothing. -->
+          <div class="sbp-setup__fact" data-testid="sbp-cols-empty">
+            <span class="sbp-setup__label sbp-blank__label">
+              {{ 'sbp.cols.setup.empty' | t }}
+              @if (emptyCells() > 0) {
+                <smt-tag smtTone="warning" data-testid="sbp-cols-empty-count" [label]="emptyCount()" />
+              } @else {
+                <smt-tag data-testid="sbp-cols-no-empty" [label]="'sbp.cols.setup.no_empty' | t" />
+              }
+            </span>
+            <div #blank class="sbp-blank">
+              <smt-radio-group
+                data-testid="sbp-cols-empty-mode"
+                [smtAriaLabel]="'sbp.cols.setup.empty' | t"
+                [options]="modeOptions()"
+                [value]="mode()"
                 [disabled]="data.busy()"
-                [options]="backupOptions()"
-                [value]="column.fb || null"
-                (valueChange)="onBackup(column, $event)"
-              ></smt-select>
-            </smt-control>
-          } @else {
-            <div class="sbp-setup__fact">
-              <span class="sbp-setup__label">{{ 'sbp.cols.setup.empty' | t }}</span>
-              <span class="sbp-muted" data-testid="sbp-cols-no-empty">{{ 'sbp.cols.setup.no_empty' | t }}</span>
+                (valueChange)="onMode(column, $event)"
+              />
+              <span
+                class="sbp-blank__help"
+                tabindex="0"
+                role="img"
+                data-testid="sbp-cols-empty-help"
+                [attr.aria-label]="'sbp.cols.empty.load_help' | t"
+                [smtTooltip]="'sbp.cols.empty.load_help' | t"
+                >?</span
+              >
             </div>
-          }
-
-          <div class="sbp-setup__fact">
-            <span
-              smt-checkbox
-              data-testid="sbp-cols-req"
-              [checked]="column.req !== false"
-              [disabled]="data.busy()"
-              (smtCheckedChange)="onReq(column, $event)"
-              >{{ 'sbp.cols.th.req' | t }}</span
-            >
-            <span class="sbp-muted sbp-setup__hint">{{ 'sbp.cols.setup.req_hint' | t }}</span>
+            @if (mode() === 'spare') {
+              <div class="sbp-blank__extra" data-testid="sbp-cols-spare">
+                <smt-select
+                  smtTriggerId="sbp-col-setup-backup"
+                  data-testid="sbp-cols-backup"
+                  [ariaLabel]="'sbp.cols.empty.spare_column' | t"
+                  [placeholder]="'sbp.cols.empty.spare_pick' | t"
+                  [emptyLabel]="'sbp.cols.empty.spare_pick' | t"
+                  [disabled]="data.busy()"
+                  [options]="backupOptions()"
+                  [value]="column.fb || null"
+                  (valueChange)="onBackup(column, $event)"
+                ></smt-select>
+                <smt-control [smtLabel]="'sbp.cols.empty.spare_by' | t: { book: book()?.name ?? '' }">
+                  <smt-select
+                    smtTriggerId="sbp-col-setup-spare-by"
+                    data-testid="sbp-cols-spare-by"
+                    [disabled]="data.busy()"
+                    [options]="spareByOptions()"
+                    [allowClear]="false"
+                    [value]="spareBy()"
+                    (valueChange)="onSpareBy(column, $event)"
+                  ></smt-select>
+                </smt-control>
+              </div>
+            }
           </div>
         }
 

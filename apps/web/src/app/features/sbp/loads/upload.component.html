@@ -172,6 +172,7 @@
     <app-sbp-upload-columns
       class="sbp-stack sbp-wizard__step"
       [loadId]="current.id"
+      [openFor]="setupFor()"
       (ready)="columnsReady.set($event)"
     />
   }
@@ -182,6 +183,7 @@
       [loadId]="current.id"
       (ready)="checkReady.set($event)"
       (done)="onLoaded()"
+      (setup)="openColumn($event)"
     />
   }
 </div>

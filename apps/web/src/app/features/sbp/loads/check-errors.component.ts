@@ -37,10 +37,13 @@ const ACTION_WIDTH = 24;
 /** The two tables of the errors: by what is wrong, and row by row. */
 export type SbpCheckTab = 'why' | 'rows';
 
-/** How a link reports do not need is fixed: its column becomes a text or is left out. */
+/**
+ * How a column with errors is fixed: its panel is opened ("set up the column"), or — a link reports do not need —
+ * the column becomes a text or is left out.
+ */
 export interface SbpCheckFix {
   letters: string;
-  how: 'text' | 'skip';
+  how: 'setup' | 'text' | 'skip';
 }
 
 /**
@@ -115,9 +118,10 @@ export class SbpCheckErrorsComponent {
     return [{ value: 'why', label: this.i18n.translate('sbp.check.tab.why'), panelId: 'sbp-check-panel' }, rows];
   });
   /** What "fix" offers for a link reports may not need. */
-  protected readonly fixItems = computed<SMTMenuItem<'text' | 'skip'>[]>(() => {
+  protected readonly fixItems = computed<SMTMenuItem<SbpCheckFix['how']>[]>(() => {
     this.i18n.currentLang();
     return [
+      { id: 'setup', label: this.i18n.translate('sbp.check.action.setup') },
       { id: 'text', label: this.i18n.translate('sbp.check.action.to_text') },
       { id: 'skip', label: this.i18n.translate('sbp.check.action.skip_column') },
     ];
