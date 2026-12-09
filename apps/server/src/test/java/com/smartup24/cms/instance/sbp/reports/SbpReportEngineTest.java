@@ -1636,6 +1636,87 @@ class SbpReportEngineTest {
         return new SbpReportScreen(data, spec, TEXTS, builder).view(builder.build());
     }
 
+    @Test
+    @DisplayName(
+            "строка справочника без своего названия: в отчёте одно поле — название строки по ссылке плюс свой суффикс; значение файла находится по этой подписи")
+    void rowWithoutANameGoesByTheRowItsLinkPointsAt() throws Exception {
+        long places = 8;
+        long regions = 9;
+        String suffix = "91";
+        String toPlace = "92";
+        SbpBooks withRegions = new SbpBooks(List.of(
+                new Book(
+                        places,
+                        "Топоним (TEST)",
+                        10,
+                        "",
+                        false,
+                        List.of(),
+                        List.of(
+                                new BookRow("001", "TEST Андижон", Map.of()),
+                                new BookRow("002", "TEST Наманган", Map.of())),
+                        List.of()),
+                new Book(
+                        regions,
+                        "Вилоят (TEST)",
+                        10,
+                        "",
+                        false,
+                        List.of(
+                                new BookCol(suffix, "Суффикс", Kind.TEXT, null),
+                                new BookCol(toPlace, "Топоним (код)", Kind.REF, places)),
+                        List.of(
+                                new BookRow("1703", "", Map.of(suffix, "вилояти", toPlace, "001")),
+                                new BookRow("1714", "", Map.of(suffix, "вилояти", toPlace, "002"))),
+                        List.of())));
+        Path file = folder.resolve("TEST вилоятлар.xlsx");
+        write(file, "Факт", sheet -> {
+            sheet.value(0, 0, "Вилоят");
+            sheet.value(0, 1, FACT_MEASURE);
+            sheet.value(1, 0, "test андижон  ВИЛОЯТИ");
+            sheet.value(1, 1, 10);
+            sheet.value(2, 0, "TEST Наманган вилояти");
+            sheet.value(2, 1, 5);
+            sheet.value(3, 0, "TEST Андижон вилояти");
+            sheet.value(3, 1, 7);
+        });
+        Header header = new Header(0, 0, 0);
+        Loaded load = SbpReportFixtures.load(
+                23,
+                "TEST вилоятлар.xlsx",
+                "Факт",
+                header,
+                SbpReportFixtures.read(
+                        file,
+                        "Факт",
+                        header,
+                        Map.of("A", Left.link(regions, SbpColumns.BY_NAME, true), "B", Left.of(SbpColumns.ROLE_NUM)),
+                        withRegions),
+                Instant.parse("2026-03-01T10:00:00Z"),
+                23,
+                null,
+                List.of(),
+                withRegions);
+
+        Result byRegion = new SbpReportBuilder(
+                        SbpReportFixtures.snapshot(withRegions, List.of(load)),
+                        SbpReportSpec.clean(spec(
+                                List.of(level(String.valueOf(regions))),
+                                List.of(),
+                                List.of(measure(FACT_MEASURE)),
+                                List.of())),
+                        TEXTS)
+                .build();
+
+        assertThat(labels(byRegion))
+                .as("one field: the name of the place and the suffix of the region")
+                .containsExactly("Итого", "TEST Андижон вилояти", "TEST Наманган вилояти");
+        assertThat(cells(byRegion, "1703"))
+                .as("the label of a region written two ways counts in one row")
+                .containsExactly(17d);
+        assertThat(cells(byRegion, "1714")).containsExactly(5d);
+    }
+
     private static Result build(List<Loaded> loads, Spec spec) {
         return new SbpReportBuilder(SbpReportFixtures.snapshot(books, loads), SbpReportSpec.clean(spec), TEXTS).build();
     }

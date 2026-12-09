@@ -24,7 +24,15 @@ import { UiFormActionsComponent } from '@shared/ui/ui-form-actions.component';
 import { UiLocalTableComponent } from '@shared/ui/ui-local-table.component';
 import { SbpColumn, SbpRef, SbpRefsApiService, SbpSheetImport, SbpSheetPreview } from '../sbp-refs.api';
 import { problemLines } from './sbp-ref-draft';
-import { SbpSheetTarget, guessTargets, guessWords, isMappingProblem, sheetMapping } from './sbp-ref-import';
+import {
+  SbpMappingNote,
+  SbpSheetTarget,
+  guessTargets,
+  guessWords,
+  isMappingProblem,
+  mappingNotes,
+  sheetMapping,
+} from './sbp-ref-import';
 
 /** A refused row of the sheet with its reasons in the language of the screen. */
 interface RefusedLine {
@@ -84,6 +92,11 @@ export class SbpRefImportComponent {
       rowNo: row.rowNo,
       text: row.reasons.map((reason) => this.i18n.translate(reason.messageKey, reason.params)).join('; '),
     })),
+  );
+
+  /** What the program does itself: the sheet has no column for the code or for the name. */
+  protected readonly notes = computed<SbpMappingNote[]>(() =>
+    mappingNotes(this.preview()?.columns ?? [], this.targets()),
   );
 
   protected readonly sheetOptions = computed<SMTSelectOption<string>[]>(() =>

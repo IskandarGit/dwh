@@ -61,9 +61,10 @@ public class SbpRefImportController {
     @Operation(
             summary = "Load a sheet into a reference book",
             description = "Adds every row of the sheet that passes the checks of a row; the others come back with "
-                    + "their reasons. codeColumn and nameColumn are indexes of sheet columns; columns is pairs "
-                    + "'own column id:sheet column index' through a comma; newColumns is the indexes of the sheet "
-                    + "columns that become new text columns.")
+                    + "their reasons. codeColumn and nameColumn are indexes of sheet columns; without codeColumn "
+                    + "the rows are numbered by the program, without nameColumn a row is named by its links and "
+                    + "suffix; columns is pairs 'own column id:sheet column index' through a comma; newColumns is "
+                    + "the indexes of the sheet columns that become new text columns.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_EDIT)
     @ResponseStatus(HttpStatus.CREATED)
@@ -75,7 +76,8 @@ public class SbpRefImportController {
             @RequestParam(required = false) String nameColumn,
             @RequestParam(required = false) String columns,
             @RequestParam(required = false) String newColumns) {
-        Mapping mapping = new Mapping(index(codeColumn), index(nameColumn), pairs(columns), indexes(newColumns));
+        Mapping mapping =
+                new Mapping(indexOrNone(codeColumn), indexOrNone(nameColumn), pairs(columns), indexes(newColumns));
         try (InputStream content = open(file)) {
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(SheetImportResponse.of(
@@ -90,6 +92,11 @@ public class SbpRefImportController {
             throw SbpRefErrors.importRefused("import_file_required", Map.of());
         }
         return file.getInputStream();
+    }
+
+    /** The index of a sheet column; null — the request names none. */
+    private static @Nullable Integer indexOrNone(@Nullable String text) {
+        return text == null || text.isBlank() ? null : index(text);
     }
 
     private static int index(@Nullable String text) {

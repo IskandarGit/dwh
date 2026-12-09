@@ -8,8 +8,20 @@ export type SbpSheetTarget = 'skip' | 'code' | 'name' | 'new' | `col:${number}`;
 
 /** Why a load cannot start yet; `name` is the header of the sheet column the reason is about. */
 export interface SbpMappingProblem {
-  key: 'sbp.import.need_code_name' | 'sbp.import.target_twice';
+  key: 'sbp.import.target_twice';
   name: string;
+}
+
+/** What the program does itself when no column of the sheet is the code or the name. */
+export type SbpMappingNote = 'sbp.import.no_code' | 'sbp.import.no_name';
+
+/** The notes to show under the choice: the rows get their codes by number, a row is named by its links. */
+export function mappingNotes(sheet: SbpSheetColumn[], targets: Record<number, SbpSheetTarget>): SbpMappingNote[] {
+  const chosen = new Set(sheet.map((column) => targets[column.index] ?? 'skip'));
+  const notes: SbpMappingNote[] = [];
+  if (!chosen.has('code')) notes.push('sbp.import.no_code');
+  if (!chosen.has('name')) notes.push('sbp.import.no_name');
+  return notes;
 }
 
 /** The words a header of the code / of the name starts with, lower case; they come from the dictionary. */
@@ -68,8 +80,9 @@ export function guessTargets(
 }
 
 /**
- * The mapping the server takes, or the reason the load cannot start: the code and the name need a sheet column
- * each, and nothing but "do not load" and "new column" may be chosen twice.
+ * The mapping the server takes, or the reason the load cannot start: nothing but "do not load" and "new column"
+ * may be chosen twice. A sheet may have no column for the code (the program numbers the rows) and none for the
+ * name (a row is named by its links and its suffix).
  */
 export function sheetMapping(
   sheetName: string,
@@ -90,13 +103,10 @@ export function sheetMapping(
     seen.set(target, column);
     if (target.startsWith('col:')) pairs.push(`${target.slice(4)}:${column.index}`);
   }
-  const code = seen.get('code');
-  const name = seen.get('name');
-  if (!code || !name) return { key: 'sbp.import.need_code_name', name: '' };
   return {
     sheet: sheetName,
-    codeColumn: code.index,
-    nameColumn: name.index,
+    codeColumn: seen.get('code')?.index ?? null,
+    nameColumn: seen.get('name')?.index ?? null,
     columns: pairs.join(','),
     newColumns: fresh.join(','),
   };

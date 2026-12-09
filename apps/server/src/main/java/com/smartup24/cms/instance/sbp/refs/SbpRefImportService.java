@@ -36,9 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Fills a reference book from a sheet of an xlsx file. A person says which column of the sheet is the code, which is
- * the name and which go to the own columns of the book (or become new text columns). Every row passes the checks of
- * a row typed by hand ({@link SbpRefRowValidator}); a row is either added or refused with its reasons — none is lost
- * silently.
+ * the name and which go to the own columns of the book (or become new text columns). A sheet may have no column of
+ * names: a row is then named by its links and its suffix. A sheet may have no column of codes: the program gives
+ * every row the next whole number after the largest one the book holds. Every row passes the checks of a row typed
+ * by hand ({@link SbpRefRowValidator}); a row is either added or refused with its reasons — none is lost silently.
  */
 @Service
 public class SbpRefImportService {
@@ -89,10 +90,16 @@ public class SbpRefImportService {
     /**
      * Where the values come from, by the index of a sheet column.
      *
+     * @param codeColumn the sheet column of the codes; null — the sheet has none, the program numbers the rows
+     * @param nameColumn the sheet column of the names; null — the sheet has none
      * @param columns own column of the book -> sheet column
      * @param newColumns sheet columns that become new text columns of the book, named by their headers
      */
-    public record Mapping(int codeColumn, int nameColumn, Map<Long, Integer> columns, List<Integer> newColumns) {}
+    public record Mapping(
+            @Nullable Integer codeColumn,
+            @Nullable Integer nameColumn,
+            Map<Long, Integer> columns,
+            List<Integer> newColumns) {}
 
     /** A row of the sheet that was not added, with every reason. */
     public record Refused(int rowNo, List<FieldErrorItem> errors) {}
@@ -139,14 +146,20 @@ public class SbpRefImportService {
         List<Column> columns = refs.columns(refId);
         checkColumns(columns, sources);
 
+        // The number the next row gets when the sheet has no column of codes: a refused row takes none.
+        long nextCode =
+                mapping.codeColumn() == null ? rows.largestNumberCode(refId).orElse(0L) + 1 : 0;
         int added = 0;
         int refusedCount = 0;
         List<Refused> refused = new ArrayList<>();
         for (SheetRow row : sheet.rows()) {
             try {
-                RowData data = validator.check(ref, columns, draft(row, mapping, columns, sources), null);
+                String code =
+                        mapping.codeColumn() == null ? Long.toString(nextCode) : text(row.cell(mapping.codeColumn()));
+                RowData data = validator.check(ref, columns, draft(row, code, mapping, columns, sources), null);
                 rows.insert(refId, data, actor.name());
                 added++;
+                nextCode++;
             } catch (ApiException rowRefused) {
                 List<FieldErrorItem> reasons = rowRefused.getFieldErrors();
                 if (reasons == null || reasons.isEmpty()) {
@@ -184,8 +197,12 @@ public class SbpRefImportService {
     /** Every index points at a column of the sheet with a header, and no sheet column is used twice. */
     private static void checkMapping(SheetData sheet, Mapping mapping) {
         List<Integer> used = new ArrayList<>();
-        used.add(mapping.codeColumn());
-        used.add(mapping.nameColumn());
+        if (mapping.codeColumn() != null) {
+            used.add(mapping.codeColumn());
+        }
+        if (mapping.nameColumn() != null) {
+            used.add(mapping.nameColumn());
+        }
         used.addAll(mapping.columns().values());
         used.addAll(mapping.newColumns());
         Set<Integer> seen = new HashSet<>();
@@ -259,7 +276,8 @@ public class SbpRefImportService {
         return sources;
     }
 
-    private static RowDraft draft(SheetRow row, Mapping mapping, List<Column> columns, Map<Long, Integer> sources) {
+    private static RowDraft draft(
+            SheetRow row, @Nullable String code, Mapping mapping, List<Column> columns, Map<Long, Integer> sources) {
         Map<String, Object> vals = new HashMap<>();
         for (Column c : columns) {
             Integer index = sources.get(c.id());
@@ -268,7 +286,8 @@ public class SbpRefImportService {
                 vals.put(c.key(), value(c, cell));
             }
         }
-        return new RowDraft(text(row.cell(mapping.codeColumn())), text(row.cell(mapping.nameColumn())), vals);
+        String name = mapping.nameColumn() == null ? null : text(row.cell(mapping.nameColumn()));
+        return new RowDraft(code, name, vals);
     }
 
     private static @Nullable String text(@Nullable CellText cell) {

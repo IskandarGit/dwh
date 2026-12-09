@@ -262,10 +262,17 @@ public final class SbpRefDtos {
     /**
      * A row of a book.
      *
+     * @param label the name lists show the row by: its own, or the one its links and its suffix give it
      * @param labels for the columns that point at another book: column id -> the name of the row behind the code
      */
     public record RowResponse(
-            long id, long revision, String code, String name, Map<String, Object> vals, Map<String, String> labels)
+            long id,
+            long revision,
+            String code,
+            String name,
+            String label,
+            Map<String, Object> vals,
+            Map<String, String> labels)
             implements Revisioned {
 
         public static RowResponse of(RowView v) {
@@ -274,6 +281,7 @@ public final class SbpRefDtos {
                     v.row().revision(),
                     v.row().code(),
                     v.row().name(),
+                    v.label(),
                     v.row().vals(),
                     v.labels());
         }

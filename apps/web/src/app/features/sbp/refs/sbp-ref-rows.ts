@@ -22,7 +22,8 @@ export function rowsLabels(i18n: { translate(key: string): string }): SbpRowsLab
 
 /**
  * The rows of a reference book as the table of the kit shows them: the code (drawn by a template of the page), the
- * name and every own column of the book. An empty cell is shown as a dash.
+ * name (the own one, or the one the links of the row give it) and every own column of the book. An empty cell is
+ * shown as a dash.
  */
 export function rowsTableConfig(
   columns: SbpColumn[],
@@ -44,7 +45,8 @@ export function rowsTableConfig(
     layout: 'fit',
     columns: {
       code: { header: text(labels.code), content: { type: 'templateRef', value: codeCell }, width: '20%' },
-      name: { header: text(labels.name), content: { type: 'primitive', value: (row) => row.name } },
+      // A row without a name of its own is shown by the name its links and its suffix give it.
+      name: { header: text(labels.name), content: { type: 'primitive', value: (row) => row.name || row.label } },
       ...Object.fromEntries(own.map((entry) => [entry.key, entry.info])),
     },
     columnsOrder: ['code', 'name', ...own.map((entry) => entry.key)],

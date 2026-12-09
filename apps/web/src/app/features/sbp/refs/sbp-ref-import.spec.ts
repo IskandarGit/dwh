@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SbpColumn, SbpSheetColumn } from '../sbp-refs.api';
-import { guessTargets, guessWords, isMappingProblem, sheetMapping } from './sbp-ref-import';
+import { guessTargets, guessWords, mappingNotes, sheetMapping } from './sbp-ref-import';
 
 const own = (id: number, name: string, hidden = false): SbpColumn => ({
   id,
@@ -52,14 +52,25 @@ describe('sheetMapping', () => {
     expect(mapping).toEqual({ sheet: 'TEST лист', codeColumn: 0, nameColumn: 1, columns: '7:2', newColumns: '3' });
   });
 
-  it('refuses to start without a column for the code or for the name', () => {
+  it('starts without a column for the name: a row is named by its links and its suffix', () => {
     const mapping = sheetMapping('TEST лист', columns, { 0: 'code', 1: 'new' });
-    expect(isMappingProblem(mapping) && mapping.key).toBe('sbp.import.need_code_name');
+    expect(mapping).toEqual({ sheet: 'TEST лист', codeColumn: 0, nameColumn: null, columns: '', newColumns: '1' });
+  });
+
+  it('starts without a column for the code: the program numbers the rows itself', () => {
+    const mapping = sheetMapping('TEST лист', columns, { 1: 'name', 2: 'col:7' });
+    expect(mapping).toEqual({ sheet: 'TEST лист', codeColumn: null, nameColumn: 1, columns: '7:2', newColumns: '' });
   });
 
   it('refuses one purpose chosen for two sheet columns and names the second of them', () => {
     const mapping = sheetMapping('TEST лист', columns, { 0: 'code', 1: 'name', 2: 'col:7', 3: 'col:7' });
     expect(mapping).toEqual({ key: 'sbp.import.target_twice', name: 'TEST регион' });
+  });
+
+  it('says what the program does itself when the code or the name has no column', () => {
+    expect(mappingNotes(columns, { 0: 'code', 1: 'name' })).toEqual([]);
+    expect(mappingNotes(columns, { 0: 'code', 2: 'col:7' })).toEqual(['sbp.import.no_name']);
+    expect(mappingNotes(columns, { 2: 'col:7', 3: 'new' })).toEqual(['sbp.import.no_code', 'sbp.import.no_name']);
   });
 
   it('lets several sheet columns become new columns or stay out', () => {

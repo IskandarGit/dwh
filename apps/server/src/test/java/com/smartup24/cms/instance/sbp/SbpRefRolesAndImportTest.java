@@ -353,6 +353,133 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
     }
 
     @Test
+    @DisplayName(
+            "лист Excel без колонки «Название»: строка принята, если у неё заполнена ссылка или суффикс; её подпись в списке — название строки по ссылке плюс свой суффикс")
+    void sheetWithoutNames() throws Exception {
+        Session admin = login(adminLogin);
+        long place = createRef(admin, "TEST Топоним " + suffix, 3, true, List.of());
+        byte[] placeFile =
+                workbook(List.of("Код", "Название"), List.of(List.of(1, "TEST Андижон"), List.of(2, "TEST Асака")));
+        var places =
+                upload(admin, BASE + "/" + place + "/import", placeFile, Map.of("codeColumn", "0", "nameColumn", "1"));
+        assertThat((Integer) read(places, "$.added"))
+                .as(places.getContentAsString())
+                .isEqualTo(2);
+
+        long region = createRef(
+                admin,
+                "TEST Вилоят " + suffix,
+                4,
+                false,
+                List.of(column("Суффикс", "text", null, null), column("Топоним (код)", "ref", place, null)));
+        var card = sendGet(admin, BASE + "/" + region);
+        Number suffixCol = read(card, "$.columns[0].id");
+        Number placeCol = read(card, "$.columns[1].id");
+        byte[] regionFile = workbook(
+                List.of("Код", "Суффикс", "Топоним (код)"),
+                List.of(
+                        List.of(1703, "вилояти", "001"),
+                        List.of(1730, "", "002"),
+                        List.of(1799, "вилояти", ""),
+                        List.of(1798, "", ""),
+                        List.of(1797, "вилояти", "009")));
+        Map<String, String> mapping = new LinkedHashMap<>();
+        mapping.put("codeColumn", "0");
+        mapping.put("columns", suffixCol + ":1," + placeCol + ":2");
+        var done = upload(admin, BASE + "/" + region + "/import", regionFile, mapping);
+        assertThat(done.getStatus()).as(done.getContentAsString()).isEqualTo(201);
+        assertThat((Integer) read(done, "$.added")).isEqualTo(3);
+        assertThat((List<Integer>) read(done, "$.refused[*].rowNo")).containsExactly(6, 7);
+        assertThat((List<String>) read(done, "$.refused[*].reasons[0].messageKey"))
+                .as("no name, no link and no suffix — refused; a link to no row — refused")
+                .containsExactly("error.sbp.row_name_required", "error.sbp.val_ref_missing");
+
+        var rows = sendGet(admin, BASE + "/" + region + "/rows");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1703')].name"))
+                .containsExactly("");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1703')].label"))
+                .containsExactly("TEST Андижон вилояти");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1703')].labels['" + placeCol + "']"))
+                .containsExactly("TEST Андижон");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1730')].label"))
+                .as("a link alone names the row")
+                .containsExactly("TEST Асака");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1799')].label"))
+                .as("a suffix alone names the row")
+                .containsExactly("Вилояти");
+
+        var byHand = send(
+                admin,
+                post(BASE + "/" + region + "/rows"),
+                Map.of("code", "1726", "name", "", "vals", Map.of(String.valueOf(placeCol), "001")));
+        assertThat(byHand.getStatus()).as(byHand.getContentAsString()).isEqualTo(201);
+        assertThat((String) read(byHand, "$.label")).isEqualTo("TEST Андижон");
+        var bare = send(admin, post(BASE + "/" + region + "/rows"), Map.of("code", "1727", "name", ""));
+        assertThat(bare.getStatus()).isEqualTo(422);
+        assertThat((List<String>) read(bare, "$.errors[*].messageKey")).contains("error.sbp.row_name_required");
+    }
+
+    @Test
+    @DisplayName(
+            "лист Excel без колонки «Код»: код строки программа ставит сама — следующий порядковый номер; отклонённая строка номера не занимает")
+    void sheetWithoutCodes() throws Exception {
+        Session admin = login(adminLogin);
+        long place = createRef(admin, "TEST Топоним " + suffix, 3, true, List.of());
+        byte[] named =
+                workbook(List.of("Код", "Название"), List.of(List.of(7, "TEST Андижон"), List.of("A1", "TEST Асака")));
+        upload(admin, BASE + "/" + place + "/import", named, Map.of("codeColumn", "0", "nameColumn", "1"));
+        byte[] unnumbered = workbook(
+                List.of("Название", "Заметка"),
+                List.of(
+                        List.of("TEST Наманган", ""),
+                        List.of("", "TEST строка без названия"),
+                        List.of("TEST Фарғона", "")));
+        var more = upload(admin, BASE + "/" + place + "/import", unnumbered, Map.of("nameColumn", "0"));
+        assertThat(more.getStatus()).as(more.getContentAsString()).isEqualTo(201);
+        assertThat((Integer) read(more, "$.added")).isEqualTo(2);
+        assertThat((List<String>) read(more, "$.refused[*].reasons[0].messageKey"))
+                .containsExactly("error.sbp.row_name_required");
+        var placeRows = sendGet(admin, BASE + "/" + place + "/rows");
+        assertThat((List<String>) read(placeRows, "$.items[*].code"))
+                .as("after the largest number 007, padded as the book says; the refused row took no number")
+                .containsExactlyInAnyOrder("007", "0A1", "008", "009");
+        assertThat((List<String>) read(placeRows, "$.items[?(@.code == '009')].name"))
+                .containsExactly("TEST Фарғона");
+
+        long district = createRef(
+                admin,
+                "TEST Туман " + suffix,
+                7,
+                false,
+                List.of(column("Суффикс", "text", null, null), column("Топоним (код)", "ref", place, null)));
+        var card = sendGet(admin, BASE + "/" + district);
+        Number suffixCol = read(card, "$.columns[0].id");
+        Number placeCol = read(card, "$.columns[1].id");
+        byte[] file = workbook(
+                List.of("Суффикс", "Топоним (код)"), List.of(List.of("тумани", "007"), List.of("шаҳри", "008")));
+        Map<String, String> mapping = Map.of("columns", suffixCol + ":0," + placeCol + ":1");
+        var first = upload(admin, BASE + "/" + district + "/import", file, mapping);
+        assertThat(first.getStatus()).as(first.getContentAsString()).isEqualTo(201);
+        assertThat((Integer) read(first, "$.added")).isEqualTo(2);
+        var rows = sendGet(admin, BASE + "/" + district + "/rows");
+        assertThat((List<String>) read(rows, "$.items[*].code"))
+                .as("an empty book is numbered from 1")
+                .containsExactlyInAnyOrder("1", "2");
+        assertThat((List<String>) read(rows, "$.items[?(@.code == '1')].label")).containsExactly("TEST Андижон тумани");
+
+        var again = upload(admin, BASE + "/" + district + "/import", file, mapping);
+        assertThat((Integer) read(again, "$.added"))
+                .as("the same sheet twice: the rows differ from the loaded ones by the code alone")
+                .isEqualTo(0);
+        assertThat((List<String>) read(again, "$.refused[*].reasons[0].messageKey"))
+                .containsExactly("error.sbp.row_twin", "error.sbp.row_twin");
+        byte[] next = workbook(List.of("Суффикс", "Топоним (код)"), List.of(List.of("тумани", "009")));
+        upload(admin, BASE + "/" + district + "/import", next, mapping);
+        assertThat((List<String>) read(sendGet(admin, BASE + "/" + district + "/rows"), "$.items[*].code"))
+                .containsExactlyInAnyOrder("1", "2", "3");
+    }
+
+    @Test
     @DisplayName("лист Excel: не тот файл, нет листа, неверное назначение колонок, чужой пользователь — отказ целиком")
     void sheetRefusedWhole() throws Exception {
         Session admin = login(adminLogin);
@@ -375,7 +502,10 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         assertRefused(
                 upload(admin, url, file, Map.of("codeColumn", "0", "nameColumn", "7")),
                 "error.sbp.import_mapping_invalid");
-        assertRefused(upload(admin, url, file, Map.of("codeColumn", "0")), "error.sbp.import_mapping_invalid");
+        assertRefused(
+                upload(admin, url, file, Map.of("codeColumn", "x", "nameColumn", "1")),
+                "error.sbp.import_mapping_invalid");
+        assertRefused(upload(admin, url, file, Map.of("codeColumn", "0")), "error.sbp.import_required_unmapped");
         assertRefused(upload(admin, url, file, codeAndName), "error.sbp.import_required_unmapped");
         Map<String, String> emptySheet = new LinkedHashMap<>(codeAndName);
         emptySheet.put("sheet", "TEST второй");

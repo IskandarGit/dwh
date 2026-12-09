@@ -31,6 +31,7 @@ const row = (vals: SbpRow['vals'], labels: SbpRow['labels'] = {}): SbpRow => ({
   revision: 2,
   code: '00014',
   name: 'TEST row',
+  label: 'TEST row',
   vals,
   labels,
 });

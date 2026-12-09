@@ -86,8 +86,10 @@ export interface SbpSheetPreview {
 /** Where the values of a load come from, as the server takes it. */
 export interface SbpSheetMapping {
   sheet: string;
-  codeColumn: number;
-  nameColumn: number;
+  /** The sheet column of the codes; null — the sheet has none, the program numbers the rows itself. */
+  codeColumn: number | null;
+  /** The sheet column of the names; null — the sheet has none, a row is named by its links and its suffix. */
+  nameColumn: number | null;
   /** Pairs "own column id:sheet column index" through a comma. */
   columns: string;
   /** Indexes of the sheet columns that become new text columns, through a comma. */
@@ -164,6 +166,8 @@ export interface SbpRow {
   revision: number;
   code: string;
   name: string;
+  /** The name lists show the row by: its own, or — when it has none — the one its links and its suffix give it. */
+  label: string;
   /** Values of the own columns by column id. */
   vals: Record<string, SbpCellValue>;
   /** For the columns that point at another book: column id -> the name of the row behind the code. */
@@ -360,8 +364,8 @@ export class SbpRefsApiService {
     const form = new FormData();
     form.append('file', file);
     form.append('sheet', mapping.sheet);
-    form.append('codeColumn', String(mapping.codeColumn));
-    form.append('nameColumn', String(mapping.nameColumn));
+    if (mapping.codeColumn !== null) form.append('codeColumn', String(mapping.codeColumn));
+    if (mapping.nameColumn !== null) form.append('nameColumn', String(mapping.nameColumn));
     form.append('columns', mapping.columns);
     form.append('newColumns', mapping.newColumns);
     return this.api.post<SbpSheetImport>(`${REFS}/${refId}/import`, form, { notifyError: false });

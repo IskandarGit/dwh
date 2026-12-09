@@ -104,7 +104,7 @@ public final class SbpFileKeys {
         Map<String, Candidate> found = new LinkedHashMap<>();
         for (Book book : books.all()) {
             for (BookRow row : book.rows()) {
-                String fullName = SbpBookNames.fullName(book, row);
+                String fullName = books.label(book, row);
                 List<String> code = SbpText.nameWords(row.code());
                 List<String> name = new ArrayList<>();
                 for (String word : SbpText.nameWords(fullName)) {

@@ -36,11 +36,21 @@ public final class SbpBookNames {
     }
 
     /**
-     * The name of a row as reports and lists show it: its own name, the suffix (joined as the column "join" says),
-     * the purpose, the type and the note in parentheses.
+     * The name of a row built of its own name alone: the suffix (joined as the column "join" says), the purpose, the
+     * type and the note in parentheses follow it. A row without a name of its own is named by its links —
+     * {@link SbpBooks#label}.
      */
     static String fullName(Book book, BookRow row) {
-        String name = SbpText.trim(row.name());
+        return fullName(book, row, SbpText.trim(row.name()));
+    }
+
+    /**
+     * The same with the name the row goes by given from outside.
+     *
+     * @param own the own name of the row, or the name of the row its link points at when it has none
+     */
+    static String fullName(Book book, BookRow row, String own) {
+        String name = own;
         String suffix = SbpBooks.value(book, row, SbpBooks.SUFFIX);
         if (!suffix.isEmpty()) {
             String join = SbpBooks.value(book, row, SbpBooks.JOIN);

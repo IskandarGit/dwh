@@ -23,8 +23,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Checks a row a person sent and returns it ready to be stored: the code is trimmed and, when the book says so,
- * padded with zeros on the left; a code is unique in its book; two rows may not differ by the code alone. Every
- * reason is collected, so the screen shows them all at once.
+ * padded with zeros on the left; a code is unique in its book; a row has a name of its own, or columns that give it
+ * one (the suffix, the type, a link); two rows may not differ by the code alone. Every reason is collected, so the
+ * screen shows them all at once.
  */
 @Component
 public class SbpRefRowValidator {
@@ -79,8 +80,9 @@ public class SbpRefRowValidator {
             }
         }
         // A row may have no name of its own when its other columns give it one: the type, the purpose, the suffix
-        // or the note ("head office" of a bank is named by its type alone).
-        boolean named = !name.isEmpty() || namedByColumns(columns, vals);
+        // or the note ("head office" of a bank is named by its type alone), or a link — the row then goes by the
+        // name of the row the link points at.
+        boolean named = !name.isEmpty() || namedByColumns(columns, vals) || namedByLink(columns, vals);
         if (!named) {
             errors.add(nameAt, SbpRefErrors.field("name", "row_name_required"));
         }
@@ -110,6 +112,20 @@ public class SbpRefRowValidator {
                     }
                     break;
                 }
+            }
+        }
+        return false;
+    }
+
+    /** Whether a shown link of the row is filled: a row without a name of its own is named by it. */
+    private static boolean namedByLink(List<Column> columns, Map<String, Object> vals) {
+        for (Column c : columns) {
+            Object value = vals.get(c.key());
+            if (!c.hidden()
+                    && c.type() == ColType.REF
+                    && value != null
+                    && !String.valueOf(value).isBlank()) {
+                return true;
             }
         }
         return false;

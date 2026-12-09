@@ -208,7 +208,7 @@ export class SbpRefPageComponent {
         this.rowEdit.set(null);
         this.notice.set({
           tone: 'success',
-          text: this.i18n.translate('sbp.rows.saved', { code: row.code, name: row.name }),
+          text: this.i18n.translate('sbp.rows.saved', { code: row.code, name: row.name || row.label }),
         });
         this.afterRowsChanged();
       },
@@ -347,7 +347,7 @@ export class SbpRefPageComponent {
           next: (page) =>
             this.linkOptions.update((options) => ({
               ...options,
-              [String(column.id)]: page.items.map((row) => ({ code: row.code, name: row.name })),
+              [String(column.id)]: page.items.map((row) => ({ code: row.code, name: row.name || row.label })),
             })),
           error: (problem: ProblemDetail) =>
             this.notice.set({ tone: 'danger', text: problemLines(problem).join('; ') }),

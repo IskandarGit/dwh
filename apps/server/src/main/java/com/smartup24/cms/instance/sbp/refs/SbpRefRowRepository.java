@@ -7,9 +7,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -112,18 +110,25 @@ public class SbpRefRowRepository {
                 .list();
     }
 
-    /** Names of the rows with these codes, by code. */
-    public Map<String, String> namesByCode(long refId, Collection<String> codes) {
-        Map<String, String> names = new HashMap<>();
+    /** The rows of the book with these codes. */
+    public List<Row> findByCodes(long refId, Collection<String> codes) {
         if (codes.isEmpty()) {
-            return names;
+            return List.of();
         }
-        jdbc.sql("select code, name from sbp_ref_rows where ref_id = :refId and code in (:codes)")
+        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId and code in (:codes)")
                 .param("refId", refId)
                 .param("codes", codes)
-                .query((rs, n) -> names.put(rs.getString("code"), rs.getString("name")))
+                .query(this::mapRow)
                 .list();
-        return names;
+    }
+
+    /** The largest code of the book among the codes that are whole numbers; empty — the book has none. */
+    public Optional<Long> largestNumberCode(long refId) {
+        return jdbc.sql("select max(cast(code as bigint)) from sbp_ref_rows"
+                        + " where ref_id = :refId and code ~ '^[0-9]{1,18}$'")
+                .param("refId", refId)
+                .query((rs, n) -> Optional.ofNullable((Long) rs.getObject(1, Long.class)))
+                .single();
     }
 
     /** The longest code of the book, if it has rows. */
