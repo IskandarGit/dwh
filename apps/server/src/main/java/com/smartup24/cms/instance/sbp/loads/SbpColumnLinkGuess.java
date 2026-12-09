@@ -138,6 +138,25 @@ public final class SbpColumnLinkGuess {
      * A link nobody chose anything for loads the rows with an empty cell: reports show them in the row "(empty)".
      * A link kept before this choice was there is left to the older guesses.
      */
+    /**
+     * A column that is not loaded any more, or that the file works out itself, is nobody's spare column: a link that
+     * pointed at it has none, and says so, instead of naming a column whose values are never taken.
+     */
+    static void dropLostSpare(List<Col> cols) {
+        for (Col col : cols) {
+            if (!col.link() || col.fb.isEmpty()) {
+                continue;
+            }
+            boolean lost = cols.stream()
+                    .anyMatch(
+                            one -> one.letters.equals(col.fb) && (one.hidden || one.role.equals(SbpColumns.ROLE_CALC)));
+            if (lost) {
+                col.fb = "";
+                col.fbAuto = false;
+            }
+        }
+    }
+
     static void loadEmpty(List<Col> cols) {
         for (Col col : cols) {
             if (col.link() && col.empty == null && !col.legacy) {

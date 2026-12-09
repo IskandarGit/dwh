@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -153,13 +154,14 @@ final class SbpLenta {
         Source source = info.load;
         int cut = source.load().cut() == null ? 0 : source.load().cut();
         Set<Integer> refused = refusedRows(info, data, cut, books);
+        boolean[] kept = keptAsText(columns, info.fallbacks.values());
         for (Row row : data) {
             if ((cut != 0 && row.cut() != cut) || row.total() || refused.contains(row.rowNo())) {
                 continue;
             }
             info.rowCount++;
             @Nullable Cell[] cells = SbpReportBridge.cells(row);
-            FileRow k = fileRow(row.rowNo(), cells, columns, cols.refs(), cols.dates(), info.year, books);
+            FileRow k = fileRow(row.rowNo(), cells, kept, cols.refs(), cols.dates(), info.year, books);
             for (NumCol col : cols.nums()) {
                 Cell cell = cells[col.at()];
                 if (cell == null || !SbpReportBridge.isNum(cell)) {
@@ -249,10 +251,26 @@ final class SbpLenta {
         info.measures.merge(entry.name, 1, Integer::sum);
     }
 
+    /**
+     * The columns whose cells a row keeps as they are written: every column but a number and a date, and a number or
+     * a date too when it is the spare column of a link — its value is looked for in a book as a text, the way the
+     * check of the rows looks for it.
+     */
+    private static boolean[] keptAsText(List<Column> columns, Collection<String> spares) {
+        boolean[] kept = new boolean[columns.size()];
+        for (int at = 0; at < kept.length; at++) {
+            Column column = columns.get(at);
+            String role = column.role();
+            boolean counted = role.equals(SbpColumns.ROLE_NUM) || role.equals(SbpColumns.ROLE_DATE);
+            kept[at] = !counted || spares.contains(column.letters());
+        }
+        return kept;
+    }
+
     private static FileRow fileRow(
             int rowNo,
             @Nullable Cell[] cells,
-            List<Column> columns,
+            boolean[] kept,
             List<RefCol> refCols,
             List<Integer> dateCols,
             int year,
@@ -281,11 +299,10 @@ final class SbpLenta {
             Cell cell = cells[dateCols.get(index)];
             dates[index] = cell == null ? null : SbpPeriods.toPeriod(cell, year);
         }
-        @Nullable String[] raw = new String[columns.size()];
+        @Nullable String[] raw = new String[kept.length];
         for (int at = 0; at < raw.length; at++) {
-            String role = columns.get(at).role();
             Cell cell = cells[at];
-            if (cell != null && !role.equals(SbpColumns.ROLE_NUM) && !role.equals(SbpColumns.ROLE_DATE)) {
+            if (cell != null && kept[at]) {
                 raw[at] = cell.text();
             }
         }

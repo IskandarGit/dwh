@@ -11,6 +11,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Formula;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
+import com.smartup24.cms.instance.sbp.loads.SbpColumnsViews.ColumnEdit;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.FormulaStat;
 import com.smartup24.cms.instance.sbp.loads.SbpLoadSheetReader.Full;
 import com.smartup24.cms.instance.sbp.loads.SbpSheet.Cell;
@@ -292,6 +293,84 @@ class SbpColumnsGuessTest {
                 .as("whatever the program takes for a link in a new file, its empty cells are loaded")
                 .containsOnly(SbpColumns.EMPTY_LOAD);
         assertThat(guessed.stream().filter(Column::link).map(Column::fb)).containsOnly("");
+    }
+
+    @Test
+    @DisplayName(
+            "колонку сделали справочником руками: у неё сразу «Загрузить строку», запасной нет — и после «справочник → текст → справочник» тоже")
+    void columnMadeALinkByAPersonLoadsItsEmptyCells() {
+        Book district = new Book(
+                6, "Район", 4, "", false, List.of(), List.of(new BookRow("0301", "TEST район 1", Map.of())), List.of());
+        Book office = new Book(
+                5,
+                "Офис",
+                2,
+                "",
+                false,
+                List.of(new BookCol("k", "Код района", Kind.CODE, null), new BookCol("d", "Район", Kind.REF, 6L)),
+                List.of(new BookRow("10", "TEST офис", Map.of("k", "0301", "d", "0301"))),
+                List.of());
+        SbpBooks books = new SbpBooks(List.of(office, district));
+        Sheet sheet = sheet(Map.of(), row("Офис", "Район", "Сумма"), row("10", "0301", 1), row(null, "0301", 2));
+        // Kept before the choice of three: the first link is required and has a spare column the program chose.
+        List<Column> kept = SbpColumns.settle(
+                List.of(link(0, "Офис", "ref:5", null), link(1, "Район", "ref:6", null)), sheet, books);
+        assertThat(kept.get(0).fb()).isEqualTo("B");
+
+        List<Column> asText = edited(kept, sheet, books, role("A", SbpColumns.ROLE_TEXT));
+        assertThat(asText.get(0).fb()).as("a text has no spare column").isEmpty();
+        assertThat(asText.get(0).empty()).isNull();
+
+        Column again = edited(asText, sheet, books, role("A", "ref:5")).get(0);
+        assertThat(again.empty())
+                .as("made a link by a person: the row with an empty cell is loaded, as in a new file")
+                .isEqualTo(SbpColumns.EMPTY_LOAD);
+        assertThat(again.req()).isFalse();
+        assertThat(again.fb())
+                .as("no spare column comes back or is chosen by the program")
+                .isEmpty();
+        assertThat(again.loadsEmpty()).isTrue();
+    }
+
+    @Test
+    @DisplayName(
+            "запасная колонка перестала загружаться — у ссылки её больше нет; выбрать запасной незагружаемую колонку нельзя")
+    void columnThatIsNotLoadedIsNobodysSpare() {
+        Book district = new Book(
+                6, "Район", 4, "", false, List.of(), List.of(new BookRow("0301", "TEST район 1", Map.of())), List.of());
+        SbpBooks books = new SbpBooks(List.of(district));
+        Sheet sheet = sheet(Map.of(), row("Район", "Название", "Сумма"), row("0301", "TEST район 1", 1));
+        List<Column> start = SbpColumns.settle(SbpColumns.guess(sheet, books), sheet, books);
+        List<Column> linked = edited(start, sheet, books, role("A", "ref:6"), role("B", SbpColumns.ROLE_TEXT));
+
+        ColumnEdit spare = new ColumnEdit(
+                "A", null, null, null, null, null, "B", null, null, null, null, null, SbpColumns.EMPTY_SPARE, null);
+        List<Column> spared = edited(linked, sheet, books, spare);
+        assertThat(spared.get(0).spare()).isEqualTo("B");
+
+        ColumnEdit hide = new ColumnEdit("B", null, null, Boolean.TRUE, null, null, null, null, null, null, null, null);
+        List<Column> hidden = edited(spared, sheet, books, hide);
+        assertThat(hidden.get(0).fb())
+                .as("the spare column is not loaded any more: the link names none")
+                .isEmpty();
+        assertThat(hidden.get(0).emptyMode()).isEqualTo(SbpColumns.EMPTY_SPARE);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> edited(hidden, sheet, books, spare))
+                .as("a column that is not loaded cannot be chosen as a spare one")
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    private static ColumnEdit role(String letters, String role) {
+        return new ColumnEdit(letters, null, role, null, null, null, null, null, null, null, null, null);
+    }
+
+    /** The columns after the changes of a person, as the page of the columns keeps them. */
+    private static List<Column> edited(List<Column> columns, Sheet sheet, SbpBooks books, ColumnEdit... changes) {
+        List<SbpColumnShapes.Col> cols = SbpColumns.working(columns);
+        for (ColumnEdit change : changes) {
+            SbpColumnEdits.apply(change, cols, books, List.of());
+        }
+        return SbpColumns.settle(cols.stream().map(SbpColumnShapes.Col::column).toList(), sheet, books);
     }
 
     /** A link by code; {@code empty} null — as a column kept before the choice "when a cell is empty" was there. */

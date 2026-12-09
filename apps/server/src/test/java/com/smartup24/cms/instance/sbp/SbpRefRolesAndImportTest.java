@@ -556,6 +556,39 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         return response;
     }
 
+    @Test
+    @DisplayName(
+            "ссылка строки на саму себя названия не даёт: строка без своего названия с такой ссылкой не принимается, а со ссылкой на другую строку — принимается")
+    void linkToItselfNamesNoRow() throws Exception {
+        Session admin = login(adminLogin);
+        String name = "TEST Звено " + suffix;
+        long unit = createRef(admin, name, 4, false, List.of());
+        Map<String, Object> book = new LinkedHashMap<>();
+        book.put("name", name);
+        book.put("descr", "TEST");
+        book.put("codeLen", 4);
+        book.put("codePad", false);
+        book.put("nameLen", 100);
+        book.put("lockVersion", read(sendGet(admin, BASE + "/" + unit), "$.lockVersion"));
+        book.put("columns", List.of(column("Верхнее звено", "ref", unit, null)));
+        var changed = send(admin, put(BASE + "/" + unit), book);
+        assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
+        String up = String.valueOf((Number) read(changed, "$.columns[0].id"));
+        String rows = BASE + "/" + unit + "/rows";
+        var head = send(admin, post(rows), Map.of("code", "1", "name", "TEST верхнее звено"));
+        assertThat(head.getStatus()).as(head.getContentAsString()).isEqualTo(201);
+
+        var itself = send(admin, post(rows), Map.of("code", "2", "name", "", "vals", Map.of(up, "2")));
+        assertThat(itself.getStatus()).as(itself.getContentAsString()).isEqualTo(422);
+        assertThat((List<String>) read(itself, "$.errors[*].messageKey")).contains("error.sbp.row_name_required");
+
+        var other = send(admin, post(rows), Map.of("code", "3", "name", "", "vals", Map.of(up, "1")));
+        assertThat(other.getStatus()).as(other.getContentAsString()).isEqualTo(201);
+        assertThat((String) read(other, "$.label"))
+                .as("the row goes by the name of the row its link points at")
+                .isEqualTo("TEST верхнее звено");
+    }
+
     private long createRef(Session s, String name, int codeLen, boolean codePad, List<Map<String, Object>> columns)
             throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();

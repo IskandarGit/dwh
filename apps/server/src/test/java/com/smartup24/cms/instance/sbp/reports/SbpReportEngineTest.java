@@ -1273,6 +1273,132 @@ class SbpReportEngineTest {
         assertThat(cells(byBank, "B2")).containsExactly(700d);
     }
 
+    @Test
+    @DisplayName(
+            "запасная колонка — число, а у справочника есть другой вид кода: отчёт находит те же строки справочника, что проверка строк, и итог сходится с файлом")
+    void spareColumnCountsInAReportAsInTheCheck() throws Exception {
+        long plots = 9;
+        String oldCode = "91";
+        SbpBooks withPlots = new SbpBooks(List.of(new Book(
+                plots,
+                "Участок (TEST)",
+                10,
+                "",
+                false,
+                List.of(new BookCol(oldCode, "Старый код", Kind.CODE, null)),
+                List.of(
+                        new BookRow("1", "TEST участок один", Map.of(oldCode, "2")),
+                        new BookRow("2", "TEST участок два", Map.of(oldCode, "1"))),
+                List.of())));
+        Path file = folder.resolve("TEST участки с запасной.xlsx");
+        write(file, "Факт", sheet -> {
+            sheet.value(0, 0, "Участок");
+            sheet.value(0, 1, FACT_MEASURE);
+            sheet.value(0, 2, "Номер участка");
+            // The own code, then three rows with an empty cell: two take the number of the spare column, one has none.
+            sheet.value(1, 0, "1");
+            sheet.value(1, 1, 10);
+            sheet.value(1, 2, 2);
+            sheet.value(2, 1, 20);
+            sheet.value(2, 2, 2);
+            sheet.value(3, 1, 30);
+            sheet.value(3, 2, 1);
+            sheet.value(4, 1, 40);
+        });
+        Header header = new Header(0, 0, 0);
+        Read read = SbpReportFixtures.read(
+                file,
+                "Факт",
+                header,
+                Map.of(
+                        "A", Left.link(plots, SbpColumns.BY_CODE, false),
+                        "B", Left.of(SbpColumns.ROLE_NUM),
+                        "C", Left.of(SbpColumns.ROLE_NUM)),
+                withPlots);
+        String dim = String.valueOf(plots);
+        Spec spec = spec(List.of(level(dim)), List.of(), List.of(measure(FACT_MEASURE)), List.of());
+
+        // The spare column is a number, looked for by code.
+        Read byCode = new Read(spared(read.columns(), null, SbpColumns.BY_CODE), read.rows());
+        SbpCheck.Result checked = SbpCheck.check(byCode.columns(), byCode.rows(), 0, null, withPlots);
+        assertThat(checked.refused()).isEmpty();
+        assertThat(checked.spareRows()).isEqualTo(2);
+        Result result = plotsReport(byCode, file, header, spec, withPlots, 31);
+        assertThat(labels(result)).containsExactly("Итого", "TEST участок два", "TEST участок один", "(пусто)");
+        assertThat(cells(result, "1"))
+                .as("its own row and the row with 1 in the spare column")
+                .containsExactly(40d);
+        assertThat(cells(result, "2")).as("the row with 2 in the spare column").containsExactly(20d);
+        assertThat(result.lines().getFirst().cells().getFirst())
+                .as("the total is the sum of the file")
+                .containsExactly(100d);
+
+        // The column is written in the old code and its spare is looked for "by code or by name": the old code goes
+        // first in the check of the rows, and so it does in the report.
+        Read byAny = new Read(spared(read.columns(), oldCode, null), read.rows());
+        assertThat(SbpCheck.check(byAny.columns(), byAny.rows(), 0, null, withPlots)
+                        .refused())
+                .isEmpty();
+        Result kinded = plotsReport(byAny, file, header, spec, withPlots, 32);
+        assertThat(cells(kinded, "1"))
+                .as("\"2\" in the spare column is the old code of the first row")
+                .containsExactly(20d);
+        assertThat(cells(kinded, "2"))
+                .as("\"1\" in the own column and in the spare one is the old code of the second row")
+                .containsExactly(40d);
+    }
+
+    private static Result plotsReport(Read read, Path file, Header header, Spec spec, SbpBooks books, long id) {
+        Loaded load = SbpReportFixtures.load(
+                id,
+                file.getFileName().toString(),
+                "Факт",
+                header,
+                read,
+                Instant.parse("2026-03-01T10:00:00Z"),
+                id,
+                "load",
+                List.of(),
+                books);
+        return new SbpReportBuilder(SbpReportFixtures.snapshot(books, List.of(load)), SbpReportSpec.clean(spec), TEXTS)
+                .build();
+    }
+
+    /** The columns with the link "A" under the choice "take the value from column C", looked for the way given. */
+    private static List<Column> spared(List<Column> columns, @Nullable String kind, @Nullable String fbBy) {
+        List<Column> out = new ArrayList<>(columns);
+        Column c = out.getFirst();
+        out.set(
+                0,
+                new Column(
+                        c.index(),
+                        c.letters(),
+                        c.fileName(),
+                        c.name(),
+                        c.examples(),
+                        c.role(),
+                        c.hidden(),
+                        c.formula(),
+                        c.note(),
+                        c.formulaSheets(),
+                        c.by(),
+                        Boolean.FALSE,
+                        true,
+                        c.unit(),
+                        "C",
+                        false,
+                        true,
+                        c.sibling(),
+                        c.junk(),
+                        kind,
+                        c.measure(),
+                        c.links(),
+                        c.inReports(),
+                        SbpColumns.EMPTY_SPARE,
+                        fbBy));
+        return out;
+    }
+
     /** A plan of two districts kept by one column of the book of districts in the role given. */
     private static Loaded districtPlan(long id, String measure, String role, int north, int south) throws Exception {
         String name = "TEST план округов " + id + ".xlsx";

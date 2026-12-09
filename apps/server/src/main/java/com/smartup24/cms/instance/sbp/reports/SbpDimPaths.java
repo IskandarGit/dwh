@@ -143,11 +143,13 @@ final class SbpDimPaths {
                 Book searched = from == null ? target : from;
                 // The value of the spare column is looked for the way the check of the rows looks for it.
                 Integer columnAt = info.columnAt.get(path.letter());
-                SpareWay way = columnAt == null
-                        ? new SpareWay(By.ANY, null)
-                        : info.columns.get(columnAt).spareWay();
-                // "By anything" has always been looked for here with no kind of code set first.
-                String kind = way.by() == By.ANY ? null : way.kind();
+                Column column = columnAt == null ? null : info.columns.get(columnAt);
+                SpareWay way = column == null ? new SpareWay(By.ANY, null) : column.spareWay();
+                // A column kept before the choice "when a cell is empty" was there has always been looked for here
+                // "by anything" with no kind of code set first: its reports stay as they were. A column under the
+                // choice is looked for exactly as the check of the rows does.
+                boolean keptBefore = column == null || column.empty() == null;
+                String kind = way.by() == By.ANY && keptBefore ? null : way.kind();
                 Hit hit = SbpReportBridge.lookup(owner.books, searched, value, way.by(), kind);
                 if (hit == null) {
                     return Resolved.lost(value);

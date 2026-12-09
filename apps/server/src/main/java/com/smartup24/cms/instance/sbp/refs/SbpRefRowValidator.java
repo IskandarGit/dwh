@@ -82,7 +82,7 @@ public class SbpRefRowValidator {
         // A row may have no name of its own when its other columns give it one: the type, the purpose, the suffix
         // or the note ("head office" of a bank is named by its type alone), or a link — the row then goes by the
         // name of the row the link points at.
-        boolean named = !name.isEmpty() || namedByColumns(columns, vals) || namedByLink(columns, vals);
+        boolean named = !name.isEmpty() || namedByColumns(columns, vals) || namedByLink(ref, code, columns, vals);
         if (!named) {
             errors.add(nameAt, SbpRefErrors.field("name", "row_name_required"));
         }
@@ -118,13 +118,16 @@ public class SbpRefRowValidator {
     }
 
     /** Whether a shown link of the row is filled: a row without a name of its own is named by it. */
-    private static boolean namedByLink(List<Column> columns, Map<String, Object> vals) {
+    private static boolean namedByLink(Ref ref, String code, List<Column> columns, Map<String, Object> vals) {
         for (Column c : columns) {
             Object value = vals.get(c.key());
-            if (!c.hidden()
-                    && c.type() == ColType.REF
-                    && value != null
-                    && !String.valueOf(value).isBlank()) {
+            if (c.hidden() || c.type() != ColType.REF || value == null) {
+                continue;
+            }
+            String text = String.valueOf(value).strip();
+            // A link of a row to itself names nothing: the row would go by its own name, and it has none.
+            boolean itself = c.targetRefId() != null && c.targetRefId() == ref.id() && text.equals(code);
+            if (!text.isEmpty() && !itself) {
                 return true;
             }
         }

@@ -111,7 +111,17 @@ public final class SbpColumnEdits {
             col.sibling = null;
             // Another book has other fields to look a spare value for by.
             col.fbBy = null;
-            if (col.legacy || old == null) {
+            if (old == null) {
+                // A column a person makes a link now is under the choice "when a cell is empty" from the start, as
+                // a link of a new file is: the row with an empty cell is loaded, and no spare column is chosen.
+                col.legacy = false;
+                col.empty = SbpColumns.EMPTY_LOAD;
+                col.req = Boolean.FALSE;
+                col.reqSet = false;
+                col.fb = "";
+                col.fbAuto = false;
+                col.fbSet = false;
+            } else if (col.legacy) {
                 col.req = null;
                 col.reqSet = false;
                 if (col.fbAuto) {
@@ -125,6 +135,9 @@ public final class SbpColumnEdits {
             col.empty = null;
             col.fbBy = null;
             col.legacy = false;
+            col.fb = "";
+            col.fbAuto = false;
+            col.fbSet = false;
         }
         col.role = role;
         // A measure was chosen for a number or a number of a document: another kind of column does not keep it.
@@ -149,6 +162,13 @@ public final class SbpColumnEdits {
             }
         }
         return false;
+    }
+
+    /** A spare column is another column of the file that is loaded and holds what the file itself wrote. */
+    private static boolean spareFits(Col col, String fb, List<Col> cols) {
+        return cols.stream()
+                .anyMatch(one ->
+                        one != col && one.letters.equals(fb) && !one.hidden && !one.role.equals(SbpColumns.ROLE_CALC));
     }
 
     static void applyLink(ColumnEdit change, Col col, List<Col> cols, SbpBooks books) {
@@ -192,8 +212,7 @@ public final class SbpColumnEdits {
             setEmpty(col, empty);
         }
         if (fb != null) {
-            boolean other = fb.isEmpty() || cols.stream().anyMatch(one -> one != col && one.letters.equals(fb));
-            if (!other) {
+            if (!fb.isEmpty() && !spareFits(col, fb, cols)) {
                 throw SbpLoadErrors.columnSettingInvalid(col.letters);
             }
             col.fb = fb;

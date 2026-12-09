@@ -243,6 +243,7 @@ public final class SbpColumns {
      */
     public static List<Column> settle(List<Column> columns, Sheet sheet, SbpBooks books) {
         List<Col> cols = columns.stream().map(Col::new).toList();
+        SbpColumnLinkGuess.dropLostSpare(cols);
         SbpColumnLinkGuess.guessBy(cols, sheet, books);
         SbpColumnLinkGuess.loadEmpty(cols);
         SbpColumnLinkGuess.guessReq(cols, sheet);
