@@ -7,6 +7,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +53,17 @@ public class SbpRefRowRepository {
     /** Every row of the book, in the order they were added. */
     public List<Row> all(long refId) {
         return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId order by id")
+                .param("refId", refId)
+                .query(this::mapRow)
+                .list();
+    }
+
+    /**
+     * Every row of the book, held for the program until its work is stored: a person who saves one of these rows
+     * meanwhile waits and is then told the row has moved on.
+     */
+    public List<Row> allForUpdate(long refId) {
+        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId order by id for update")
                 .param("refId", refId)
                 .query(this::mapRow)
                 .list();
@@ -124,12 +136,13 @@ public class SbpRefRowRepository {
     }
 
     /** The rows of the book that hold one of these codes in a column that points at another book. */
-    public List<Row> findByValues(long refId, String colKey, Collection<String> codes) {
+    public List<Row> findByValuesForUpdate(long refId, String colKey, Collection<String> codes) {
         if (codes.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql("select " + ROW_COLUMNS
-                        + " from sbp_ref_rows where ref_id = :refId and vals ->> :key in (:codes) order by id")
+        return jdbc.sql(
+                        "select " + ROW_COLUMNS
+                                + " from sbp_ref_rows where ref_id = :refId and vals ->> :key in (:codes) order by id for update")
                 .param("refId", refId)
                 .param("key", colKey)
                 .param("codes", codes)
@@ -222,16 +235,27 @@ public class SbpRefRowRepository {
                 .update();
     }
 
-    /** Replaces the values of a row the program worked out anew: the code and the name stay. */
-    public void setVals(long rowId, Map<String, Object> vals, String actor) {
+    /**
+     * Puts the texts the program worked out into the composite columns of a row; every other value of the row,
+     * its code and its name stay as they are.
+     *
+     * @param keys the keys of the composite columns of the book
+     * @param texts the texts by key; a column without an entry holds nothing
+     */
+    public void setComposites(long rowId, Collection<String> keys, Map<String, Object> texts, String actor) {
+        Map<String, Object> cleared = new LinkedHashMap<>();
+        keys.forEach(key -> cleared.put(key, true));
         jdbc.sql("""
                         update sbp_ref_rows
-                        set vals = cast(:vals as jsonb), modified_at = now(), modified_by = :actor,
-                            lock_version = lock_version + 1
+                        set vals = (vals - coalesce(
+                                (select array_agg(k) from jsonb_object_keys(cast(:cleared as jsonb)) as k),
+                                cast(array[] as text[]))) || cast(:texts as jsonb),
+                            modified_at = now(), modified_by = :actor, lock_version = lock_version + 1
                         where id = :id
                         """)
                 .param("id", rowId)
-                .param("vals", json.object(vals))
+                .param("cleared", json.object(cleared))
+                .param("texts", json.object(texts))
                 .param("actor", actor)
                 .update();
     }

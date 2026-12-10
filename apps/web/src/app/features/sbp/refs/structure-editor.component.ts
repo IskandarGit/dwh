@@ -161,8 +161,10 @@ export class SbpStructureEditorComponent {
     this.draft.update(withoutLostParts);
   }
 
+  /** Shows a hidden column again; a composite column comes back without the parts that were hidden meanwhile. */
   protected unhide(index: number): void {
     this.setColumn(index, { hidden: false });
+    this.draft.update(withoutLostParts);
   }
 
   protected text(event: Event): string {

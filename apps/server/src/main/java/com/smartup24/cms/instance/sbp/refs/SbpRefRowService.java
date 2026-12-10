@@ -106,9 +106,9 @@ public class SbpRefRowService {
                 rows.replaceValue(u.refId(), Long.toString(u.colId()), current.code(), data.code(), actor.name());
             }
         }
-        String before = SbpRefComposites.shownName(current, columns);
-        if (!before.equals(SbpRefComposites.shownName(data.name(), data.vals(), columns))) {
-            // The row goes by another name: the composite columns of the rows that read it follow.
+        String before = SbpRefComposites.readName(current.name(), current.vals(), columns);
+        if (!before.equals(SbpRefComposites.readName(data.name(), data.vals(), columns))) {
+            // The row is read by another name: the composite columns of the rows that point at it follow.
             composites.refreshDependents(refId, List.of(data.code()), actor.name());
         }
         refs.touch(refId, actor.name());

@@ -164,13 +164,16 @@ public class SbpRefStructureValidator {
      */
     private static Set<String> partsOffered(List<ColumnDraft> drafts) {
         Set<String> offered = new HashSet<>(List.of(SbpRefComposites.PART_CODE, SbpRefComposites.PART_NAME));
+        // A name two columns of the request share names neither of them.
+        Set<String> twice = new HashSet<>();
         for (ColumnDraft c : drafts) {
             ColType type = c == null ? null : ColType.of(c.type()).orElse(null);
             boolean holdsText = type != null && type != ColType.COMPOSITE && type != ColType.BOOL;
-            if (c != null && !c.hidden() && holdsText && !partKey(c).isEmpty()) {
-                offered.add(partKey(c));
+            if (c != null && !c.hidden() && holdsText && !partKey(c).isEmpty() && !offered.add(partKey(c))) {
+                twice.add(partKey(c));
             }
         }
+        offered.removeAll(twice);
         return offered;
     }
 

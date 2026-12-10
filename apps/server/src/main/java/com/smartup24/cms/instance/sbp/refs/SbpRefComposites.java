@@ -1,11 +1,11 @@
 package com.smartup24.cms.instance.sbp.refs;
 
+import com.smartup24.cms.instance.sbp.loads.SbpBookNames;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Usage;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -14,7 +14,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -32,7 +31,9 @@ import org.springframework.stereotype.Component;
  * program fills it: when a row is saved or a sheet is loaded ({@link #fill}), when the columns of the book change
  * ({@link #refreshBook}) and when a name other rows read is changed ({@link #refreshDependents}).
  *
- * <p>A row without a name of its own goes by its composite column ({@link #shownName}).
+ * <p>A row without a name of its own goes by its composite column ({@link #shownName}). The text is always worked
+ * out of the values people gave, never of the composite columns already kept: the kept text of a row is the same
+ * whatever order the rows were filled in, and rows that read each other in a circle do not grow.
  */
 @Component
 public class SbpRefComposites {
@@ -45,12 +46,10 @@ public class SbpRefComposites {
     private static final String GLUE = " ";
 
     /**
-     * How far a changed name is followed down the chain of books that read it. No real chain is this long: the
-     * limit ends rows that read each other in a circle.
+     * How many times in a row the readers of changed names are filled anew. A row gets another text once at most,
+     * so the rounds end by themselves; the limit only guards against a mistake of the program.
      */
-    private static final int MAX_DEPTH = 8;
-
-    private static final Pattern ISO_DATE = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})");
+    private static final int MAX_ROUNDS = 1000;
 
     private static final Logger log = LoggerFactory.getLogger(SbpRefComposites.class);
 
@@ -75,7 +74,7 @@ public class SbpRefComposites {
             if (c.hidden() || c.type() != ColType.COMPOSITE) {
                 continue;
             }
-            String text = text(vals.get(c.key()));
+            String text = SbpRefCompositeTexts.text(vals.get(c.key()));
             if (!text.isEmpty()) {
                 return text;
             }
@@ -85,6 +84,29 @@ public class SbpRefComposites {
 
     public static String shownName(Row row, List<Column> columns) {
         return shownName(row.name(), row.vals(), columns);
+    }
+
+    /**
+     * The name the rows that point at a row read through their link — the one reports call the row by: its own
+     * name with the suffix, the purpose, the type and the note of its book ("head office" is named by its type
+     * alone), and for a row without a name of its own — its composite column.
+     *
+     * @param vals the values of the row with its composite columns filled in
+     */
+    public static String readName(String name, Map<String, Object> vals, List<Column> columns) {
+        String own = name.strip();
+        String composed = own.isEmpty() ? shownName(own, vals, columns) : "";
+        return SbpBookNames.fullName(own, composed, part -> namePart(columns, vals, part));
+    }
+
+    /** The value of the first shown column whose name fits: of several columns named alike the first one counts. */
+    private static String namePart(List<Column> columns, Map<String, Object> vals, Pattern part) {
+        for (Column c : columns) {
+            if (!c.hidden() && part.matcher(c.name()).find()) {
+                return SbpRefCompositeTexts.text(vals.get(c.key()));
+            }
+        }
+        return "";
     }
 
     /** A reader of the names of rows for one piece of work: what it has read it keeps. */
@@ -100,36 +122,7 @@ public class SbpRefComposites {
      */
     public Map<String, Object> fill(
             Ref ref, List<Column> columns, String code, String name, Map<String, Object> vals, Names names) {
-        Map<String, Column> shown = new HashMap<>();
-        boolean any = false;
-        for (Column c : columns) {
-            if (!c.hidden()) {
-                shown.put(c.key(), c);
-                any |= c.type() == ColType.COMPOSITE;
-            }
-        }
-        if (!any) {
-            return vals;
-        }
-        Map<String, Object> out = new LinkedHashMap<>(vals);
-        for (Column c : columns) {
-            if (c.hidden() || c.type() != ColType.COMPOSITE) {
-                continue;
-            }
-            List<String> texts = new ArrayList<>();
-            for (String part : c.parts()) {
-                String text = partText(ref, shown.get(part), part, code, name, vals, names);
-                if (!text.isEmpty()) {
-                    texts.add(text);
-                }
-            }
-            if (texts.isEmpty()) {
-                out.remove(c.key());
-            } else {
-                out.put(c.key(), String.join(GLUE, texts));
-            }
-        }
-        return out;
+        return names.filled(ref.id(), columns, code, name, vals);
     }
 
     /**
@@ -140,23 +133,25 @@ public class SbpRefComposites {
      */
     public void refreshBook(Ref ref, List<Column> before, String actor) {
         List<Column> columns = refs.columns(ref.id());
-        if (!hasComposite(before) && !hasComposite(columns)) {
+        if (!hasComposite(before)
+                && !hasComposite(columns)
+                && readingColumns(ref.id()).isEmpty()) {
             return;
         }
-        Set<String> renamed = recompute(ref, before, columns, rows.all(ref.id()), actor);
+        Set<String> renamed = recompute(ref, before, columns, rows.allForUpdate(ref.id()), actor);
         refreshDependents(ref.id(), renamed, actor);
     }
 
     /**
-     * The rows of a book got other names: the rows that read them through a link — of this or of another live book
-     * — are filled anew, and so are the rows that read those, down the chain.
+     * The rows of a book are read by other names now: the rows that read them through a link — of this or of
+     * another live book — are filled anew, and so are the rows that read those, down the chain.
      */
     public void refreshDependents(long refId, Collection<String> codes, String actor) {
         Map<Long, Set<String>> changed = new LinkedHashMap<>();
         if (!codes.isEmpty()) {
             changed.put(refId, new LinkedHashSet<>(codes));
         }
-        for (int depth = 0; depth < MAX_DEPTH && !changed.isEmpty(); depth++) {
+        for (int round = 0; round < MAX_ROUNDS && !changed.isEmpty(); round++) {
             Map<Long, Set<String>> next = new LinkedHashMap<>();
             for (Map.Entry<Long, Set<String>> book : changed.entrySet()) {
                 followers(book.getKey(), book.getValue(), actor)
@@ -166,28 +161,22 @@ public class SbpRefComposites {
             changed = next;
         }
         if (!changed.isEmpty()) {
-            log.warn("sbp_ref_composite_chain_cut books={} depth={}", changed.keySet(), MAX_DEPTH);
+            log.error("sbp_ref_composite_rounds_cut books={} rounds={}", changed.keySet(), MAX_ROUNDS);
         }
     }
 
-    /** Fills anew the rows that read these rows of a book; returns the rows that got another name, by book. */
+    /** Fills anew the rows that read these rows of a book; returns the rows read by another name now, by book. */
     private Map<Long, Set<String>> followers(long refId, Set<String> codes, String actor) {
         Map<Long, Set<String>> renamed = new LinkedHashMap<>();
-        Map<Long, List<String>> links = new LinkedHashMap<>();
-        for (Usage u : refs.usedBy(refId)) {
-            links.computeIfAbsent(u.refId(), id -> new ArrayList<>()).add(Long.toString(u.colId()));
-        }
-        for (Map.Entry<Long, List<String>> book : links.entrySet()) {
-            List<Column> columns = refs.columns(book.getKey());
-            List<String> read =
-                    book.getValue().stream().filter(key -> isPart(columns, key)).toList();
-            Ref ref = read.isEmpty() ? null : refs.find(book.getKey()).orElse(null);
+        for (Map.Entry<Long, List<String>> book : readingColumns(refId).entrySet()) {
+            Ref ref = refs.find(book.getKey()).orElse(null);
             if (ref == null) {
                 continue;
             }
+            List<Column> columns = refs.columns(ref.id());
             Map<Long, Row> readers = new LinkedHashMap<>();
-            for (String key : read) {
-                rows.findByValues(ref.id(), key, codes).forEach(row -> readers.put(row.id(), row));
+            for (String key : book.getValue()) {
+                rows.findByValuesForUpdate(ref.id(), key, codes).forEach(row -> readers.put(row.id(), row));
             }
             Set<String> names = recompute(ref, columns, columns, readers.values(), actor);
             if (!names.isEmpty()) {
@@ -197,19 +186,41 @@ public class SbpRefComposites {
         return renamed;
     }
 
-    /** Stores the rows whose composite columns give another text now; returns the codes of the renamed ones. */
+    /** The links to a book that composite columns are built of: the keys of the columns, by the book they stand in. */
+    private Map<Long, List<String>> readingColumns(long refId) {
+        Map<Long, List<String>> links = new LinkedHashMap<>();
+        Map<Long, List<Column>> columns = new HashMap<>();
+        for (Usage u : refs.usedBy(refId)) {
+            String key = Long.toString(u.colId());
+            if (isPart(columns.computeIfAbsent(u.refId(), refs::columns), key)) {
+                links.computeIfAbsent(u.refId(), id -> new ArrayList<>()).add(key);
+            }
+        }
+        return links;
+    }
+
+    /**
+     * Stores the rows whose composite columns give another text now — these columns alone, so what a person put
+     * into the row meanwhile stays; returns the codes of the rows that are read by another name.
+     */
     private Set<String> recompute(
             Ref ref, List<Column> before, List<Column> columns, Collection<Row> items, String actor) {
         Names names = names();
+        List<String> keys = columns.stream()
+                .filter(c -> !c.hidden() && c.type() == ColType.COMPOSITE)
+                .map(Column::key)
+                .toList();
         Set<String> renamed = new LinkedHashSet<>();
         boolean stored = false;
         for (Row row : items) {
-            Map<String, Object> vals = fill(ref, columns, row.code(), row.name(), row.vals(), names);
+            Map<String, Object> vals = names.filled(ref.id(), columns, row.code(), row.name(), row.vals());
             if (!vals.equals(row.vals())) {
-                rows.setVals(row.id(), vals, actor);
+                Map<String, Object> texts = new LinkedHashMap<>();
+                keys.stream().filter(vals::containsKey).forEach(key -> texts.put(key, vals.get(key)));
+                rows.setComposites(row.id(), keys, texts, actor);
                 stored = true;
             }
-            if (!shownName(row, before).equals(shownName(row.name(), vals, columns))) {
+            if (!readName(row.name(), row.vals(), before).equals(readName(row.name(), vals, columns))) {
                 renamed.add(row.code());
             }
         }
@@ -230,96 +241,146 @@ public class SbpRefComposites {
                         && c.parts().contains(key));
     }
 
-    /** The text a part gives; a part that is no shown column of the book any more gives nothing. */
-    private static String partText(
-            Ref ref,
-            @Nullable Column column,
-            String part,
-            String code,
-            String name,
-            Map<String, Object> vals,
-            Names names) {
-        if (part.equals(PART_CODE)) {
-            return code;
-        }
-        if (part.equals(PART_NAME)) {
-            return name.strip();
-        }
-        String value = column == null ? "" : text(vals.get(column.key()));
-        if (column == null || value.isEmpty()) {
-            return "";
-        }
-        return switch (column.type()) {
-            case REF -> linkText(ref, column, value, code, name, names);
-            case DATE -> dayText(value);
-            case NUMBER -> numberText(value);
-            case BOOL, COMPOSITE -> "";
-            case TEXT, CHOICE, CODE -> value;
-        };
-    }
-
-    /** The name of the row a link points at; a row that points at itself gives its own name. */
-    private static String linkText(Ref ref, Column column, String value, String code, String name, Names names) {
-        Long target = column.targetRefId();
-        if (target == null) {
-            return "";
-        }
-        return target == ref.id() && value.equals(code) ? name.strip() : names.of(target, value);
-    }
-
-    private static String dayText(String value) {
-        Matcher day = ISO_DATE.matcher(value);
-        return day.matches() ? day.group(3) + "." + day.group(2) + "." + day.group(1) : value;
-    }
-
-    /** A number as a person reads it: no exponent and no zeros after the last digit — however it was stored. */
-    private static String numberText(String value) {
-        try {
-            return new BigDecimal(value).stripTrailingZeros().toPlainString();
-        } catch (NumberFormatException notANumber) {
-            // A value that is not a number is shown as it is stored.
-            return value;
-        }
-    }
-
-    private static String text(@Nullable Object value) {
-        return value == null ? "" : String.valueOf(value).strip();
-    }
-
-    /** The names of rows by book and code, read once each. */
+    /**
+     * The reader of the names behind links for one piece of work. A name is worked out of the row it belongs to —
+     * of its own name and the values people gave it — so a row met again on the way to itself gives its own name
+     * only and the circle ends there.
+     */
     public final class Names {
 
         private final Map<Long, List<Column>> columns = new HashMap<>();
-        private final Map<Long, Map<String, String>> known = new HashMap<>();
+        private final Map<String, Row> found = new HashMap<>();
+        // The names worked out with no circle met: such a name is the same whoever asks for it.
+        private final Map<String, String> read = new HashMap<>();
+        // The rows whose texts are being worked out now, with their own names.
+        private final Map<String, String> path = new LinkedHashMap<>();
+        private int circles;
 
         private Names() {}
 
-        /** The name the row with this code goes by; an empty text — the book has no such row, or it has no name. */
-        public String of(long refId, String code) {
-            return of(refId, List.of(code)).getOrDefault(code, "");
-        }
-
-        /** The names of the rows with these codes, by code; a code the book has no row for has no entry. */
+        /** The names the rows with these codes go by, by code; a code the book has no row for has no entry. */
         public Map<String, String> of(long refId, Collection<String> codes) {
-            Map<String, String> names = known.computeIfAbsent(refId, id -> new HashMap<>());
-            List<String> unread = codes.stream()
-                    .filter(code -> !names.containsKey(code))
-                    .distinct()
-                    .toList();
-            if (!unread.isEmpty()) {
-                List<Column> own = columns.computeIfAbsent(refId, refs::columns);
-                for (Row row : rows.findByCodes(refId, unread)) {
-                    names.put(row.code(), shownName(row, own));
-                }
-            }
             Map<String, String> out = new HashMap<>();
-            for (String code : codes) {
-                String name = names.get(code);
-                if (name != null) {
-                    out.put(code, name);
+            if (!codes.isEmpty()) {
+                List<Column> own = columnsOf(refId);
+                for (Row row : rows.findByCodes(refId, new LinkedHashSet<>(codes))) {
+                    out.put(row.code(), shownName(row, own));
                 }
             }
             return out;
+        }
+
+        /** The values of a row with its shown composite columns worked out anew. */
+        Map<String, Object> filled(long refId, List<Column> own, String code, String name, Map<String, Object> vals) {
+            if (!hasComposite(own)) {
+                return vals;
+            }
+            Map<String, Object> out = new LinkedHashMap<>(vals);
+            for (Column c : own) {
+                if (c.hidden() || c.type() != ColType.COMPOSITE) {
+                    continue;
+                }
+                String text = compose(refId, own, c, code, name, vals);
+                if (text.isEmpty()) {
+                    out.remove(c.key());
+                } else {
+                    out.put(c.key(), text);
+                }
+            }
+            return out;
+        }
+
+        private String compose(
+                long refId, List<Column> own, Column composite, String code, String name, Map<String, Object> vals) {
+            String key = key(refId, code);
+            boolean entered = !path.containsKey(key);
+            if (entered) {
+                path.put(key, name.strip());
+            }
+            try {
+                List<String> texts = new ArrayList<>();
+                for (String part : composite.parts()) {
+                    String text = partText(own, part, code, name, vals);
+                    if (!text.isEmpty()) {
+                        texts.add(text);
+                    }
+                }
+                return String.join(GLUE, texts);
+            } finally {
+                if (entered) {
+                    path.remove(key);
+                }
+            }
+        }
+
+        /** The text a part gives; a part that is no shown column of the book any more gives nothing. */
+        private String partText(List<Column> own, String part, String code, String name, Map<String, Object> vals) {
+            if (part.equals(PART_CODE)) {
+                return code;
+            }
+            if (part.equals(PART_NAME)) {
+                return name.strip();
+            }
+            Column column = own.stream()
+                    .filter(c -> !c.hidden() && c.key().equals(part))
+                    .findFirst()
+                    .orElse(null);
+            String value = column == null ? "" : SbpRefCompositeTexts.text(vals.get(column.key()));
+            if (column == null || value.isEmpty()) {
+                return "";
+            }
+            if (column.type() != ColType.REF) {
+                return SbpRefCompositeTexts.plain(column.type(), value);
+            }
+            return column.targetRefId() == null ? "" : linkName(column.targetRefId(), value);
+        }
+
+        /** The name of the row a link points at, as reports call it ({@link SbpRefComposites#readName}). */
+        private String linkName(long refId, String code) {
+            String key = key(refId, code);
+            String onTheWay = path.get(key);
+            if (onTheWay != null) {
+                circles++;
+                return onTheWay;
+            }
+            String known = read.get(key);
+            if (known != null) {
+                return known;
+            }
+            Row row = row(refId, code);
+            if (row == null) {
+                return "";
+            }
+            int met = circles;
+            List<Column> own = columnsOf(refId);
+            // A row without a name of its own is read by its composite column: worked out here, not taken as kept.
+            Map<String, Object> vals =
+                    row.name().isBlank() ? filled(refId, own, row.code(), row.name(), row.vals()) : row.vals();
+            String name = readName(row.name(), vals, own);
+            if (met == circles) {
+                read.put(key, name);
+            }
+            return name;
+        }
+
+        private @Nullable Row row(long refId, String code) {
+            String key = key(refId, code);
+            Row row = found.get(key);
+            if (row == null) {
+                row = rows.findByCode(refId, code).orElse(null);
+                if (row != null) {
+                    found.put(key, row);
+                }
+            }
+            return row;
+        }
+
+        private List<Column> columnsOf(long refId) {
+            return columns.computeIfAbsent(refId, refs::columns);
+        }
+
+        private static String key(long refId, String code) {
+            return refId + ":" + code;
         }
     }
 }

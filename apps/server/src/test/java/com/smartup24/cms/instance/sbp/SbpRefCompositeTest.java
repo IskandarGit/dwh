@@ -238,8 +238,8 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
                 send(admin, put(BASE + "/" + region + "/rows/" + regionRowId), row("1703", "TEST Водий", andijan));
         assertThat(ownName.getStatus()).as(ownName.getContentAsString()).isEqualTo(200);
         assertThat(stored(district, "1703202", districtFull))
-                .as("a row that got a name of its own goes by it")
-                .isEqualTo("TEST Асака шаҳар тумани TEST Водий");
+                .as("a row that got a name of its own is read by it — with its suffix, as reports call the row")
+                .isEqualTo("TEST Асака шаҳар тумани TEST Водий вилояти");
 
         var recoded = send(admin, put(BASE + "/" + place + "/rows/" + andijanId), row("010", "TEST Андижан", Map.of()));
         assertThat(recoded.getStatus()).as(recoded.getContentAsString()).isEqualTo(200);
@@ -290,8 +290,8 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
         inAndijan.put(colId(districtCard, 1), "1703");
         send(admin, post(BASE + "/" + district + "/rows"), row("1703202", "", inAndijan));
         assertThat(stored(district, "1703202", districtFull))
-                .as("the region has no name yet: a suffix alone is none")
-                .isEqualTo("тумани");
+                .as("the region has no composite column yet: it is read by its suffix alone, as reports call it")
+                .isEqualTo("Вилояти тумани");
 
         List<Map<String, Object>> columns = new ArrayList<>();
         columns.add(saved(card, 0));
@@ -338,8 +338,8 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
                 .as("the values of a hidden column stay in the rows")
                 .isEqualTo("1703 вилояти");
         assertThat(stored(district, "1703202", districtFull))
-                .as("a hidden composite column names no row")
-                .isEqualTo("тумани");
+                .as("a hidden composite column names no row: the region is read by its suffix again")
+                .isEqualTo("Вилояти тумани");
 
         var back = send(admin, put(BASE + "/" + region), book(regionName, lockVersion(admin, region), columns));
         assertThat(back.getStatus()).as(back.getContentAsString()).isEqualTo(200);
@@ -373,6 +373,14 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
                 admin,
                 name,
                 List.of(keyed(composite("Сама", null, List.of("new-1", "code")), "new-1")),
+                "error.sbp.col_part_invalid");
+        assertColumnRefused(
+                admin,
+                name,
+                List.of(
+                        keyed(column("Первый", "text", null, null), "new-1"),
+                        keyed(column("Второй", "text", null, null), "new-1"),
+                        composite("Полное", null, List.of("new-1"))),
                 "error.sbp.col_part_invalid");
 
         Map<String, Object> built = composite("Полное", null, List.of("code", "new-1", "new-2", "name"));
@@ -444,6 +452,163 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
         assertThat((String) read(headItself, "$.vals['" + colId(changed, 1) + "']"))
                 .as("a row that points at itself reads its own name")
                 .isEqualTo("TEST верхнее звено");
+    }
+
+    @Test
+    @DisplayName(
+            "строки без названий, которые читают друг друга по кругу, не растут; длинная цепочка строк получает новое название вся")
+    void rowsThatReadEachOtherDoNotGrow() throws Exception {
+        Session admin = login(adminLogin);
+        String name = "TEST Круг " + suffix;
+        long unit = createRef(admin, name, 4, false, List.of());
+        List<Map<String, Object>> columns = List.of(
+                keyed(column("Суффикс", "text", null, null), "new-1"),
+                keyed(column("Верхний", "ref", unit, null), "new-2"),
+                composite("Полное", null, List.of("new-2", "new-1")));
+        var changed = send(admin, put(BASE + "/" + unit), book(name, lockVersion(admin, unit), columns));
+        assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
+        String tail = colId(changed, 0);
+        String up = colId(changed, 1);
+        String full = colId(changed, 2);
+        String rows = BASE + "/" + unit + "/rows";
+        assertThat(send(admin, post(rows), row("1", "", Map.of(tail, "sy"))).getStatus())
+                .isEqualTo(201);
+        assertThat(send(admin, post(rows), row("2", "", Map.of(tail, "sx", up, "1")))
+                        .getStatus())
+                .isEqualTo(201);
+        assertThat(stored(unit, "2", full)).isEqualTo("sy sx");
+
+        var circle = send(admin, put(rows + "/" + rowId(unit, "1")), row("1", "", Map.of(tail, "sy", up, "2")));
+        assertThat(circle.getStatus()).as(circle.getContentAsString()).isEqualTo(200);
+        assertThat(stored(unit, "1", full))
+                .as("the row met again on the way to itself gives nothing: the text is built of what people typed")
+                .isEqualTo("sx sy");
+        assertThat(stored(unit, "2", full)).isEqualTo("sy sx");
+        for (String next : List.of("sx2", "sx3")) {
+            var edited = send(admin, put(rows + "/" + rowId(unit, "2")), row("2", "", Map.of(tail, next, up, "1")));
+            assertThat(edited.getStatus()).as(edited.getContentAsString()).isEqualTo(200);
+            assertThat(stored(unit, "2", full))
+                    .as("another edit inside the circle adds nothing to the text")
+                    .isEqualTo("sy " + next);
+            assertThat(stored(unit, "1", full)).isEqualTo(next + " sy");
+        }
+
+        // A chain of twelve rows, each one read by the next.
+        assertThat(send(admin, post(rows), row("100", "TEST R", Map.of())).getStatus())
+                .isEqualTo(201);
+        for (int i = 101; i <= 111; i++) {
+            Map<String, Object> vals = Map.of(tail, "s" + i, up, Integer.toString(i - 1));
+            assertThat(send(admin, post(rows), row(Integer.toString(i), "", vals))
+                            .getStatus())
+                    .isEqualTo(201);
+        }
+        String chain = "s101 s102 s103 s104 s105 s106 s107 s108 s109 s110 s111";
+        assertThat(stored(unit, "111", full)).isEqualTo("TEST R " + chain);
+        var renamed = send(admin, put(rows + "/" + rowId(unit, "100")), row("100", "TEST Q", Map.of()));
+        assertThat(renamed.getStatus()).as(renamed.getContentAsString()).isEqualTo(200);
+        assertThat(stored(unit, "111", full))
+                .as("the last row of the chain follows the first one, however long the chain")
+                .isEqualTo("TEST Q " + chain);
+    }
+
+    @Test
+    @DisplayName(
+            "ссылка читает название строки таким, каким его дают отчёты: строка, названная по типу, даёт свой тип; правка типа меняет текст у читающих строк")
+    void linkReadsTheNameReportsCallTheRowBy() throws Exception {
+        Session admin = login(adminLogin);
+        long office = createRef(admin, "TEST Офис " + suffix, 4, false, List.of(column("Тип", "text", null, null)));
+        String type = colId(sendGet(admin, BASE + "/" + office), 0);
+        String offices = BASE + "/" + office + "/rows";
+        assertThat(send(admin, post(offices), row("10", "", Map.of(type, "Головной офис")))
+                        .getStatus())
+                .isEqualTo(201);
+        assertThat(send(admin, post(offices), row("20", "TEST Филиал", Map.of(type, "филиал")))
+                        .getStatus())
+                .isEqualTo(201);
+        long account = createRef(
+                admin,
+                "TEST Счёт " + suffix,
+                4,
+                false,
+                List.of(
+                        keyed(column("Офис", "ref", office, null), "new-1"),
+                        composite("Полное", null, List.of("code", "new-1"))));
+        var card = sendGet(admin, BASE + "/" + account);
+        String link = colId(card, 0);
+        String full = colId(card, 1);
+        String accounts = BASE + "/" + account + "/rows";
+        var head = send(admin, post(accounts), row("1", "TEST счёт головного офиса", Map.of(link, "10")));
+        assertThat(head.getStatus()).as(head.getContentAsString()).isEqualTo(201);
+        assertThat((String) read(head, "$.vals['" + full + "']"))
+                .as("a row without a name of its own is named by its type, as in reports")
+                .isEqualTo("1 Головной офис");
+        var branch = send(admin, post(accounts), row("2", "TEST счёт филиала", Map.of(link, "20")));
+        assertThat((String) read(branch, "$.vals['" + full + "']")).isEqualTo("2 TEST Филиал филиал");
+
+        var retyped =
+                send(admin, put(offices + "/" + rowId(office, "10")), row("10", "", Map.of(type, "Главный офис")));
+        assertThat(retyped.getStatus()).as(retyped.getContentAsString()).isEqualTo(200);
+        assertThat(stored(account, "1", full))
+                .as("the type changed — the row is read by another name, its readers follow")
+                .isEqualTo("1 Главный офис");
+        assertThat(stored(account, "2", full)).isEqualTo("2 TEST Филиал филиал");
+    }
+
+    @Test
+    @DisplayName(
+            "пересчёт программой меняет только составные колонки: число строки остаётся как ввели, а его текст одинаков при сохранении и при пересчёте; в листе без названий одинаковые строки не принимаются")
+    void refillTouchesTheCompositeColumnsOnly() throws Exception {
+        Session admin = login(adminLogin);
+        String name = "TEST Груз " + suffix;
+        long goods = createRef(
+                admin,
+                name,
+                4,
+                false,
+                List.of(
+                        keyed(column("Вес", "number", null, null), "new-1"),
+                        composite("Полное", null, List.of("new-1"))));
+        var card = sendGet(admin, BASE + "/" + goods);
+        String weight = colId(card, 0);
+        String full = colId(card, 1);
+        var row = send(
+                admin,
+                post(BASE + "/" + goods + "/rows"),
+                row("A1", "TEST щебень", Map.of(weight, "12345678901234.567")));
+        assertThat(row.getStatus()).as(row.getContentAsString()).isEqualTo(201);
+        String text = read(row, "$.vals['" + full + "']");
+        Map<String, Object> wider = composite("Полное", Long.valueOf(full), List.of(weight, "code"));
+        var changed = send(
+                admin, put(BASE + "/" + goods), book(name, lockVersion(admin, goods), List.of(saved(card, 0), wider)));
+        assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
+        assertThat(stored(goods, "A1", full))
+                .as("the number reads the same when the row is saved and when the program fills it anew")
+                .isEqualTo(text + " A1");
+        assertThat(stored(goods, "A1", weight))
+                .as("the number a person typed is not rewritten by the program")
+                .isEqualTo("12345678901234.567");
+
+        long place = places(admin);
+        long district = createRef(
+                admin,
+                "TEST Туман " + suffix,
+                7,
+                false,
+                List.of(
+                        keyed(column("Суффикс", "text", null, null), "new-1"),
+                        keyed(column("Топоним (код)", "ref", place, null), "new-2"),
+                        composite("Полное название", null, List.of("new-2", "new-1"))));
+        var districtCard = sendGet(admin, BASE + "/" + district);
+        byte[] file = workbook(
+                List.of("Суффикс", "Топоним (код)"),
+                List.of(List.of("тумани", "001"), List.of("тумани", "001"), List.of("шаҳри", "001")));
+        Map<String, String> mapping = Map.of("columns", colId(districtCard, 0) + ":0," + colId(districtCard, 1) + ":1");
+        var loaded = upload(admin, BASE + "/" + district + "/import", file, mapping);
+        assertThat(loaded.getStatus()).as(loaded.getContentAsString()).isEqualTo(201);
+        assertThat((Integer) read(loaded, "$.added")).isEqualTo(2);
+        assertThat((List<String>) read(loaded, "$.refused[*].reasons[0].messageKey"))
+                .as("the second row of the sheet differs from the first by the code alone")
+                .containsExactly("error.sbp.row_twin");
     }
 
     // --- what the tests of the composite columns share

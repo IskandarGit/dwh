@@ -7,6 +7,7 @@ import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Keys;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -42,13 +43,23 @@ public final class SbpBookNames {
      */
     static String fullName(Book book, BookRow row) {
         String name = SbpText.trim(row.name());
-        String composed = name.isEmpty() ? composed(book, row) : "";
-        if (!composed.isEmpty()) {
-            return composed;
+        return fullName(name, name.isEmpty() ? composed(book, row) : "", part -> SbpBooks.value(book, row, part));
+    }
+
+    /**
+     * The same name for whoever holds the row in another shape.
+     *
+     * @param composed the composite column of a row without a name of its own, or an empty text
+     * @param value the value the row holds in the first column of its book whose name fits
+     */
+    public static String fullName(String own, String composed, Function<Pattern, String> value) {
+        String name = SbpText.trim(own);
+        if (name.isEmpty() && !SbpText.trim(composed).isEmpty()) {
+            return SbpText.trim(composed);
         }
-        String suffix = SbpBooks.value(book, row, SbpBooks.SUFFIX);
+        String suffix = SbpText.trim(value.apply(SbpBooks.SUFFIX));
         if (!suffix.isEmpty()) {
-            String join = SbpBooks.value(book, row, SbpBooks.JOIN);
+            String join = SbpText.trim(value.apply(SbpBooks.JOIN));
             if (name.isEmpty()) {
                 name = suffix;
             } else if (join.equals(SbpBooks.JOIN_TIGHT)) {
@@ -60,12 +71,12 @@ public final class SbpBookNames {
             }
         }
         for (Pattern part : List.of(SbpBooks.PURPOSE, SbpBooks.TYPE)) {
-            String value = SbpBooks.value(book, row, part);
-            if (!value.isEmpty()) {
-                name = name.isEmpty() ? value : name + " " + value;
+            String text = SbpText.trim(value.apply(part));
+            if (!text.isEmpty()) {
+                name = name.isEmpty() ? text : name + " " + text;
             }
         }
-        String note = SbpBooks.value(book, row, SbpBooks.NOTE);
+        String note = SbpText.trim(value.apply(SbpBooks.NOTE));
         if (!note.isEmpty()) {
             name = name.isEmpty() ? note : name + " (" + note + ")";
         }

@@ -64,7 +64,6 @@ public class SbpRefImportService {
     private final SbpRefRepository refs;
     private final SbpRefRowRepository rows;
     private final SbpRefRowValidator validator;
-    private final SbpRefComposites composites;
     private final SbpRefSheetReader reader;
     private final AuditActorContext actors;
 
@@ -73,14 +72,12 @@ public class SbpRefImportService {
             SbpRefRepository refs,
             SbpRefRowRepository rows,
             SbpRefRowValidator validator,
-            SbpRefComposites composites,
             SbpRefSheetReader reader,
             AuditActorContext actors) {
         this.books = books;
         this.refs = refs;
         this.rows = rows;
         this.validator = validator;
-        this.composites = composites;
         this.reader = reader;
         this.actors = actors;
     }
@@ -156,12 +153,12 @@ public class SbpRefImportService {
         int added = 0;
         int refusedCount = 0;
         List<Refused> refused = new ArrayList<>();
-        SbpRefComposites.Names names = composites.names();
+        SbpRefRowValidator.Batch batch = validator.batch();
         for (SheetRow row : sheet.rows()) {
             try {
                 String code =
                         mapping.codeColumn() == null ? Long.toString(nextCode) : text(row.cell(mapping.codeColumn()));
-                RowData data = validator.check(ref, columns, draft(row, code, mapping, columns, sources), null, names);
+                RowData data = validator.check(ref, columns, draft(row, code, mapping, columns, sources), null, batch);
                 rows.insert(refId, data, actor.name());
                 added++;
                 nextCode++;

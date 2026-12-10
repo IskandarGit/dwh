@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,16 +57,20 @@ public class SbpRefRowValidator {
      * @param current the row being changed, or null for a new one
      */
     public RowData check(Ref ref, List<Column> columns, RowDraft draft, @Nullable Row current) {
-        return check(ref, columns, draft, current, composites.names());
+        return check(ref, columns, draft, current, new Batch(false));
+    }
+
+    /** What the rows of one sheet share while they are checked one after another. */
+    public Batch batch() {
+        return new Batch(true);
     }
 
     /**
-     * The same for one row of many: the names the composite columns read are read once for all of them.
+     * The same for one row of many: what the rows share is read once for all of them.
      *
-     * @param names the reader of names the rows of one load share
+     * @param batch what the rows of one sheet share; every row that passes is stored by the caller
      */
-    public RowData check(
-            Ref ref, List<Column> columns, RowDraft draft, @Nullable Row current, SbpRefComposites.Names names) {
+    public RowData check(Ref ref, List<Column> columns, RowDraft draft, @Nullable Row current, Batch batch) {
         List<FieldErrorItem> errors = new ArrayList<>();
         long rowId = current == null ? -1 : current.id();
         String code = normalizeCode(ref, draft.code());
@@ -93,7 +98,7 @@ public class SbpRefRowValidator {
                 typed.put(c.key(), value);
             }
         }
-        Map<String, Object> vals = composites.fill(ref, columns, code, name, typed, names);
+        Map<String, Object> vals = composites.fill(ref, columns, code, name, typed, batch.names);
         // A row may have no name of its own when its other columns give it one: the type, the purpose, the suffix
         // or the note ("head office" of a bank is named by its type alone), or a composite column — the row then
         // goes by the text the program built.
@@ -104,11 +109,14 @@ public class SbpRefRowValidator {
             errors.add(nameAt, SbpRefErrors.field("name", "row_name_required"));
         }
         if (errors.isEmpty()) {
-            findTwin(ref, columns, name, vals, rowId)
-                    .ifPresent(twin -> errors.add(SbpRefErrors.field("name", "row_twin", Map.of("code", twin.code()))));
+            findTwin(ref, columns, name, vals, rowId, batch)
+                    .ifPresent(twin -> errors.add(SbpRefErrors.field("name", "row_twin", Map.of("code", twin))));
         }
         if (!errors.isEmpty()) {
             throw SbpRefErrors.rowInvalid(errors);
+        }
+        if (batch.sheet && name.isEmpty()) {
+            batch.nameless(ref, columns).putIfAbsent(valuesKey(columns, vals), code);
         }
         return new RowData(code, name, vals);
     }
@@ -257,21 +265,63 @@ public class SbpRefRowValidator {
         return text;
     }
 
-    /** A row with the same name and the same values in every visible column: it would differ by the code alone. */
-    private Optional<Row> findTwin(Ref ref, List<Column> columns, String name, Map<String, Object> vals, long rowId) {
+    /**
+     * The code of a row with the same name and the same values in every visible column: the new row would differ
+     * by the code alone. Among the rows of a sheet without names the twin is looked up in what the sheet has read
+     * once, not asked of the database row after row.
+     */
+    private Optional<String> findTwin(
+            Ref ref, List<Column> columns, String name, Map<String, Object> vals, long rowId, Batch batch) {
+        String key = valuesKey(columns, vals);
+        if (batch.sheet && name.isEmpty()) {
+            return Optional.ofNullable(batch.nameless(ref, columns).get(key));
+        }
         return rows.findByName(ref.id(), name, rowId).stream()
-                .filter(other -> columns.stream()
-                        .filter(c -> !c.hidden())
-                        .allMatch(c -> sameValue(c, other.vals().get(c.key()), vals.get(c.key()))))
+                .filter(other -> valuesKey(columns, other.vals()).equals(key))
+                .map(Row::code)
                 .findFirst();
     }
 
-    private static boolean sameValue(Column c, @Nullable Object a, @Nullable Object b) {
-        if (c.type() == ColType.NUMBER && a != null && b != null) {
-            return new BigDecimal(String.valueOf(a)).compareTo(new BigDecimal(String.valueOf(b))) == 0;
+    /** The values of the visible columns as one text: two rows are twins when their texts are the same. */
+    private static String valuesKey(List<Column> columns, Map<String, Object> vals) {
+        StringBuilder key = new StringBuilder();
+        for (Column c : columns) {
+            if (c.hidden()) {
+                continue;
+            }
+            Object value = vals.get(c.key());
+            String text = value == null ? "" : String.valueOf(value).trim();
+            if (c.type() == ColType.NUMBER && value != null) {
+                text = new BigDecimal(text).stripTrailingZeros().toPlainString();
+            }
+            // The values are kept apart by a sign no stored text can hold.
+            key.append(text).append((char) 0);
         }
-        String left = a == null ? "" : String.valueOf(a).trim();
-        String right = b == null ? "" : String.valueOf(b).trim();
-        return left.equals(right);
+        return key.toString();
+    }
+
+    /** What the rows of one piece of work share: the reader of names and, for a sheet, its rows without names. */
+    public final class Batch {
+
+        private final SbpRefComposites.Names names = composites.names();
+        private final boolean sheet;
+        private @Nullable Map<String, String> nameless;
+
+        private Batch(boolean sheet) {
+            this.sheet = sheet;
+        }
+
+        /** The codes of the rows of the book without names, by the text of their values: read once, then kept in step. */
+        private Map<String, String> nameless(Ref ref, List<Column> columns) {
+            Map<String, String> known = nameless;
+            if (known == null) {
+                known = new HashMap<>();
+                for (Row row : rows.findByName(ref.id(), "", -1)) {
+                    known.putIfAbsent(valuesKey(columns, row.vals()), row.code());
+                }
+                nameless = known;
+            }
+            return known;
+        }
     }
 }

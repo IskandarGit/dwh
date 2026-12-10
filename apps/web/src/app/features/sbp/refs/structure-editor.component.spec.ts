@@ -118,6 +118,25 @@ describe('SbpStructureEditorComponent', () => {
     expect(fixture.componentInstance.draft().columns[1].parts).toEqual(['name']);
   });
 
+  it('returns a hidden composite column without the parts that were hidden meanwhile', () => {
+    const suffix = { ...newColumnDraft(), id: 6, key: '6', name: 'Суффикс', hidden: true };
+    const built = {
+      ...newColumnDraft(),
+      id: 8,
+      key: '8',
+      name: 'Полное',
+      type: 'composite' as const,
+      parts: ['6', 'name'],
+      hidden: true,
+    };
+    const fixture = render({ ...emptyStructureDraft(), columns: [suffix, built] });
+
+    allByTestId(fixture, 'sbp-struct-col-unhide')[1].click();
+    fixture.detectChanges();
+    const column = fixture.componentInstance.draft().columns[1];
+    expect([column.hidden, column.parts]).toEqual([false, ['name']]);
+  });
+
   it('shows the columns without the actions to a person who may not change the book', () => {
     const fixture = render(
       { ...emptyStructureDraft(), columns: [{ ...newColumnDraft(), id: 4, name: 'Область' }] },
