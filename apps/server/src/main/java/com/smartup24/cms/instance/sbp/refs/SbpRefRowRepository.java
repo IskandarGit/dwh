@@ -58,17 +58,6 @@ public class SbpRefRowRepository {
                 .list();
     }
 
-    /**
-     * Every row of the book, held for the program until its work is stored: a person who saves one of these rows
-     * meanwhile waits and is then told the row has moved on.
-     */
-    public List<Row> allForUpdate(long refId) {
-        return jdbc.sql("select " + ROW_COLUMNS + " from sbp_ref_rows where ref_id = :refId order by id for update")
-                .param("refId", refId)
-                .query(this::mapRow)
-                .list();
-    }
-
     public long count(long refId, @Nullable String q) {
         return jdbc.sql("select count(*) from sbp_ref_rows where ref_id = :refId" + SEARCH)
                 .param("refId", refId)
@@ -136,13 +125,12 @@ public class SbpRefRowRepository {
     }
 
     /** The rows of the book that hold one of these codes in a column that points at another book. */
-    public List<Row> findByValuesForUpdate(long refId, String colKey, Collection<String> codes) {
+    public List<Row> findByValues(long refId, String colKey, Collection<String> codes) {
         if (codes.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql(
-                        "select " + ROW_COLUMNS
-                                + " from sbp_ref_rows where ref_id = :refId and vals ->> :key in (:codes) order by id for update")
+        return jdbc.sql("select " + ROW_COLUMNS
+                        + " from sbp_ref_rows where ref_id = :refId and vals ->> :key in (:codes) order by id")
                 .param("refId", refId)
                 .param("key", colKey)
                 .param("codes", codes)

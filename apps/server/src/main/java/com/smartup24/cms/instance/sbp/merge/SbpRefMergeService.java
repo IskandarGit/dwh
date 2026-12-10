@@ -154,6 +154,7 @@ public class SbpRefMergeService {
         Result result = Objects.requireNonNull(tx.execute(status -> {
             AuditActor actor = actors.user(userId);
             actors.apply(actor);
+            refs.lockWrites();
             store.lock(Math.min(request.keepId(), request.absorbId()));
             store.lock(Math.max(request.keepId(), request.absorbId()));
             return merge(request, actor.name());

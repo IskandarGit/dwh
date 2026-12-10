@@ -100,6 +100,7 @@ public class SbpRefService {
     public RefView update(long id, int lockVersion, StructureDraft draft, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
+        refs.lockWrites();
         Ref current = requireLive(id);
         List<Column> columns = refs.columns(id);
         StructureData data = validator.check(draft, current, columns);
@@ -138,6 +139,7 @@ public class SbpRefService {
     public RefView restore(long id, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
+        refs.lockWrites();
         Ref ref = require(id);
         if (ref.archived()) {
             if (refs.nameTaken(ref.name(), id)) {

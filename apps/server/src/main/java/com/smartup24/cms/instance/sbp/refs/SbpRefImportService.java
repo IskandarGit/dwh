@@ -133,6 +133,7 @@ public class SbpRefImportService {
     public Result run(long refId, InputStream content, @Nullable String sheetName, Mapping mapping, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
+        refs.lockWrites();
         Ref ref = books.requireLive(refId);
         SheetData sheet = reader.read(content, sheetName);
         if (sheet.rows().isEmpty()) {

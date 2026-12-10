@@ -72,6 +72,7 @@ public class SbpRefRowService {
     public RowView create(long refId, RowDraft draft, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
+        refs.lockWrites();
         Ref ref = books.requireLive(refId);
         RowData data = validator.check(ref, refs.columns(refId), draft, null);
         long id;
@@ -89,6 +90,7 @@ public class SbpRefRowService {
     public RowView update(long refId, long rowId, RowDraft draft, long revision, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
+        refs.lockWrites();
         Ref ref = books.requireLive(refId);
         Row current = rows.find(refId, rowId).orElseThrow(SbpRefErrors::rowNotFound);
         List<Column> columns = refs.columns(refId);
@@ -120,6 +122,7 @@ public class SbpRefRowService {
     public void delete(long refId, long rowId, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
+        refs.lockWrites();
         books.requireLive(refId);
         Row current = rows.find(refId, rowId).orElseThrow(SbpRefErrors::rowNotFound);
         List<String> users = new ArrayList<>();

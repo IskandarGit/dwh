@@ -34,6 +34,9 @@ import org.springframework.stereotype.Component;
  * <p>A row without a name of its own goes by its composite column ({@link #shownName}). The text is always worked
  * out of the values people gave, never of the composite columns already kept: the kept text of a row is the same
  * whatever order the rows were filled in, and rows that read each other in a circle do not grow.
+ *
+ * <p>Whoever changes books or rows takes {@link SbpRefRepository#lockWrites} first: the rows are filled anew with
+ * nobody else writing them.
  */
 @Component
 public class SbpRefComposites {
@@ -138,7 +141,7 @@ public class SbpRefComposites {
                 && readingColumns(ref.id()).isEmpty()) {
             return;
         }
-        Set<String> renamed = recompute(ref, before, columns, rows.allForUpdate(ref.id()), actor);
+        Set<String> renamed = recompute(ref, before, columns, rows.all(ref.id()), actor);
         refreshDependents(ref.id(), renamed, actor);
     }
 
@@ -176,7 +179,7 @@ public class SbpRefComposites {
             List<Column> columns = refs.columns(ref.id());
             Map<Long, Row> readers = new LinkedHashMap<>();
             for (String key : book.getValue()) {
-                rows.findByValuesForUpdate(ref.id(), key, codes).forEach(row -> readers.put(row.id(), row));
+                rows.findByValues(ref.id(), key, codes).forEach(row -> readers.put(row.id(), row));
             }
             Set<String> names = recompute(ref, columns, columns, readers.values(), actor);
             if (!names.isEmpty()) {
@@ -243,8 +246,8 @@ public class SbpRefComposites {
 
     /**
      * The reader of the names behind links for one piece of work. A name is worked out of the row it belongs to —
-     * of its own name and the values people gave it — so a row met again on the way to itself gives its own name
-     * only and the circle ends there.
+     * of its own name and the values people gave it — so a row met again on the way to itself gives the name it
+     * has without its composite column and the circle ends there.
      */
     public final class Names {
 
@@ -295,7 +298,8 @@ public class SbpRefComposites {
             String key = key(refId, code);
             boolean entered = !path.containsKey(key);
             if (entered) {
-                path.put(key, name.strip());
+                // Met again on the way to itself, a row gives the name reports call it by; one without a name — none.
+                path.put(key, name.isBlank() ? "" : readName(name, vals, own));
             }
             try {
                 List<String> texts = new ArrayList<>();

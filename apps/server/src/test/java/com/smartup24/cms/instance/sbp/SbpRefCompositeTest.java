@@ -493,6 +493,21 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
             assertThat(stored(unit, "1", full)).isEqualTo(next + " sy");
         }
 
+        // A circle through a row with a name of its own: met again, it gives the name reports call it by.
+        assertThat(send(admin, post(rows), row("200", "TEST Андижон", Map.of(tail, "вилояти")))
+                        .getStatus())
+                .isEqualTo(201);
+        assertThat(send(admin, post(rows), row("201", "", Map.of(tail, "y", up, "200")))
+                        .getStatus())
+                .isEqualTo(201);
+        var named = send(
+                admin,
+                put(rows + "/" + rowId(unit, "200")),
+                row("200", "TEST Андижон", Map.of(tail, "вилояти", up, "201")));
+        assertThat(named.getStatus()).as(named.getContentAsString()).isEqualTo(200);
+        assertThat(stored(unit, "201", full)).isEqualTo("TEST Андижон вилояти y");
+        assertThat(stored(unit, "200", full)).isEqualTo("TEST Андижон вилояти y вилояти");
+
         // A chain of twelve rows, each one read by the next.
         assertThat(send(admin, post(rows), row("100", "TEST R", Map.of())).getStatus())
                 .isEqualTo(201);

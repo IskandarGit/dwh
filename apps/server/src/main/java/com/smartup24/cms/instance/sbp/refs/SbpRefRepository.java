@@ -32,6 +32,9 @@ public class SbpRefRepository {
 
     private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {};
 
+    /** The number of the database-wide lock of {@link #lockWrites}: no other module takes this one. */
+    private static final long WRITES_LOCK = 725_310_257L;
+
     private final JdbcClient jdbc;
     private final JsonColumns json;
 
@@ -128,6 +131,19 @@ public class SbpRefRepository {
                 .param("id", id)
                 .param("lv", expectedLockVersion)
                 .update();
+    }
+
+    /**
+     * Lets one piece of work at a time change reference books and their rows, until its transaction ends. A changed
+     * name is followed through the rows of other books: two such pieces of work at once would each hold rows the
+     * other one waits for, and a row saved while the program fills it anew would be checked against names that are
+     * no longer true. The one that comes second waits and then sees what the first one stored.
+     */
+    public void lockWrites() {
+        jdbc.sql("select pg_advisory_xact_lock(:key)")
+                .param("key", WRITES_LOCK)
+                .query(Object.class)
+                .single();
     }
 
     /** Marks the book changed: a row was added, changed or removed. */
