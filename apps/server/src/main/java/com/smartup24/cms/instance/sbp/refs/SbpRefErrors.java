@@ -47,6 +47,11 @@ public final class SbpRefErrors {
         return ApiException.conflict(ErrorCode.CONFLICT, "error.sbp.ref_archived");
     }
 
+    /** Another piece of work is changing reference books for too long to wait for it: the person comes again. */
+    public static ApiException busy() {
+        return ApiException.conflict(ErrorCode.CONFLICT, "error.sbp.refs_busy");
+    }
+
     /** A book that other books point at may not be archived. */
     public static ApiException refInUse(Map<String, ?> params) {
         return ApiException.conflict(ErrorCode.CONFLICT, "error.sbp.ref_in_use", params);

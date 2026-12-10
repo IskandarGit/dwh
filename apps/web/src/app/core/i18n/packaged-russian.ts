@@ -4358,6 +4358,7 @@ export const PACKAGED_RUSSIAN: Readonly<Record<string, string>> = Object.freeze(
   "error.sbp.row_not_found": "Строка не найдена",
   "error.sbp.stale_version": "Справочник изменён другим пользователем. Обновите страницу и повторите правку",
   "error.sbp.ref_archived": "Справочник в архиве, изменить нельзя",
+  "error.sbp.refs_busy": "Справочники сейчас меняет другая работа — загружается лист или сохраняет другой человек. Повторите через минуту",
   "error.sbp.ref_in_use": "В архив нельзя: на «{name}» ссылаются {users}",
   "error.sbp.row_in_use": "Удалить нельзя: на код «{code}» ссылаются строки справочников {users}",
   "error.sbp.ref_name_required": "Название справочника не заполнено",

@@ -133,12 +133,14 @@ public class SbpRefImportService {
     public Result run(long refId, InputStream content, @Nullable String sheetName, Mapping mapping, long userId) {
         AuditActor actor = actors.user(userId);
         actors.apply(actor);
-        refs.lockWrites();
-        Ref ref = books.requireLive(refId);
+        books.requireLive(refId);
+        // The file is read before the others are made to wait: reading a large sheet takes the longest.
         SheetData sheet = reader.read(content, sheetName);
         if (sheet.rows().isEmpty()) {
             throw SbpRefErrors.importRefused("import_no_rows", Map.of("sheet", sheet.sheet()));
         }
+        refs.lockWrites();
+        Ref ref = books.requireLive(refId);
         checkMapping(sheet, mapping);
         Map<Long, Integer> sources = new LinkedHashMap<>(mapping.columns());
         if (!mapping.newColumns().isEmpty()) {

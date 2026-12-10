@@ -304,7 +304,7 @@ public class SbpRefComposites {
             try {
                 List<String> texts = new ArrayList<>();
                 for (String part : composite.parts()) {
-                    String text = partText(own, part, code, name, vals);
+                    String text = partText(refId, own, part, code, name, vals);
                     if (!text.isEmpty()) {
                         texts.add(text);
                     }
@@ -318,7 +318,8 @@ public class SbpRefComposites {
         }
 
         /** The text a part gives; a part that is no shown column of the book any more gives nothing. */
-        private String partText(List<Column> own, String part, String code, String name, Map<String, Object> vals) {
+        private String partText(
+                long refId, List<Column> own, String part, String code, String name, Map<String, Object> vals) {
             if (part.equals(PART_CODE)) {
                 return code;
             }
@@ -336,7 +337,12 @@ public class SbpRefComposites {
             if (column.type() != ColType.REF) {
                 return SbpRefCompositeTexts.plain(column.type(), value);
             }
-            return column.targetRefId() == null ? "" : linkName(column.targetRefId(), value);
+            Long target = column.targetRefId();
+            if (target == null) {
+                return "";
+            }
+            // A row that points at itself reads its own name: a head office is its own head office.
+            return target == refId && value.equals(code) ? name.strip() : linkName(target, value);
         }
 
         /** The name of the row a link points at, as reports call it ({@link SbpRefComposites#readName}). */

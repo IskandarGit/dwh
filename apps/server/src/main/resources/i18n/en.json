@@ -4356,6 +4356,7 @@
   "error.sbp.row_not_found": "The row was not found",
   "error.sbp.stale_version": "The reference book was changed by another user. Refresh the page and make the change again",
   "error.sbp.ref_archived": "The reference book is archived and cannot be changed",
+  "error.sbp.refs_busy": "Reference books are being changed by another piece of work right now — a sheet is being loaded or another person is saving. Try again in a minute",
   "error.sbp.ref_in_use": "Cannot archive: «{name}» is referenced by {users}",
   "error.sbp.row_in_use": "Cannot delete: code «{code}» is referenced by rows of {users}",
   "error.sbp.ref_name_required": "The name of the reference book is empty",

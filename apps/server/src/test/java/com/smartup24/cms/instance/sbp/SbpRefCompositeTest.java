@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.smartup24.cms.instance.config.idempotency.IdempotencyFilter;
 import com.smartup24.cms.instance.kauth.api.KauthPref;
 import com.smartup24.cms.instance.md.service.MdUserService;
+import com.smartup24.cms.instance.sbp.refs.SbpRefRepository;
 import com.smartup24.cms.instance.support.EmbeddedPostgresTest;
 import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
@@ -20,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.dhatim.fastexcel.Workbook;
 import org.dhatim.fastexcel.Worksheet;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +37,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,6 +60,12 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
+
+    @Autowired
+    private SbpRefRepository refRepository;
 
     private MockMvc mvc;
     private String adminLogin;
@@ -508,6 +519,15 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
         assertThat(stored(unit, "201", full)).isEqualTo("TEST Андижон вилояти y");
         assertThat(stored(unit, "200", full)).isEqualTo("TEST Андижон вилояти y вилояти");
 
+        var selfLink = send(
+                admin,
+                put(rows + "/" + rowId(unit, "200")),
+                row("200", "TEST Андижон", Map.of(tail, "вилояти", up, "200")));
+        assertThat(selfLink.getStatus()).as(selfLink.getContentAsString()).isEqualTo(200);
+        assertThat(stored(unit, "200", full))
+                .as("a row that points at itself reads its own name: the suffix is not said twice")
+                .isEqualTo("TEST Андижон вилояти");
+
         // A chain of twelve rows, each one read by the next.
         assertThat(send(admin, post(rows), row("100", "TEST R", Map.of())).getStatus())
                 .isEqualTo(201);
@@ -624,6 +644,39 @@ class SbpRefCompositeTest extends EmbeddedPostgresTest {
         assertThat((List<String>) read(loaded, "$.refused[*].reasons[0].messageKey"))
                 .as("the second row of the sheet differs from the first by the code alone")
                 .containsExactly("error.sbp.row_twin");
+    }
+
+    @Test
+    @DisplayName(
+            "пока справочники меняет другая работа, правка ждёт, а не дождавшись — получает понятный отказ «повторите», а не ошибку сервера")
+    void changeThatCannotWaitIsRefusedClearly() throws Exception {
+        Session admin = login(adminLogin);
+        long place = places(admin);
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread other = new Thread(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            refRepository.lockWrites();
+            held.countDown();
+            try {
+                release.await(90, TimeUnit.SECONDS);
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        other.start();
+        try {
+            assertThat(held.await(60, TimeUnit.SECONDS)).isTrue();
+            var refused = send(admin, post(BASE + "/" + place + "/rows"), row("003", "TEST Марҳамат", Map.of()));
+            assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(409);
+            assertThat((String) read(refused, "$.messageKey")).isEqualTo("error.sbp.refs_busy");
+        } finally {
+            release.countDown();
+            other.join();
+        }
+        var stored = send(admin, post(BASE + "/" + place + "/rows"), row("004", "TEST Шаҳрихон", Map.of()));
+        assertThat(stored.getStatus())
+                .as("the other work has ended: the next change goes through")
+                .isEqualTo(201);
     }
 
     // --- what the tests of the composite columns share

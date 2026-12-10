@@ -11,6 +11,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Usage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +35,11 @@ public class SbpRefRepository {
 
     /** The number of the database-wide lock of {@link #lockWrites}: no other module takes this one. */
     private static final long WRITES_LOCK = 725_310_257L;
+
+    /** How long a change waits for another one to end before the person is told to come again. */
+    private static final Duration WRITES_WAIT = Duration.ofSeconds(20);
+
+    private static final Duration WRITES_POLL = Duration.ofMillis(200);
 
     private final JdbcClient jdbc;
     private final JsonColumns json;
@@ -137,13 +143,29 @@ public class SbpRefRepository {
      * Lets one piece of work at a time change reference books and their rows, until its transaction ends. A changed
      * name is followed through the rows of other books: two such pieces of work at once would each hold rows the
      * other one waits for, and a row saved while the program fills it anew would be checked against names that are
-     * no longer true. The one that comes second waits and then sees what the first one stored.
+     * no longer true. The one that comes second waits and then sees what the first one stored; when the first one
+     * is long — a large sheet is being loaded — the second is told to come again, not kept until its request ends.
      */
     public void lockWrites() {
-        jdbc.sql("select pg_advisory_xact_lock(:key)")
+        long until = System.nanoTime() + WRITES_WAIT.toNanos();
+        while (!tryLockWrites()) {
+            if (System.nanoTime() >= until) {
+                throw SbpRefErrors.busy();
+            }
+            try {
+                Thread.sleep(WRITES_POLL.toMillis());
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                throw SbpRefErrors.busy();
+            }
+        }
+    }
+
+    private boolean tryLockWrites() {
+        return Boolean.TRUE.equals(jdbc.sql("select pg_try_advisory_xact_lock(:key)")
                 .param("key", WRITES_LOCK)
-                .query(Object.class)
-                .single();
+                .query(Boolean.class)
+                .single());
     }
 
     /** Marks the book changed: a row was added, changed or removed. */
