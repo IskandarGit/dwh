@@ -12,16 +12,41 @@ export interface SbpMappingProblem {
   name: string;
 }
 
-/** What the program does itself when no column of the sheet is the code or the name. */
-export type SbpMappingNote = 'sbp.import.no_code' | 'sbp.import.no_name';
+/**
+ * What happens when no column of the sheet is the code or the name; `name` is the composite column the rows will go
+ * by.
+ */
+export interface SbpMappingNote {
+  key: 'sbp.import.no_code' | 'sbp.import.no_name' | 'sbp.import.no_name_no_composite';
+  name: string;
+}
 
-/** The notes to show under the choice: the rows get their codes by number, a row is named by its links. */
-export function mappingNotes(sheet: SbpSheetColumn[], targets: Record<number, SbpSheetTarget>): SbpMappingNote[] {
+/**
+ * The notes to show under the choice: the rows get their codes by number; a row without a name goes by the
+ * composite column of the book, and a book without one leaves it nameless.
+ */
+export function mappingNotes(
+  sheet: SbpSheetColumn[],
+  targets: Record<number, SbpSheetTarget>,
+  own: SbpColumn[],
+): SbpMappingNote[] {
   const chosen = new Set(sheet.map((column) => targets[column.index] ?? 'skip'));
   const notes: SbpMappingNote[] = [];
-  if (!chosen.has('code')) notes.push('sbp.import.no_code');
-  if (!chosen.has('name')) notes.push('sbp.import.no_name');
+  if (!chosen.has('code')) notes.push({ key: 'sbp.import.no_code', name: '' });
+  if (!chosen.has('name')) {
+    const composite = own.find((column) => !column.hidden && column.type === 'composite');
+    notes.push(
+      composite
+        ? { key: 'sbp.import.no_name', name: composite.name }
+        : { key: 'sbp.import.no_name_no_composite', name: '' },
+    );
+  }
   return notes;
+}
+
+/** The own columns a column of a sheet may fill: the shown ones a person types — not the composite ones. */
+export function fillable(own: SbpColumn[]): SbpColumn[] {
+  return own.filter((column) => !column.hidden && column.type !== 'composite');
 }
 
 /** The words a header of the code / of the name starts with, lower case; they come from the dictionary. */
@@ -53,7 +78,7 @@ export function guessTargets(
   words: SbpGuessWords,
 ): Record<number, SbpSheetTarget> {
   const targets: Record<number, SbpSheetTarget> = {};
-  const visible = own.filter((column) => !column.hidden);
+  const visible = fillable(own);
   const taken = new Set<SbpSheetTarget>();
   const take = (index: number, target: SbpSheetTarget): void => {
     targets[index] = target;
@@ -82,7 +107,7 @@ export function guessTargets(
 /**
  * The mapping the server takes, or the reason the load cannot start: nothing but "do not load" and "new column"
  * may be chosen twice. A sheet may have no column for the code (the program numbers the rows) and none for the
- * name (a row is named by its links and its suffix).
+ * name (a row then goes by the composite column of the book).
  */
 export function sheetMapping(
   sheetName: string,

@@ -62,9 +62,9 @@ public class SbpRefImportController {
             summary = "Load a sheet into a reference book",
             description = "Adds every row of the sheet that passes the checks of a row; the others come back with "
                     + "their reasons. codeColumn and nameColumn are indexes of sheet columns; without codeColumn "
-                    + "the rows are numbered by the program, without nameColumn a row is named by its links and "
-                    + "suffix; columns is pairs 'own column id:sheet column index' through a comma; newColumns is "
-                    + "the indexes of the sheet columns that become new text columns.")
+                    + "the rows are numbered by the program, without nameColumn a row goes by the composite "
+                    + "column of the book; columns is pairs 'own column id:sheet column index' through a comma; "
+                    + "newColumns is the indexes of the sheet columns that become new text columns.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RequiresPermission(form = SbpPref.FORM_REFS, action = SbpPref.ACTION_EDIT)
     @ResponseStatus(HttpStatus.CREATED)

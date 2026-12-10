@@ -27,6 +27,7 @@ import { problemLines } from './sbp-ref-draft';
 import {
   SbpMappingNote,
   SbpSheetTarget,
+  fillable,
   guessTargets,
   guessWords,
   isMappingProblem,
@@ -86,7 +87,7 @@ export class SbpRefImportComponent {
   protected readonly errors = signal<string[]>([]);
   protected readonly result = signal<SbpSheetImport | null>(null);
 
-  protected readonly ownColumns = computed<SbpColumn[]>(() => this.ref().columns.filter((column) => !column.hidden));
+  protected readonly ownColumns = computed<SbpColumn[]>(() => fillable(this.ref().columns));
   protected readonly refused = computed<RefusedLine[]>(() =>
     (this.result()?.refused ?? []).map((row) => ({
       rowNo: row.rowNo,
@@ -94,9 +95,9 @@ export class SbpRefImportComponent {
     })),
   );
 
-  /** What the program does itself: the sheet has no column for the code or for the name. */
+  /** What happens when the sheet has no column for the code or for the name. */
   protected readonly notes = computed<SbpMappingNote[]>(() =>
-    mappingNotes(this.preview()?.columns ?? [], this.targets()),
+    mappingNotes(this.preview()?.columns ?? [], this.targets(), this.ref().columns),
   );
 
   protected readonly sheetOptions = computed<SMTSelectOption<string>[]>(() =>

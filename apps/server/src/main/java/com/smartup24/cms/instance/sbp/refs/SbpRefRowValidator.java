@@ -23,9 +23,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Checks a row a person sent and returns it ready to be stored: the code is trimmed and, when the book says so,
- * padded with zeros on the left; a code is unique in its book; a row has a name of its own, or columns that give it
- * one (the suffix, the type, a link); two rows may not differ by the code alone. Every reason is collected, so the
- * screen shows them all at once.
+ * padded with zeros on the left; a code is unique in its book; the composite columns are filled by the program; a
+ * row has a name of its own, or columns that give it one (the suffix, the type, a composite column); two rows may
+ * not differ by the code alone. Every reason is collected, so the screen shows them all at once.
  */
 @Component
 public class SbpRefRowValidator {
@@ -34,10 +34,12 @@ public class SbpRefRowValidator {
 
     private final SbpRefRepository refs;
     private final SbpRefRowRepository rows;
+    private final SbpRefComposites composites;
 
-    public SbpRefRowValidator(SbpRefRepository refs, SbpRefRowRepository rows) {
+    public SbpRefRowValidator(SbpRefRepository refs, SbpRefRowRepository rows, SbpRefComposites composites) {
         this.refs = refs;
         this.rows = rows;
+        this.composites = composites;
     }
 
     /** The code as it is stored: trimmed and padded with zeros to the length of the book when it asks for that. */
@@ -54,6 +56,16 @@ public class SbpRefRowValidator {
      * @param current the row being changed, or null for a new one
      */
     public RowData check(Ref ref, List<Column> columns, RowDraft draft, @Nullable Row current) {
+        return check(ref, columns, draft, current, composites.names());
+    }
+
+    /**
+     * The same for one row of many: the names the composite columns read are read once for all of them.
+     *
+     * @param names the reader of names the rows of one load share
+     */
+    public RowData check(
+            Ref ref, List<Column> columns, RowDraft draft, @Nullable Row current, SbpRefComposites.Names names) {
         List<FieldErrorItem> errors = new ArrayList<>();
         long rowId = current == null ? -1 : current.id();
         String code = normalizeCode(ref, draft.code());
@@ -65,24 +77,29 @@ public class SbpRefRowValidator {
         // Where the error of the name stands among the others: before the errors of the values, as the form shows them.
         int nameAt = errors.size();
         Map<String, Object> sent = draft.vals() == null ? Map.of() : draft.vals();
-        Map<String, Object> vals = new LinkedHashMap<>();
+        Map<String, Object> typed = new LinkedHashMap<>();
         for (Column c : columns) {
             if (c.hidden()) {
                 // The values of a hidden column stay as they are.
                 if (current != null && current.vals().containsKey(c.key())) {
-                    vals.put(c.key(), current.vals().get(c.key()));
+                    typed.put(c.key(), current.vals().get(c.key()));
                 }
                 continue;
             }
-            Object value = checkValue(ref, c, sent.get(c.key()), rowId, code, errors);
+            // A composite column is not typed: the program builds it of the other values below.
+            Object value =
+                    c.type() == ColType.COMPOSITE ? null : checkValue(ref, c, sent.get(c.key()), rowId, code, errors);
             if (value != null) {
-                vals.put(c.key(), value);
+                typed.put(c.key(), value);
             }
         }
+        Map<String, Object> vals = composites.fill(ref, columns, code, name, typed, names);
         // A row may have no name of its own when its other columns give it one: the type, the purpose, the suffix
-        // or the note ("head office" of a bank is named by its type alone), or a link — the row then goes by the
-        // name of the row the link points at.
-        boolean named = !name.isEmpty() || namedByColumns(columns, vals) || namedByLink(ref, code, columns, vals);
+        // or the note ("head office" of a bank is named by its type alone), or a composite column — the row then
+        // goes by the text the program built.
+        boolean named = !name.isEmpty()
+                || namedByColumns(columns, vals)
+                || !SbpRefComposites.shownName(name, vals, columns).isEmpty();
         if (!named) {
             errors.add(nameAt, SbpRefErrors.field("name", "row_name_required"));
         }
@@ -112,23 +129,6 @@ public class SbpRefRowValidator {
                     }
                     break;
                 }
-            }
-        }
-        return false;
-    }
-
-    /** Whether a shown link of the row is filled: a row without a name of its own is named by it. */
-    private static boolean namedByLink(Ref ref, String code, List<Column> columns, Map<String, Object> vals) {
-        for (Column c : columns) {
-            Object value = vals.get(c.key());
-            if (c.hidden() || c.type() != ColType.REF || value == null) {
-                continue;
-            }
-            String text = String.valueOf(value).strip();
-            // A link of a row to itself names nothing: the row would go by its own name, and it has none.
-            boolean itself = c.targetRefId() != null && c.targetRefId() == ref.id() && text.equals(code);
-            if (!text.isEmpty() && !itself) {
-                return true;
             }
         }
         return false;
@@ -170,6 +170,7 @@ public class SbpRefRowValidator {
             case CHOICE -> checkChoice(c, text, field, errors);
             case REF -> checkLink(ref, c, text, code, field, errors);
             case CODE -> checkKindCodes(ref, c, text, field, rowId, errors);
+            case COMPOSITE -> throw new IllegalStateException("A composite column is built, never checked");
         };
     }
 

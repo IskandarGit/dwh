@@ -2,6 +2,7 @@ package com.smartup24.cms.instance.sbp.refs;
 
 import com.smartup24.cms.core.pagination.KeysetPage;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
@@ -11,6 +12,7 @@ import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.StructureDraft;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Usage;
 import com.smartup24.cms.platform.api.actor.AuditActor;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,7 @@ public class SbpRefService {
     private final SbpRefRowRepository rows;
     private final SbpRefRoleRepository roles;
     private final SbpRefStructureValidator validator;
+    private final SbpRefComposites composites;
     private final AuditActorContext actors;
 
     public SbpRefService(
@@ -39,11 +42,13 @@ public class SbpRefService {
             SbpRefRowRepository rows,
             SbpRefRoleRepository roles,
             SbpRefStructureValidator validator,
+            SbpRefComposites composites,
             AuditActorContext actors) {
         this.refs = refs;
         this.rows = rows;
         this.roles = roles;
         this.validator = validator;
+        this.composites = composites;
         this.actors = actors;
     }
 
@@ -107,6 +112,8 @@ public class SbpRefService {
         } catch (DuplicateKeyException e) {
             throw nameTaken(data.name(), e);
         }
+        // A composite column was added, changed or hidden: the rows are filled anew.
+        composites.refreshBook(require(id), columns, actor.name());
         return view(require(id));
     }
 
@@ -137,6 +144,8 @@ public class SbpRefService {
                 throw nameTaken(ref.name(), null);
             }
             refs.setArchived(id, false, actor.name());
+            // While the book was in the archive the names its composite columns read might have changed.
+            composites.refreshBook(require(id), refs.columns(id), actor.name());
         }
         return view(require(id));
     }
@@ -186,17 +195,30 @@ public class SbpRefService {
                 refs.hideColumn(c.id(), ordinal, actor);
             }
         }
-        ordinal = 0;
-        for (ColumnData c : columns) {
-            ordinal++;
-            if (c.hidden()) {
-                continue;
+        // The composite columns last: a part that is a new column of the same request has its id by then.
+        Map<String, String> ids = new HashMap<>();
+        for (boolean composite : List.of(false, true)) {
+            ordinal = 0;
+            for (ColumnData c : columns) {
+                ordinal++;
+                if (!c.hidden() && (c.type() == ColType.COMPOSITE) == composite) {
+                    storeColumn(refId, ordinal, c, ids, actor);
+                }
             }
-            if (c.id() == null) {
-                refs.insertColumn(refId, ordinal, c, actor);
-            } else {
-                refs.updateColumn(c.id(), ordinal, c);
+        }
+    }
+
+    /** @param ids the name a request gave a new column -> the id it was stored under */
+    private void storeColumn(long refId, int ordinal, ColumnData c, Map<String, String> ids, String actor) {
+        ColumnData data = c.withParts(
+                c.parts().stream().map(part -> ids.getOrDefault(part, part)).toList());
+        if (c.id() == null) {
+            long id = refs.insertColumn(refId, ordinal, data, actor);
+            if (!c.key().isEmpty()) {
+                ids.put(c.key(), Long.toString(id));
             }
+        } else {
+            refs.updateColumn(c.id(), ordinal, data);
         }
     }
 

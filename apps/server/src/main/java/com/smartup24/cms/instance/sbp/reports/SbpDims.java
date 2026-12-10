@@ -343,7 +343,7 @@ final class SbpDims {
             return row.code();
         }
         if (label.equals(SbpReportSpec.LABEL_NAME)) {
-            return SbpReportBridge.fullName(books, book, row);
+            return SbpReportBridge.fullName(book, row);
         }
         for (BookCol col : book.cols()) {
             if (!col.key().equals(label)) {
@@ -359,7 +359,7 @@ final class SbpDims {
             Long target = col.target();
             Book linked = target == null ? null : books.book(target);
             BookRow linkedRow = linked == null ? null : SbpReportBridge.row(books, linked, value);
-            return linked == null || linkedRow == null ? value : SbpReportBridge.fullName(books, linked, linkedRow);
+            return linked == null || linkedRow == null ? value : SbpReportBridge.fullName(linked, linkedRow);
         }
         return "";
     }

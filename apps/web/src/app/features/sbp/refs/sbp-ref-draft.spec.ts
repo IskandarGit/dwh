@@ -5,10 +5,14 @@ import {
   cellText,
   emptyStructureDraft,
   newColumnDraft,
+  partChoices,
   problemFields,
   problemLines,
+  rowEditOf,
+  rowRequest,
   structureDraftOf,
   structureRequest,
+  withoutLostParts,
 } from './sbp-ref-draft';
 
 const WORDS = { yes: 'да', no: 'нет', missing: 'нет в справочнике', unnamed: 'без названия' };
@@ -23,6 +27,7 @@ const column = (patch: Partial<SbpColumn>): SbpColumn => ({
   required: false,
   hidden: false,
   hasData: false,
+  parts: [],
   ...patch,
 });
 
@@ -31,7 +36,6 @@ const row = (vals: SbpRow['vals'], labels: SbpRow['labels'] = {}): SbpRow => ({
   revision: 2,
   code: '00014',
   name: 'TEST row',
-  label: 'TEST row',
   vals,
   labels,
 });
@@ -68,6 +72,50 @@ describe('structure draft', () => {
       columns: [],
     });
     expect(newColumnDraft()).toMatchObject({ id: null, type: 'text', textLen: '100', required: false, hidden: false });
+  });
+
+  it('gives every new column a word of its own, so a composite column can list it as a part', () => {
+    const first = newColumnDraft();
+    const second = newColumnDraft([first]);
+    expect([first.key, second.key, newColumnDraft([second]).key]).toEqual(['new-1', 'new-2', 'new-3']);
+    expect(structureDraftOf(book).columns.map((c) => c.key)).toEqual(['7', '8', '9']);
+  });
+
+  it('sends a composite column with its parts and a new column with the word the parts know it by', () => {
+    const link = { ...newColumnDraft(), name: 'TEST place', type: 'ref' as const, targetRefId: 2 };
+    const composite = {
+      ...newColumnDraft([link]),
+      name: 'TEST full name',
+      type: 'composite' as const,
+      parts: [link.key, '7', 'name'],
+    };
+    const draft = { ...structureDraftOf(book), columns: [...structureDraftOf(book).columns, link, composite] };
+    const sent = structureRequest(draft, book.lockVersion).columns;
+
+    expect(sent[0]).not.toHaveProperty('key');
+    expect(sent[0]).not.toHaveProperty('parts');
+    expect(sent[3]).toMatchObject({ id: null, type: 'ref', key: 'new-1' });
+    expect(sent[4]).toMatchObject({ id: null, type: 'composite', key: 'new-2', parts: ['new-1', '7', 'name'] });
+  });
+
+  it('offers the code, the name and the columns that hold a text as parts — no tick, no composite, no hidden one', () => {
+    const draft = structureDraftOf({
+      ...book,
+      columns: [
+        ...book.columns,
+        column({ id: 10, name: 'TEST tick', type: 'bool' }),
+        column({ id: 11, name: 'TEST built', type: 'composite', parts: ['7', '8', '9', '10', 'code'] }),
+        column({ id: 12, name: '  ' }),
+      ],
+    });
+    expect(partChoices(draft, { code: 'TEST code', name: 'TEST name' })).toEqual([
+      { key: 'code', label: 'TEST code' },
+      { key: 'name', label: 'TEST name' },
+      { key: '7', label: 'TEST city' },
+      { key: '8', label: 'TEST kind' },
+    ]);
+    expect(withoutLostParts(draft).columns.find((c) => c.id === 11)?.parts).toEqual(['7', '8', 'code']);
+    expect(withoutLostParts(draft).columns[0]).toBe(draft.columns[0]);
   });
 
   it('turns a saved book into what the fields show and back into a request with its revision', () => {
@@ -123,6 +171,22 @@ describe('structure draft', () => {
   });
 });
 
+describe('rowRequest', () => {
+  it('sends the typed values and leaves the composite column to the program', () => {
+    const columns = [
+      column({ id: 7 }),
+      column({ id: 8, type: 'bool' }),
+      column({ id: 9, type: 'composite', parts: ['7'] }),
+    ];
+    const edit = rowEditOf(row({ '7': 'TEST city', '9': 'TEST built before' }));
+    expect(rowRequest(edit, columns)).toEqual({
+      code: '00014',
+      name: 'TEST row',
+      vals: { '7': 'TEST city', '8': false },
+    });
+  });
+});
+
 describe('cellText', () => {
   it('shows nothing for an empty cell', () => {
     expect(cellText(column({}), row({}), WORDS)).toBe('');
@@ -134,6 +198,12 @@ describe('cellText', () => {
     expect(cellText(column({ type: 'bool' }), row({ '7': false }), WORDS)).toBe('нет');
     expect(cellText(column({ type: 'date' }), row({ '7': '2026-02-28' }), WORDS)).toBe('28.02.2026');
     expect(cellText(column({ type: 'number' }), row({ '7': 12.5 }), WORDS)).toBe('12.5');
+  });
+
+  it('shows a composite column by the text the program built and keeps in the row', () => {
+    expect(cellText(column({ type: 'composite', parts: ['8'] }), row({ '7': 'TEST place region' }), WORDS)).toBe(
+      'TEST place region',
+    );
   });
 
   it('shows a link as "code — name", and says when the code is no longer in the other book', () => {

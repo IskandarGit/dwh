@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -122,6 +123,20 @@ public class SbpRefRowRepository {
                 .list();
     }
 
+    /** The rows of the book that hold one of these codes in a column that points at another book. */
+    public List<Row> findByValues(long refId, String colKey, Collection<String> codes) {
+        if (codes.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select " + ROW_COLUMNS
+                        + " from sbp_ref_rows where ref_id = :refId and vals ->> :key in (:codes) order by id")
+                .param("refId", refId)
+                .param("key", colKey)
+                .param("codes", codes)
+                .query(this::mapRow)
+                .list();
+    }
+
     /** The largest code of the book among the codes that are whole numbers; empty — the book has none. */
     public Optional<Long> largestNumberCode(long refId) {
         return jdbc.sql("select max(cast(code as bigint)) from sbp_ref_rows"
@@ -203,6 +218,20 @@ public class SbpRefRowRepository {
                 .param("code", d.code())
                 .param("name", d.name())
                 .param("vals", json.object(d.vals()))
+                .param("actor", actor)
+                .update();
+    }
+
+    /** Replaces the values of a row the program worked out anew: the code and the name stay. */
+    public void setVals(long rowId, Map<String, Object> vals, String actor) {
+        jdbc.sql("""
+                        update sbp_ref_rows
+                        set vals = cast(:vals as jsonb), modified_at = now(), modified_by = :actor,
+                            lock_version = lock_version + 1
+                        where id = :id
+                        """)
+                .param("id", rowId)
+                .param("vals", json.object(vals))
                 .param("actor", actor)
                 .update();
     }

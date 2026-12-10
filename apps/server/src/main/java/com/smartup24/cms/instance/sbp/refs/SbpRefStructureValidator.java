@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -33,6 +34,9 @@ public class SbpRefStructureValidator {
     private static final List<String> BUILT_IN_KEYS = List.of("sbp.struct.code", "sbp.struct.name");
 
     private static final List<String> LANGUAGES = List.of("ru", "uz", "en");
+
+    /** The name a request may give a column that is not saved yet: never a number — those are ids — nor a built-in part. */
+    private static final Pattern NEW_KEY = Pattern.compile("[a-z][a-z0-9_-]{0,40}");
 
     private final SbpRefRepository refs;
     private final SbpRefRowRepository rows;
@@ -107,9 +111,9 @@ public class SbpRefStructureValidator {
             StructureDraft draft, @Nullable Ref existing, List<Column> existingColumns, List<FieldErrorItem> errors) {
         Map<Long, Column> byId = new HashMap<>();
         existingColumns.forEach(c -> byId.put(c.id(), c));
-        Set<String> names = builtInNames();
-        List<ColumnData> out = new ArrayList<>();
         List<ColumnDraft> drafts = draft.columns() == null ? List.of() : draft.columns();
+        Taken taken = new Taken(builtInNames(), partsOffered(drafts));
+        List<ColumnData> out = new ArrayList<>();
         for (int i = 0; i < drafts.size(); i++) {
             ColumnDraft c = drafts.get(i);
             String field = "columns[" + i + "]";
@@ -132,25 +136,76 @@ public class SbpRefStructureValidator {
                         live.targetRefId(),
                         live.choices(),
                         live.required(),
-                        true));
+                        true,
+                        "",
+                        live.parts()));
                 continue;
             }
             if (c.hidden()) {
                 // A new column hidden before it was saved is simply not created.
                 continue;
             }
-            out.add(checkColumn(c, i, live, existing, names, errors));
+            out.add(checkColumn(c, i, live, taken, errors));
         }
         return out;
     }
 
+    /**
+     * What the columns of one request share.
+     *
+     * @param names the names taken so far, in lower case
+     * @param parts what a composite column may be built of
+     */
+    private record Taken(Set<String> names, Set<String> parts) {}
+
+    /**
+     * What a composite column of the request may be built of: the code and the name of the row and the shown
+     * columns that hold a text — not a tick and not another composite column.
+     */
+    private static Set<String> partsOffered(List<ColumnDraft> drafts) {
+        Set<String> offered = new HashSet<>(List.of(SbpRefComposites.PART_CODE, SbpRefComposites.PART_NAME));
+        for (ColumnDraft c : drafts) {
+            ColType type = c == null ? null : ColType.of(c.type()).orElse(null);
+            boolean holdsText = type != null && type != ColType.COMPOSITE && type != ColType.BOOL;
+            if (c != null && !c.hidden() && holdsText && !partKey(c).isEmpty()) {
+                offered.add(partKey(c));
+            }
+        }
+        return offered;
+    }
+
+    /** How a composite column names this column as a part: by the id, and a new column — by the name the request gave it. */
+    private static String partKey(ColumnDraft c) {
+        if (c.id() != null) {
+            return Long.toString(c.id());
+        }
+        String key = c.key() == null ? "" : c.key().strip();
+        boolean free = !key.equals(SbpRefComposites.PART_CODE) && !key.equals(SbpRefComposites.PART_NAME);
+        return free && NEW_KEY.matcher(key).matches() ? key : "";
+    }
+
+    /** The parts of a composite column: at least one, each offered by the request, none twice. */
+    private static List<String> checkParts(
+            ColumnDraft c, Set<String> offered, String field, String label, List<FieldErrorItem> errors) {
+        List<String> parts = c.parts() == null
+                ? List.of()
+                : c.parts().stream()
+                        .filter(Objects::nonNull)
+                        .map(String::strip)
+                        .filter(part -> !part.isEmpty())
+                        .distinct()
+                        .toList();
+        if (parts.isEmpty()) {
+            errors.add(SbpRefErrors.field(field + ".parts", "col_parts_required", Map.of("label", label)));
+        } else if (!offered.containsAll(parts) || parts.contains(partKey(c))) {
+            errors.add(SbpRefErrors.field(field + ".parts", "col_part_invalid", Map.of("label", label)));
+        }
+        return parts;
+    }
+
     private ColumnData checkColumn(
-            ColumnDraft c,
-            int index,
-            @Nullable Column live,
-            @Nullable Ref existing,
-            Set<String> names,
-            List<FieldErrorItem> errors) {
+            ColumnDraft c, int index, @Nullable Column live, Taken taken, List<FieldErrorItem> errors) {
+        Set<String> names = taken.names();
         String field = "columns[" + index + "]";
         String name = c.name() == null ? "" : c.name().trim();
         String label = name.isEmpty() ? "№ " + (index + 1) : "«" + name + "»";
@@ -165,7 +220,7 @@ public class SbpRefStructureValidator {
         ColType type = ColType.of(c.type()).orElse(null);
         if (type == null) {
             errors.add(SbpRefErrors.field(field + ".type", "col_type_required", Map.of("label", label)));
-            return new ColumnData(c.id(), name, ColType.TEXT, null, null, List.of(), c.required(), false);
+            return ColumnData.plain(c.id(), name, ColType.TEXT, null, null, List.of(), c.required(), false);
         }
         Integer textLen = type == ColType.TEXT ? c.textLen() : null;
         if (type == ColType.TEXT && !inRange(textLen, SbpPref.TEXT_LEN_MAX)) {
@@ -184,7 +239,10 @@ public class SbpRefStructureValidator {
                 errors.add(SbpRefErrors.field(field + ".type", "col_type_locked", Map.of("label", label)));
             }
         }
-        return new ColumnData(c.id(), name, type, textLen, target, choices, c.required(), false);
+        List<String> parts = type == ColType.COMPOSITE ? checkParts(c, taken.parts(), field, label, errors) : List.of();
+        // A composite column is filled by the program: "required" says nothing about it.
+        boolean required = type != ColType.COMPOSITE && c.required();
+        return new ColumnData(c.id(), name, type, textLen, target, choices, required, false, partKey(c), parts);
     }
 
     private void checkTarget(@Nullable Long target, String field, String label, List<FieldErrorItem> errors) {

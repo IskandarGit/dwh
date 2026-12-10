@@ -6,11 +6,21 @@ import { KeysetPage } from '@core/models/common.models';
 /** What a column of a reference book holds. */
 /**
  * What a column of a reference book holds. `code` is another kind of code: the code — or the codes, through a
- * semicolon — the row goes by in another coding; a column of a data file may be looked up by it.
+ * semicolon — the row goes by in another coding; a column of a data file may be looked up by it. `composite` is a
+ * text the program builds of other columns of the row a person picked and keeps in the row.
  */
-export type SbpColType = 'text' | 'number' | 'date' | 'bool' | 'choice' | 'ref' | 'code';
+export type SbpColType = 'text' | 'number' | 'date' | 'bool' | 'choice' | 'ref' | 'code' | 'composite';
 
-export const SBP_COL_TYPES: readonly SbpColType[] = ['text', 'number', 'date', 'bool', 'choice', 'code', 'ref'];
+export const SBP_COL_TYPES: readonly SbpColType[] = [
+  'text',
+  'number',
+  'date',
+  'bool',
+  'choice',
+  'code',
+  'composite',
+  'ref',
+];
 
 /** A reference book in the list. */
 export interface SbpRefItem {
@@ -33,6 +43,8 @@ export interface SbpColumn {
   hidden: boolean;
   /** Some row holds a value in the column: its kind may not change. */
   hasData: boolean;
+  /** What a composite column is built of, in order: `code`, `name` or the id of a column of the book. */
+  parts: string[];
 }
 
 export interface SbpRefUsage {
@@ -88,7 +100,7 @@ export interface SbpSheetMapping {
   sheet: string;
   /** The sheet column of the codes; null — the sheet has none, the program numbers the rows itself. */
   codeColumn: number | null;
-  /** The sheet column of the names; null — the sheet has none, a row is named by its links and its suffix. */
+  /** The sheet column of the names; null — the sheet has none, a row goes by the composite column of the book. */
   nameColumn: number | null;
   /** Pairs "own column id:sheet column index" through a comma. */
   columns: string;
@@ -127,6 +139,10 @@ export interface SbpColumnRequest {
   choices?: string[];
   required: boolean;
   hidden: boolean;
+  /** The word the request names a new column by, so a composite column of the same request can list it as a part. */
+  key?: string;
+  /** The parts of a composite column, in order: `code`, `name`, the id of a saved column or the `key` of a new one. */
+  parts?: string[];
 }
 
 /** An added role as the settings window sends it: without `id` it is a new one. */
@@ -166,9 +182,7 @@ export interface SbpRow {
   revision: number;
   code: string;
   name: string;
-  /** The name lists show the row by: its own, or — when it has none — the one its links and its suffix give it. */
-  label: string;
-  /** Values of the own columns by column id. */
+  /** Values of the own columns by column id; a composite column holds the text the program built. */
   vals: Record<string, SbpCellValue>;
   /** For the columns that point at another book: column id -> the name of the row behind the code. */
   labels: Record<string, string>;

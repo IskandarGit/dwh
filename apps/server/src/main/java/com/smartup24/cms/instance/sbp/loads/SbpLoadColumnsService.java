@@ -4,7 +4,9 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.smartup24.cms.instance.common.actor.AuditActorContext;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookCol;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRow;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnRecord.Column;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Col;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Sheet;
@@ -314,14 +316,17 @@ public class SbpLoadColumnsService {
     public SbpBooks books() {
         List<Book> books = new ArrayList<>();
         for (Ref ref : refs.live()) {
+            List<BookCol> cols = refs.columns(ref.id()).stream()
+                    .filter(col -> !col.hidden())
+                    .map(col -> new BookCol(col.key(), col.name(), SbpColumnEdits.kind(col.type()), col.targetRefId()))
+                    .toList();
+            List<BookRow> rows = refRows.all(ref.id()).stream()
+                    .map(row -> new BookRow(row.code(), row.name(), SbpColumnEdits.texts(row.vals())))
+                    .toList();
             List<BookRole> roles = refRoles.list(ref.id()).stream()
                     .map(role -> new BookRole(role.id(), role.name()))
                     .toList();
-            books.add(SbpBookParts.bookOf(
-                    ref,
-                    refs.columns(ref.id()).stream().filter(col -> !col.hidden()).toList(),
-                    refRows.all(ref.id()),
-                    roles));
+            books.add(new Book(ref.id(), ref.name(), ref.codeLen(), ref.mainRole(), ref.rolesOn(), cols, rows, roles));
         }
         return new SbpBooks(books);
     }

@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { SbpColumn, SbpSheetColumn } from '../sbp-refs.api';
 import { guessTargets, guessWords, mappingNotes, sheetMapping } from './sbp-ref-import';
 
-const own = (id: number, name: string, hidden = false): SbpColumn => ({
+const own = (id: number, name: string, hidden = false, type: SbpColumn['type'] = 'text'): SbpColumn => ({
   id,
   name,
-  type: 'text',
+  type,
   textLen: 50,
   targetRefId: null,
   choices: [],
   required: false,
   hidden,
   hasData: false,
+  parts: [],
 });
 
 const WORDS = { code: guessWords('код, Code , kod'), name: guessWords('название,наименование, name') };
@@ -42,6 +43,11 @@ describe('guessTargets', () => {
     const targets = guessTargets(sheet('TEST а', 'TEST б'), [own(7, 'TEST а', true)], WORDS);
     expect(targets).toEqual({ 0: 'new', 1: 'new' });
   });
+
+  it('does not send a header to a composite column: the program builds it', () => {
+    const targets = guessTargets(sheet('Код', 'TEST имя'), [own(7, 'TEST имя', false, 'composite')], WORDS);
+    expect(targets).toEqual({ 0: 'code', 1: 'new' });
+  });
 });
 
 describe('sheetMapping', () => {
@@ -52,7 +58,7 @@ describe('sheetMapping', () => {
     expect(mapping).toEqual({ sheet: 'TEST лист', codeColumn: 0, nameColumn: 1, columns: '7:2', newColumns: '3' });
   });
 
-  it('starts without a column for the name: a row is named by its links and its suffix', () => {
+  it('starts without a column for the name: a row goes by the composite column of the book', () => {
     const mapping = sheetMapping('TEST лист', columns, { 0: 'code', 1: 'new' });
     expect(mapping).toEqual({ sheet: 'TEST лист', codeColumn: 0, nameColumn: null, columns: '', newColumns: '1' });
   });
@@ -67,10 +73,20 @@ describe('sheetMapping', () => {
     expect(mapping).toEqual({ key: 'sbp.import.target_twice', name: 'TEST регион' });
   });
 
-  it('says what the program does itself when the code or the name has no column', () => {
-    expect(mappingNotes(columns, { 0: 'code', 1: 'name' })).toEqual([]);
-    expect(mappingNotes(columns, { 0: 'code', 2: 'col:7' })).toEqual(['sbp.import.no_name']);
-    expect(mappingNotes(columns, { 2: 'col:7', 3: 'new' })).toEqual(['sbp.import.no_code', 'sbp.import.no_name']);
+  it('says what happens when the code or the name has no column', () => {
+    const book = [
+      own(7, 'TEST город'),
+      own(8, 'TEST скрытая', true, 'composite'),
+      own(9, 'TEST полное', false, 'composite'),
+    ];
+    expect(mappingNotes(columns, { 0: 'code', 1: 'name' }, book)).toEqual([]);
+    expect(mappingNotes(columns, { 0: 'code', 2: 'col:7' }, book)).toEqual([
+      { key: 'sbp.import.no_name', name: 'TEST полное' },
+    ]);
+    expect(mappingNotes(columns, { 2: 'col:7', 3: 'new' }, [own(7, 'TEST город')])).toEqual([
+      { key: 'sbp.import.no_code', name: '' },
+      { key: 'sbp.import.no_name_no_composite', name: '' },
+    ]);
   });
 
   it('lets several sheet columns become new columns or stay out', () => {

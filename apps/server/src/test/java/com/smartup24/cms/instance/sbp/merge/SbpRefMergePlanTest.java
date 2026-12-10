@@ -186,13 +186,72 @@ class SbpRefMergePlanTest {
                 .containsExactly("0102");
     }
 
+    @Test
+    @DisplayName(
+            "составная колонка поглощаемого справочника переходит со своими частями — по ключам колонок, которые теперь их держат; без единой части — простым текстом")
+    void compositeColumnIsCarriedWithItsParts() {
+        Column built = new Column(
+                30,
+                2,
+                3,
+                "TEST полное",
+                ColType.COMPOSITE,
+                null,
+                null,
+                List.of(),
+                false,
+                false,
+                List.of("21", "code", "22", "29"));
+
+        var carried = SbpRefMergeWriter.carried("TEST полное", built, Map.of("21", "71", "22", "72"));
+        assertThat(carried.type()).isEqualTo(ColType.COMPOSITE);
+        assertThat(carried.parts())
+                .as("the parts by the keys of the kept book; a part that went nowhere is left out")
+                .containsExactly("71", "code", "72");
+
+        var bare = SbpRefMergeWriter.carried("TEST полное", withParts(built, List.of("29")), Map.of());
+        assertThat(bare.type())
+                .as("nothing to build of: the values come as a plain text")
+                .isEqualTo(ColType.TEXT);
+        assertThat(bare.parts()).isEmpty();
+
+        var plain = SbpRefMergeWriter.carried("TEST вид", column(31, 2, "TEST вид", ColType.TEXT, null), Map.of());
+        assertThat(plain.type()).isEqualTo(ColType.TEXT);
+        assertThat(plain.textLen()).isEqualTo(50);
+    }
+
+    private static Column withParts(Column column, List<String> parts) {
+        return new Column(
+                column.id(),
+                column.refId(),
+                column.ordinal(),
+                column.name(),
+                column.type(),
+                column.textLen(),
+                column.targetRefId(),
+                column.choices(),
+                column.required(),
+                column.hidden(),
+                parts);
+    }
+
     private static Ref ref(long id, String name, int codeLen, String mainRole) {
         return new Ref(id, name, "", codeLen, false, 100, 1, null, Instant.EPOCH, mainRole, false);
     }
 
     private static Column column(long id, long refId, String name, ColType type, @Nullable Long target) {
         return new Column(
-                id, refId, (int) id, name, type, type == ColType.TEXT ? 50 : null, target, List.of(), false, false);
+                id,
+                refId,
+                (int) id,
+                name,
+                type,
+                type == ColType.TEXT ? 50 : null,
+                target,
+                List.of(),
+                false,
+                false,
+                List.of());
     }
 
     private static Row row(long id, long refId, String code, String name, Map<String, Object> vals) {

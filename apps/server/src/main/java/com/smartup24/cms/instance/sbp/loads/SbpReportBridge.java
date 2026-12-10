@@ -40,9 +40,9 @@ public final class SbpReportBridge {
         return books.row(book, code);
     }
 
-    /** The name of a row as reports and lists show it: its own, or the one its links give it. */
-    public static String fullName(SbpBooks books, Book book, BookRow row) {
-        return books.label(book, row);
+    /** The name of a row as reports and lists show it. */
+    public static String fullName(Book book, BookRow row) {
+        return SbpBookNames.fullName(book, row);
     }
 
     /** A cell that holds a number. */

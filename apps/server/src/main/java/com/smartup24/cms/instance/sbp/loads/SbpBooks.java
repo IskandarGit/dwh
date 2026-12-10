@@ -88,49 +88,6 @@ public final class SbpBooks {
                 .get(code);
     }
 
-    /**
-     * The name of a row as reports and lists show it. A row with a name of its own goes by it. A row without one
-     * goes by the row its first filled link points at — by the name of that row, found the same way down the chain
-     * of links — and its own suffix, purpose, type and note follow as they follow an own name ("Region": a code, the
-     * suffix and a link to the book of place names — one name "Andijan region"). A row met again on the way gives
-     * nothing: links in a circle end there.
-     */
-    public String label(Book book, BookRow row) {
-        return label(book, row, new HashSet<>());
-    }
-
-    /** The same for the row with this code; an empty text — the book has no such row. */
-    public String label(Book book, String code) {
-        BookRow row = row(book, code);
-        return row == null ? "" : label(book, row);
-    }
-
-    private String label(Book book, BookRow row, Set<String> met) {
-        String own = SbpText.trim(row.name());
-        if (own.isEmpty()) {
-            if (!met.add(book.id() + ":" + row.code())) {
-                return "";
-            }
-            own = byLink(book, row, met);
-        }
-        return SbpBookNames.fullName(book, row, own);
-    }
-
-    /** The name of the row the first filled link of a row points at; a link that leads to no name is passed by. */
-    private String byLink(Book book, BookRow row, Set<String> met) {
-        for (BookCol col : book.cols()) {
-            Long target = col.target();
-            String code = SbpText.trim(row.vals().getOrDefault(col.key(), ""));
-            Book linked = col.kind() != Kind.REF || target == null || code.isEmpty() ? null : byId.get(target);
-            BookRow linkedRow = linked == null ? null : row(linked, code);
-            String name = linked == null || linkedRow == null ? "" : label(linked, linkedRow, met);
-            if (!name.isEmpty()) {
-                return name;
-            }
-        }
-        return "";
-    }
-
     /** The value of a column of the row with this code; null — the book has no such row. */
     @Nullable
     String value(Book book, String code, String colKey) {
@@ -293,12 +250,11 @@ public final class SbpBooks {
         }
 
         /**
-         * The names a row is found by: the name lists show it by (its own, or the one its links give it), and the
-         * same and its own name after the name of the row its links point at ("Bank" + "Region branch" — so files
-         * sign a branch).
+         * The names a row is found by: its full name, and the same and its own name after the name of the row its
+         * links point at ("Bank" + "Region branch" — so files sign a branch).
          */
         private List<String> aliases(Book book, BookRow row, List<BookCol> parents) {
-            String full = label(book, row);
+            String full = SbpBookNames.fullName(book, row);
             List<String> own = new ArrayList<>();
             if (!full.isEmpty()) {
                 own.add(full);
@@ -318,7 +274,7 @@ public final class SbpBooks {
                 if (parentRow == null) {
                     continue;
                 }
-                String parentName = label(parent, parentRow);
+                String parentName = SbpBookNames.fullName(parent, parentRow);
                 for (String name : own) {
                     out.add(parentName + " " + name);
                 }

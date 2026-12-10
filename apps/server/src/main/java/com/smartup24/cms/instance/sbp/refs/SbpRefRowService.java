@@ -30,7 +30,7 @@ public class SbpRefRowService {
     private final SbpRefRepository refs;
     private final SbpRefRowRepository rows;
     private final SbpRefRowValidator validator;
-    private final SbpRefLabels names;
+    private final SbpRefComposites composites;
     private final AuditActorContext actors;
 
     public SbpRefRowService(
@@ -38,25 +38,23 @@ public class SbpRefRowService {
             SbpRefRepository refs,
             SbpRefRowRepository rows,
             SbpRefRowValidator validator,
-            SbpRefLabels names,
+            SbpRefComposites composites,
             AuditActorContext actors) {
         this.books = books;
         this.refs = refs;
         this.rows = rows;
         this.validator = validator;
-        this.names = names;
+        this.composites = composites;
         this.actors = actors;
     }
 
     /**
      * A row as the screen shows it.
      *
-     * @param label the name lists show the row by: its own, or — when it has none — the one its links and its
-     *     suffix give it
-     * @param labels for the columns that point at another book: column id -> the name of the row behind the code,
-     *     found the same way; a code that is no longer in that book has no entry
+     * @param labels for the columns that point at another book: column id -> the name the row behind the code goes
+     *     by (its own, or its composite column); a code that is no longer in that book has no entry
      */
-    public record RowView(Row row, String label, Map<String, String> labels) {}
+    public record RowView(Row row, Map<String, String> labels) {}
 
     @Transactional(readOnly = true)
     public KeysetPage<RowView> page(long refId, @Nullable String q, @Nullable Integer limit, @Nullable String cursor) {
@@ -93,7 +91,8 @@ public class SbpRefRowService {
         actors.apply(actor);
         Ref ref = books.requireLive(refId);
         Row current = rows.find(refId, rowId).orElseThrow(SbpRefErrors::rowNotFound);
-        RowData data = validator.check(ref, refs.columns(refId), draft, current);
+        List<Column> columns = refs.columns(refId);
+        RowData data = validator.check(ref, columns, draft, current);
         try {
             if (rows.update(refId, rowId, data, revision, actor.name()) == 0) {
                 throw Revisions.conflict();
@@ -106,6 +105,11 @@ public class SbpRefRowService {
             for (Usage u : refs.usedBy(refId)) {
                 rows.replaceValue(u.refId(), Long.toString(u.colId()), current.code(), data.code(), actor.name());
             }
+        }
+        String before = SbpRefComposites.shownName(current, columns);
+        if (!before.equals(SbpRefComposites.shownName(data.name(), data.vals(), columns))) {
+            // The row goes by another name: the composite columns of the rows that read it follow.
+            composites.refreshDependents(refId, List.of(data.code()), actor.name());
         }
         refs.touch(refId, actor.name());
         return one(refId, rowId);
@@ -137,9 +141,9 @@ public class SbpRefRowService {
         return withLabels(refId, List.of(row)).getFirst();
     }
 
-    /** Adds the names of the rows and the names behind the codes of the columns that point at other books. */
+    /** Adds the names behind the codes of the columns that point at other books, one query per such column. */
     private List<RowView> withLabels(long refId, List<Row> items) {
-        Map<String, String> own = names.ofRows(refId, items);
+        SbpRefComposites.Names names = composites.names();
         Map<String, Map<String, String>> namesByColumn = new HashMap<>();
         for (Column c : refs.columns(refId)) {
             if (c.hidden() || c.type() != ColType.REF || c.targetRefId() == null) {
@@ -152,18 +156,18 @@ public class SbpRefRowService {
                     codes.add(String.valueOf(value));
                 }
             }
-            namesByColumn.put(c.key(), names.ofCodes(c.targetRefId(), codes));
+            namesByColumn.put(c.key(), names.of(c.targetRefId(), codes));
         }
         List<RowView> out = new ArrayList<>(items.size());
         for (Row row : items) {
             Map<String, String> labels = new HashMap<>();
-            namesByColumn.forEach((key, names) -> {
+            namesByColumn.forEach((key, byCode) -> {
                 Object value = row.vals().get(key);
-                if (value != null && names.containsKey(String.valueOf(value))) {
-                    labels.put(key, names.get(String.valueOf(value)));
+                if (value != null && byCode.containsKey(String.valueOf(value))) {
+                    labels.put(key, byCode.get(String.valueOf(value)));
                 }
             });
-            out.add(new RowView(row, own.getOrDefault(row.code(), row.name()), labels));
+            out.add(new RowView(row, labels));
         }
         return out;
     }

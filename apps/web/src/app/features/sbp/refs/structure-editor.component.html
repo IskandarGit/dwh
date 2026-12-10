@@ -119,18 +119,52 @@
                     'sbp.struct.code_kind_hint' | t
                   }}</span>
                 }
+                @if (entry.column.type === 'composite') {
+                  <span class="sbp-inline" data-testid="sbp-struct-col-parts">
+                    @for (part of partsOf(entry.column); track part.key) {
+                      <smt-tag
+                        data-testid="sbp-struct-col-part"
+                        [label]="part.label"
+                        [smtRemovable]="!disabled()"
+                        (smtRemove)="removePart(entry.index, part.key)"
+                      />
+                    } @empty {
+                      <span class="sbp-muted">{{ 'sbp.struct.parts_empty' | t }}</span>
+                    }
+                  </span>
+                  @if (!disabled()) {
+                    <!-- A new select after every added part: the one a part was picked in would keep showing it. -->
+                    @for (count of [entry.column.parts.length]; track count) {
+                      <smt-select
+                        class="sbp-select"
+                        data-testid="sbp-struct-col-part-add"
+                        [ariaLabel]="'sbp.struct.part_add_label' | t"
+                        [placeholder]="'sbp.struct.part_add' | t"
+                        [options]="partOptions(entry.column)"
+                        [allowClear]="false"
+                        [value]="null"
+                        (valueChange)="addPart(entry.index, $event)"
+                      ></smt-select>
+                    }
+                  }
+                  <span class="sbp-muted" data-testid="sbp-struct-col-parts-hint">{{
+                    'sbp.struct.parts_hint' | t
+                  }}</span>
+                }
               </span>
             </td>
             <td>
-              <span
-                smt-checkbox
-                smtHideLabel
-                data-testid="sbp-struct-col-required"
-                [smtAriaLabel]="'sbp.struct.col.required' | t"
-                [checked]="entry.column.required"
-                [disabled]="disabled()"
-                (smtCheckedChange)="setColumn(entry.index, { required: $event })"
-              ></span>
+              @if (entry.column.type !== 'composite') {
+                <span
+                  smt-checkbox
+                  smtHideLabel
+                  data-testid="sbp-struct-col-required"
+                  [smtAriaLabel]="'sbp.struct.col.required' | t"
+                  [checked]="entry.column.required"
+                  [disabled]="disabled()"
+                  (smtCheckedChange)="setColumn(entry.index, { required: $event })"
+                ></span>
+              }
             </td>
             <td>
               <div class="sbp-actions">

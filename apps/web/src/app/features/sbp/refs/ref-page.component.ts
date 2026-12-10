@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, forkJoin } from 'rxjs';
 import { ProblemDetail } from '@core/models/common.models';
 import { I18nService, TranslatePipe } from '@core/services/i18n.service';
 import { PermissionService } from '@core/services/permission.service';
@@ -30,7 +30,7 @@ import { SbpCellValue, SbpColumn, SbpRef, SbpRefsApiService, SbpRow } from '../s
 import { SbpRefsStore } from '../sbp-refs.store';
 import { SbpRefImportComponent } from './ref-import.component';
 import { SbpRefSetupComponent } from './ref-setup.component';
-import { cellSelectOptions, rowsLabels, rowsTableConfig } from './sbp-ref-rows';
+import { cellSelectOptions, linkOptionsOf, rowsLabels, rowsTableConfig } from './sbp-ref-rows';
 import {
   SbpLinkOption as LinkOption,
   SbpNotice as Notice,
@@ -41,6 +41,7 @@ import {
   problemLines,
   rowEditFailed,
   rowEditOf,
+  rowName,
   rowRequest,
 } from './sbp-ref-draft';
 
@@ -208,7 +209,7 @@ export class SbpRefPageComponent {
         this.rowEdit.set(null);
         this.notice.set({
           tone: 'success',
-          text: this.i18n.translate('sbp.rows.saved', { code: row.code, name: row.name || row.label }),
+          text: this.i18n.translate('sbp.rows.saved', { code: row.code, name: rowName(row, this.columns()) }),
         });
         this.afterRowsChanged();
       },
@@ -336,18 +337,17 @@ export class SbpRefPageComponent {
     this.loadLinkOptions(ref);
   }
 
-  /** The select of a link column offers the rows of the book it points at. */
+  /** The select of a link column offers the rows of the book it points at, each by the name it goes by there. */
   private loadLinkOptions(ref: SbpRef): void {
     for (const column of ref.columns) {
       if (column.hidden || column.type !== 'ref' || column.targetRefId === null) continue;
-      this.api
-        .rows(column.targetRefId, '', OPTIONS_LIMIT)
+      forkJoin([this.api.get(column.targetRefId), this.api.rows(column.targetRefId, '', OPTIONS_LIMIT)])
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: (page) =>
+          next: ([target, page]) =>
             this.linkOptions.update((options) => ({
               ...options,
-              [String(column.id)]: page.items.map((row) => ({ code: row.code, name: row.name || row.label })),
+              [String(column.id)]: linkOptionsOf(page.items, target.columns),
             })),
           error: (problem: ProblemDetail) =>
             this.notice.set({ tone: 'danger', text: problemLines(problem).join('; ') }),

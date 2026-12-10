@@ -239,6 +239,11 @@
                 (valueChange)="setRowValue(column, $event ?? '')"
               ></smt-select>
             }
+            @case ('composite') {
+              <span class="sbp-muted" [attr.data-testid]="'sbp-row-val-' + column.id">{{
+                'sbp.rows.composite_auto' | t
+              }}</span>
+            }
             @default {
               <smt-input
                 [smtTestId]="'sbp-row-val-' + column.id"

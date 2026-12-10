@@ -37,9 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Fills a reference book from a sheet of an xlsx file. A person says which column of the sheet is the code, which is
  * the name and which go to the own columns of the book (or become new text columns). A sheet may have no column of
- * names: a row is then named by its links and its suffix. A sheet may have no column of codes: the program gives
- * every row the next whole number after the largest one the book holds. Every row passes the checks of a row typed
- * by hand ({@link SbpRefRowValidator}); a row is either added or refused with its reasons — none is lost silently.
+ * names: a row then goes by the composite column of the book. A sheet may have no column of codes: the program
+ * gives every row the next whole number after the largest one the book holds. Every row passes the checks of a row
+ * typed by hand ({@link SbpRefRowValidator}), which also fills its composite columns; a row is either added or
+ * refused with its reasons — none is lost silently.
  */
 @Service
 public class SbpRefImportService {
@@ -63,6 +64,7 @@ public class SbpRefImportService {
     private final SbpRefRepository refs;
     private final SbpRefRowRepository rows;
     private final SbpRefRowValidator validator;
+    private final SbpRefComposites composites;
     private final SbpRefSheetReader reader;
     private final AuditActorContext actors;
 
@@ -71,12 +73,14 @@ public class SbpRefImportService {
             SbpRefRepository refs,
             SbpRefRowRepository rows,
             SbpRefRowValidator validator,
+            SbpRefComposites composites,
             SbpRefSheetReader reader,
             AuditActorContext actors) {
         this.books = books;
         this.refs = refs;
         this.rows = rows;
         this.validator = validator;
+        this.composites = composites;
         this.reader = reader;
         this.actors = actors;
     }
@@ -152,11 +156,12 @@ public class SbpRefImportService {
         int added = 0;
         int refusedCount = 0;
         List<Refused> refused = new ArrayList<>();
+        SbpRefComposites.Names names = composites.names();
         for (SheetRow row : sheet.rows()) {
             try {
                 String code =
                         mapping.codeColumn() == null ? Long.toString(nextCode) : text(row.cell(mapping.codeColumn()));
-                RowData data = validator.check(ref, columns, draft(row, code, mapping, columns, sources), null);
+                RowData data = validator.check(ref, columns, draft(row, code, mapping, columns, sources), null, names);
                 rows.insert(refId, data, actor.name());
                 added++;
                 nextCode++;
@@ -217,12 +222,15 @@ public class SbpRefImportService {
         }
     }
 
-    /** The own columns the mapping names exist and are visible; every required column has a source. */
+    /**
+     * The own columns the mapping names exist, are visible and are typed by a person — a composite column takes
+     * nothing from a sheet; every required column has a source.
+     */
     private static void checkColumns(List<Column> columns, Map<Long, Integer> sources) {
         Set<Long> visible = new HashSet<>();
         List<String> missing = new ArrayList<>();
         for (Column c : columns) {
-            if (c.hidden()) {
+            if (c.hidden() || c.type() == ColType.COMPOSITE) {
                 continue;
             }
             visible.add(c.id());
@@ -255,12 +263,15 @@ public class SbpRefImportService {
                     c.targetRefId(),
                     c.choices(),
                     c.required(),
-                    c.hidden()));
+                    c.hidden(),
+                    null,
+                    c.parts()));
         }
         Map<String, Integer> byName = new HashMap<>();
         for (Integer index : sheetColumns) {
             String name = String.valueOf(sheet.header().get(index)).strip();
-            drafts.add(new ColumnDraft(null, name, ColType.TEXT.db(), NEW_COLUMN_LEN, null, null, false, false));
+            drafts.add(new ColumnDraft(
+                    null, name, ColType.TEXT.db(), NEW_COLUMN_LEN, null, null, false, false, null, null));
             byName.put(name.toLowerCase(Locale.ROOT), index);
         }
         StructureDraft draft =

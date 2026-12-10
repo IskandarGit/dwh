@@ -3,16 +3,40 @@ package com.smartup24.cms.instance.sbp.loads;
 import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Book;
 import com.smartup24.cms.instance.sbp.loads.SbpBookParts.BookRole;
+import com.smartup24.cms.instance.sbp.loads.SbpBookParts.Kind;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Col;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnShapes.Target;
 import com.smartup24.cms.instance.sbp.loads.SbpColumnsViews.ColumnEdit;
 import com.smartup24.cms.instance.sbp.loads.SbpMeasures.Known;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The changes a person makes to the columns of a load: the role, the link, the measure. */
 public final class SbpColumnEdits {
 
     private SbpColumnEdits() {}
+
+    static Kind kind(ColType type) {
+        return switch (type) {
+            case TEXT -> Kind.TEXT;
+            case CODE -> Kind.CODE;
+            case REF -> Kind.REF;
+            case COMPOSITE -> Kind.COMPOSITE;
+            case NUMBER, DATE, BOOL, CHOICE -> Kind.OTHER;
+        };
+    }
+
+    static Map<String, String> texts(Map<String, Object> vals) {
+        Map<String, String> texts = new HashMap<>();
+        vals.forEach((key, value) -> {
+            if (value != null) {
+                texts.put(key, String.valueOf(value));
+            }
+        });
+        return texts;
+    }
 
     static void apply(ColumnEdit change, List<Col> cols, SbpBooks books, List<Known> offered) {
         String letters = change.letters() == null ? "" : change.letters().strip();

@@ -198,7 +198,7 @@ public class SbpLoadCardService {
             if (options.size() == KEY_OPTIONS) {
                 break;
             }
-            options.add(new KeyOption(row.code(), books.label(book, row)));
+            options.add(new KeyOption(row.code(), SbpBookNames.fullName(book, row)));
         }
         return new KeyOptions(options, book.rows().size() > options.size());
     }
@@ -280,7 +280,8 @@ public class SbpLoadCardService {
                 continue;
             }
             BookRow row = books.row(book, code);
-            views.add(new KeyView(book.id(), book.name(), code, row == null ? "" : books.label(book, row), key.auto()));
+            views.add(new KeyView(
+                    book.id(), book.name(), code, row == null ? "" : SbpBookNames.fullName(book, row), key.auto()));
         }
         return views;
     }

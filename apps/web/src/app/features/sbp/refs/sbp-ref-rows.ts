@@ -2,7 +2,7 @@ import { Signal, TemplateRef } from '@angular/core';
 import { SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { TableConfig } from '@shared/ui-kit/components/table/table.types';
 import { SbpColumn, SbpRow } from '../sbp-refs.api';
-import { SbpLinkOption } from './sbp-ref-draft';
+import { SbpLinkOption, rowName } from './sbp-ref-draft';
 
 /** The words the table of rows needs in the language of the screen. */
 export interface SbpRowsLabels {
@@ -22,8 +22,8 @@ export function rowsLabels(i18n: { translate(key: string): string }): SbpRowsLab
 
 /**
  * The rows of a reference book as the table of the kit shows them: the code (drawn by a template of the page), the
- * name (the own one, or the one the links of the row give it) and every own column of the book. An empty cell is
- * shown as a dash.
+ * name (the own one, or the composite column of a row that has none) and every own column of the book. An empty
+ * cell is shown as a dash.
  */
 export function rowsTableConfig(
   columns: SbpColumn[],
@@ -45,12 +45,16 @@ export function rowsTableConfig(
     layout: 'fit',
     columns: {
       code: { header: text(labels.code), content: { type: 'templateRef', value: codeCell }, width: '20%' },
-      // A row without a name of its own is shown by the name its links and its suffix give it.
-      name: { header: text(labels.name), content: { type: 'primitive', value: (row) => row.name || row.label } },
+      name: { header: text(labels.name), content: { type: 'primitive', value: (row) => rowName(row, columns) } },
       ...Object.fromEntries(own.map((entry) => [entry.key, entry.info])),
     },
     columnsOrder: ['code', 'name', ...own.map((entry) => entry.key)],
   };
+}
+
+/** The rows of a book as the select of a link column offers them, each by the name it goes by. */
+export function linkOptionsOf(rows: SbpRow[], columns: SbpColumn[]): SbpLinkOption[] {
+  return rows.map((row) => ({ code: row.code, name: rowName(row, columns) }));
 }
 
 /** What the select of a "choice" or a link column offers, by column id. */

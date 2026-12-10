@@ -1764,12 +1764,13 @@ class SbpReportEngineTest {
 
     @Test
     @DisplayName(
-            "строка справочника без своего названия: в отчёте одно поле — название строки по ссылке плюс свой суффикс; значение файла находится по этой подписи")
-    void rowWithoutANameGoesByTheRowItsLinkPointsAt() throws Exception {
+            "строка справочника без своего названия: в отчёте одно поле — значение её составной колонки; значение файла находится по нему же")
+    void rowWithoutANameGoesByItsCompositeColumn() throws Exception {
         long places = 8;
         long regions = 9;
         String suffix = "91";
         String toPlace = "92";
+        String full = "93";
         SbpBooks withRegions = new SbpBooks(List.of(
                 new Book(
                         places,
@@ -1790,10 +1791,17 @@ class SbpReportEngineTest {
                         false,
                         List.of(
                                 new BookCol(suffix, "Суффикс", Kind.TEXT, null),
-                                new BookCol(toPlace, "Топоним (код)", Kind.REF, places)),
+                                new BookCol(toPlace, "Топоним (код)", Kind.REF, places),
+                                new BookCol(full, "Полное название", Kind.COMPOSITE, null)),
                         List.of(
-                                new BookRow("1703", "", Map.of(suffix, "вилояти", toPlace, "001")),
-                                new BookRow("1714", "", Map.of(suffix, "вилояти", toPlace, "002"))),
+                                new BookRow(
+                                        "1703",
+                                        "",
+                                        Map.of(suffix, "вилояти", toPlace, "001", full, "TEST Андижон вилояти")),
+                                new BookRow(
+                                        "1714",
+                                        "",
+                                        Map.of(suffix, "вилояти", toPlace, "002", full, "TEST Наманган вилояти"))),
                         List.of())));
         Path file = folder.resolve("TEST вилоятлар.xlsx");
         write(file, "Факт", sheet -> {
@@ -1835,10 +1843,10 @@ class SbpReportEngineTest {
                 .build();
 
         assertThat(labels(byRegion))
-                .as("one field: the name of the place and the suffix of the region")
+                .as("one field: the text the composite column of the region keeps, with nothing added")
                 .containsExactly("Итого", "TEST Андижон вилояти", "TEST Наманган вилояти");
         assertThat(cells(byRegion, "1703"))
-                .as("the label of a region written two ways counts in one row")
+                .as("the name of a region written two ways counts in one row")
                 .containsExactly(17d);
         assertThat(cells(byRegion, "1714")).containsExactly(5d);
     }

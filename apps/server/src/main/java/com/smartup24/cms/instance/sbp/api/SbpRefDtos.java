@@ -37,6 +37,7 @@ public final class SbpRefDtos {
      * A column of a book.
      *
      * @param hasData some row holds a value in the column: its kind may not change
+     * @param parts what a composite column is built of, in order: "code", "name" or the id of a column of the book
      */
     public record ColumnResponse(
             long id,
@@ -47,7 +48,8 @@ public final class SbpRefDtos {
             List<String> choices,
             boolean required,
             boolean hidden,
-            boolean hasData) {
+            boolean hasData,
+            List<String> parts) {
 
         static ColumnResponse of(Column c, boolean hasData) {
             return new ColumnResponse(
@@ -59,7 +61,8 @@ public final class SbpRefDtos {
                     c.choices(),
                     c.required(),
                     c.hidden(),
-                    hasData);
+                    hasData,
+                    c.parts());
         }
     }
 
@@ -178,7 +181,14 @@ public final class SbpRefDtos {
         }
     }
 
-    /** A column in a request: without {@code id} it is a new one; {@code hidden} hides or returns it. */
+    /**
+     * A column in a request: without {@code id} it is a new one; {@code hidden} hides or returns it.
+     *
+     * @param key the name the request gives a new column (a lower-case word), so a composite column of the same
+     *     request can name it as a part
+     * @param parts what a composite column is built of, in order: "code", "name", the id of a saved column or the
+     *     {@code key} of a new one
+     */
     public record ColumnRequest(
             @Nullable Long id,
             @Nullable String name,
@@ -187,7 +197,9 @@ public final class SbpRefDtos {
             @Nullable Long targetRefId,
             @Nullable List<String> choices,
             @Nullable Boolean required,
-            @Nullable Boolean hidden) {
+            @Nullable Boolean hidden,
+            @Nullable String key,
+            @Nullable List<String> parts) {
 
         ColumnDraft toDraft() {
             return new ColumnDraft(
@@ -198,7 +210,9 @@ public final class SbpRefDtos {
                     targetRefId,
                     choices,
                     Boolean.TRUE.equals(required),
-                    Boolean.TRUE.equals(hidden));
+                    Boolean.TRUE.equals(hidden),
+                    key,
+                    parts);
         }
     }
 
@@ -262,17 +276,11 @@ public final class SbpRefDtos {
     /**
      * A row of a book.
      *
-     * @param label the name lists show the row by: its own, or the one its links and its suffix give it
+     * @param vals the values of the own columns by column id; a composite column holds the text the program built
      * @param labels for the columns that point at another book: column id -> the name of the row behind the code
      */
     public record RowResponse(
-            long id,
-            long revision,
-            String code,
-            String name,
-            String label,
-            Map<String, Object> vals,
-            Map<String, String> labels)
+            long id, long revision, String code, String name, Map<String, Object> vals, Map<String, String> labels)
             implements Revisioned {
 
         public static RowResponse of(RowView v) {
@@ -281,7 +289,6 @@ public final class SbpRefDtos {
                     v.row().revision(),
                     v.row().code(),
                     v.row().name(),
-                    v.label(),
                     v.row().vals(),
                     v.labels());
         }

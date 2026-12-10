@@ -1,11 +1,5 @@
 package com.smartup24.cms.instance.sbp.loads;
 
-import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
-import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
-import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
-import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -26,11 +20,15 @@ public final class SbpBookParts {
         ANY
     }
 
-    /** What a column of a book holds, as far as a load cares; CODE — another kind of code of the row. */
+    /**
+     * What a column of a book holds, as far as a load cares; CODE — another kind of code of the row, COMPOSITE — the
+     * text the program built of other columns of the row and keeps in it.
+     */
     public enum Kind {
         TEXT,
         REF,
         CODE,
+        COMPOSITE,
         OTHER
     }
 
@@ -56,42 +54,6 @@ public final class SbpBookParts {
             List<BookCol> cols,
             List<BookRow> rows,
             List<BookRole> roles) {}
-
-    /**
-     * A book as the loads read it, made of a stored one.
-     *
-     * @param shown the columns of the book a person sees
-     * @param rows the rows to keep: all of them, or the ones a list needs
-     */
-    public static Book bookOf(Ref ref, List<Column> shown, Collection<Row> rows, List<BookRole> roles) {
-        List<BookCol> cols = shown.stream()
-                .map(col -> new BookCol(col.key(), col.name(), kind(col.type()), col.targetRefId()))
-                .toList();
-        List<BookRow> bookRows = rows.stream()
-                .map(row -> new BookRow(row.code(), row.name(), texts(row.vals())))
-                .toList();
-        return new Book(ref.id(), ref.name(), ref.codeLen(), ref.mainRole(), ref.rolesOn(), cols, bookRows, roles);
-    }
-
-    static Kind kind(ColType type) {
-        if (type == ColType.TEXT) {
-            return Kind.TEXT;
-        }
-        if (type == ColType.CODE) {
-            return Kind.CODE;
-        }
-        return type == ColType.REF ? Kind.REF : Kind.OTHER;
-    }
-
-    static Map<String, String> texts(Map<String, Object> vals) {
-        Map<String, String> texts = new HashMap<>();
-        vals.forEach((key, value) -> {
-            if (value != null) {
-                texts.put(key, String.valueOf(value));
-            }
-        });
-        return texts;
-    }
 
     /**
      * A row found for a value.

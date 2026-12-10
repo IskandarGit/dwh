@@ -354,7 +354,7 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
 
     @Test
     @DisplayName(
-            "лист Excel без колонки «Название»: строка принята, если у неё заполнена ссылка или суффикс; её подпись в списке — название строки по ссылке плюс свой суффикс")
+            "лист Excel без колонки «Название», а составной колонки в справочнике нет: строку называет только суффикс; ссылка сама названия не даёт — отказ")
     void sheetWithoutNames() throws Exception {
         Session admin = login(adminLogin);
         long place = createRef(admin, "TEST Топоним " + suffix, 3, true, List.of());
@@ -388,32 +388,23 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         mapping.put("columns", suffixCol + ":1," + placeCol + ":2");
         var done = upload(admin, BASE + "/" + region + "/import", regionFile, mapping);
         assertThat(done.getStatus()).as(done.getContentAsString()).isEqualTo(201);
-        assertThat((Integer) read(done, "$.added")).isEqualTo(3);
-        assertThat((List<Integer>) read(done, "$.refused[*].rowNo")).containsExactly(6, 7);
+        assertThat((Integer) read(done, "$.added")).isEqualTo(2);
+        assertThat((List<Integer>) read(done, "$.refused[*].rowNo")).containsExactly(4, 6, 7);
         assertThat((List<String>) read(done, "$.refused[*].reasons[0].messageKey"))
-                .as("no name, no link and no suffix — refused; a link to no row — refused")
-                .containsExactly("error.sbp.row_name_required", "error.sbp.val_ref_missing");
+                .as("a link alone names no row; neither a name nor a suffix — refused; a link to no row — refused")
+                .containsExactly(
+                        "error.sbp.row_name_required", "error.sbp.row_name_required", "error.sbp.val_ref_missing");
 
         var rows = sendGet(admin, BASE + "/" + region + "/rows");
+        assertThat((List<String>) read(rows, "$.items[*].code")).containsExactlyInAnyOrder("1703", "1799");
         assertThat((List<String>) read(rows, "$.items[?(@.code == '1703')].name"))
                 .containsExactly("");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '1703')].label"))
-                .containsExactly("TEST Андижон вилояти");
         assertThat((List<String>) read(rows, "$.items[?(@.code == '1703')].labels['" + placeCol + "']"))
                 .containsExactly("TEST Андижон");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '1730')].label"))
-                .as("a link alone names the row")
-                .containsExactly("TEST Асака");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '1799')].label"))
-                .as("a suffix alone names the row")
-                .containsExactly("Вилояти");
+        assertThat((List<Object>) read(rows, "$.items[?(@.code == '1703')].label"))
+                .as("the answer has no name worked out on the way")
+                .isEmpty();
 
-        var byHand = send(
-                admin,
-                post(BASE + "/" + region + "/rows"),
-                Map.of("code", "1726", "name", "", "vals", Map.of(String.valueOf(placeCol), "001")));
-        assertThat(byHand.getStatus()).as(byHand.getContentAsString()).isEqualTo(201);
-        assertThat((String) read(byHand, "$.label")).isEqualTo("TEST Андижон");
         var bare = send(admin, post(BASE + "/" + region + "/rows"), Map.of("code", "1727", "name", ""));
         assertThat(bare.getStatus()).isEqualTo(422);
         assertThat((List<String>) read(bare, "$.errors[*].messageKey")).contains("error.sbp.row_name_required");
@@ -465,7 +456,6 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         assertThat((List<String>) read(rows, "$.items[*].code"))
                 .as("an empty book is numbered from 1")
                 .containsExactlyInAnyOrder("1", "2");
-        assertThat((List<String>) read(rows, "$.items[?(@.code == '1')].label")).containsExactly("TEST Андижон тумани");
 
         var again = upload(admin, BASE + "/" + district + "/import", file, mapping);
         assertThat((Integer) read(again, "$.added"))
@@ -554,39 +544,6 @@ class SbpRefRolesAndImportTest extends EmbeddedPostgresTest {
         var response = mvc.perform(request).andReturn().getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isNotEqualTo(500);
         return response;
-    }
-
-    @Test
-    @DisplayName(
-            "ссылка строки на саму себя названия не даёт: строка без своего названия с такой ссылкой не принимается, а со ссылкой на другую строку — принимается")
-    void linkToItselfNamesNoRow() throws Exception {
-        Session admin = login(adminLogin);
-        String name = "TEST Звено " + suffix;
-        long unit = createRef(admin, name, 4, false, List.of());
-        Map<String, Object> book = new LinkedHashMap<>();
-        book.put("name", name);
-        book.put("descr", "TEST");
-        book.put("codeLen", 4);
-        book.put("codePad", false);
-        book.put("nameLen", 100);
-        book.put("lockVersion", read(sendGet(admin, BASE + "/" + unit), "$.lockVersion"));
-        book.put("columns", List.of(column("Верхнее звено", "ref", unit, null)));
-        var changed = send(admin, put(BASE + "/" + unit), book);
-        assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
-        String up = String.valueOf((Number) read(changed, "$.columns[0].id"));
-        String rows = BASE + "/" + unit + "/rows";
-        var head = send(admin, post(rows), Map.of("code", "1", "name", "TEST верхнее звено"));
-        assertThat(head.getStatus()).as(head.getContentAsString()).isEqualTo(201);
-
-        var itself = send(admin, post(rows), Map.of("code", "2", "name", "", "vals", Map.of(up, "2")));
-        assertThat(itself.getStatus()).as(itself.getContentAsString()).isEqualTo(422);
-        assertThat((List<String>) read(itself, "$.errors[*].messageKey")).contains("error.sbp.row_name_required");
-
-        var other = send(admin, post(rows), Map.of("code", "3", "name", "", "vals", Map.of(up, "1")));
-        assertThat(other.getStatus()).as(other.getContentAsString()).isEqualTo(201);
-        assertThat((String) read(other, "$.label"))
-                .as("the row goes by the name of the row its link points at")
-                .isEqualTo("TEST верхнее звено");
     }
 
     private long createRef(Session s, String name, int codeLen, boolean codePad, List<Map<String, Object>> columns)

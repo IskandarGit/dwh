@@ -14,6 +14,7 @@ import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Request;
 import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Result;
 import com.smartup24.cms.instance.sbp.merge.SbpMergeViews.Usage;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.Side;
+import com.smartup24.cms.instance.sbp.refs.SbpRefComposites;
 import com.smartup24.cms.instance.sbp.refs.SbpRefErrors;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Ref;
@@ -25,6 +26,7 @@ import com.smartup24.cms.platform.api.actor.AuditActor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -60,6 +62,7 @@ public class SbpRefMergeService {
     private final SbpRefRoleRepository roles;
     private final SbpRefMergeRepository store;
     private final SbpRefService books;
+    private final SbpRefComposites composites;
     private final SbpLoadColumnsService columns;
     private final AuditActorContext actors;
     private final TransactionTemplate tx;
@@ -74,6 +77,7 @@ public class SbpRefMergeService {
             SbpRefRoleRepository roles,
             SbpRefMergeRepository store,
             SbpRefService books,
+            SbpRefComposites composites,
             SbpLoadColumnsService columns,
             AuditActorContext actors,
             TransactionTemplate tx) {
@@ -82,6 +86,7 @@ public class SbpRefMergeService {
         this.roles = roles;
         this.store = store;
         this.books = books;
+        this.composites = composites;
         this.columns = columns;
         this.actors = actors;
         this.tx = tx;
@@ -198,6 +203,7 @@ public class SbpRefMergeService {
         } else {
             store.touch(keepId, actor);
         }
+        refreshComposites(kept, actor);
         int merged = (int)
                 plan.roles().stream().filter(role -> role.mergedInto() != null).count();
         return new Result(
@@ -209,6 +215,21 @@ public class SbpRefMergeService {
                 plan.roles().size() - merged,
                 merged,
                 usage);
+    }
+
+    /**
+     * The rows, the columns and the links have moved: the composite columns of the kept book and of the books that
+     * point at it are filled anew.
+     */
+    private void refreshComposites(Side kept, String actor) {
+        long keepId = kept.ref().id();
+        composites.refreshBook(requireLive(keepId), kept.columns(), actor);
+        Set<Long> readers = new LinkedHashSet<>();
+        refs.usedBy(keepId).forEach(usage -> readers.add(usage.refId()));
+        readers.remove(keepId);
+        for (Long id : readers) {
+            composites.refreshBook(requireLive(id), refs.columns(id), actor);
+        }
     }
 
     private SbpRefMergePlan plan(long keepId, long absorbId) {

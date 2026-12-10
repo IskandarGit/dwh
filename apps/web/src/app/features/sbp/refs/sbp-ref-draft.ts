@@ -4,6 +4,8 @@ import { SbpCellValue, SbpColType, SbpColumn, SbpRef, SbpRefRequest, SbpRolesReq
 /** A column while a person edits it: lengths and list values are still the text typed. */
 export interface SbpColumnDraft {
   id: number | null;
+  /** How a composite column lists this column as a part: the id of a saved column, a word of its own for a new one. */
+  key: string;
   name: string;
   type: SbpColType;
   textLen: string;
@@ -13,6 +15,14 @@ export interface SbpColumnDraft {
   hidden: boolean;
   /** Some row holds a value: the kind of the column is locked. */
   hasData: boolean;
+  /** What a composite column is built of, in order: `code`, `name` or the `key` of another column. */
+  parts: string[];
+}
+
+/** A part a composite column is, or may be, built of. */
+export interface SbpPartChoice {
+  key: string;
+  label: string;
 }
 
 /** A reference book while a person edits it. */
@@ -79,13 +89,17 @@ export function rowEditOf(row: SbpRow | null): SbpRowEdit {
   };
 }
 
-/** What is sent to save the row: an unticked box is "no"; an empty cell of another kind is not sent. */
+/**
+ * What is sent to save the row: an unticked box is "no"; an empty cell of another kind is not sent, and neither is
+ * a composite column — the program builds it.
+ */
 export function rowRequest(
   edit: SbpRowEdit,
   columns: SbpColumn[],
 ): { code: string; name: string; vals: Record<string, SbpCellValue> } {
   const vals: Record<string, SbpCellValue> = {};
   for (const column of columns) {
+    if (column.type === 'composite') continue;
     const value = edit.vals[String(column.id)];
     vals[String(column.id)] = column.type === 'bool' ? value === true : (value ?? null);
   }
@@ -96,9 +110,12 @@ export function emptyStructureDraft(): SbpStructureDraft {
   return { name: '', descr: '', codeLen: '10', codePad: false, nameLen: '200', columns: [] };
 }
 
-export function newColumnDraft(): SbpColumnDraft {
+/** @param others the columns of the draft: the new one gets a `key` none of them has */
+export function newColumnDraft(others: SbpColumnDraft[] = []): SbpColumnDraft {
+  const taken = others.map((column) => /^new-(\d+)$/.exec(column.key)).map((match) => (match ? Number(match[1]) : 0));
   return {
     id: null,
+    key: `new-${Math.max(0, ...taken) + 1}`,
     name: '',
     type: 'text',
     textLen: '100',
@@ -107,6 +124,39 @@ export function newColumnDraft(): SbpColumnDraft {
     required: false,
     hidden: false,
     hasData: false,
+    parts: [],
+  };
+}
+
+/** Whether a composite column may be built of this one: it is shown and holds a text — no tick, no other composite. */
+function mayBePart(column: SbpColumnDraft): boolean {
+  return !column.hidden && column.type !== 'composite' && column.type !== 'bool';
+}
+
+/**
+ * What a composite column of the draft may be built of: the code and the name of the row, then the other columns
+ * that hold a text and have a name.
+ */
+export function partChoices(draft: SbpStructureDraft, words: { code: string; name: string }): SbpPartChoice[] {
+  return [
+    { key: 'code', label: words.code },
+    { key: 'name', label: words.name },
+    ...draft.columns
+      .filter((column) => mayBePart(column) && !!column.name.trim())
+      .map((column) => ({ key: column.key, label: column.name.trim() })),
+  ];
+}
+
+/** The draft with the parts that may no longer be parts — a hidden column, a tick — taken out of its composite columns. */
+export function withoutLostParts(draft: SbpStructureDraft): SbpStructureDraft {
+  const kept = new Set(['code', 'name', ...draft.columns.filter(mayBePart).map((column) => column.key)]);
+  return {
+    ...draft,
+    columns: draft.columns.map((column) =>
+      column.parts.every((part) => kept.has(part))
+        ? column
+        : { ...column, parts: column.parts.filter((part) => kept.has(part)) },
+    ),
   };
 }
 
@@ -119,6 +169,7 @@ export function structureDraftOf(ref: SbpRef): SbpStructureDraft {
     nameLen: String(ref.nameLen),
     columns: ref.columns.map((c) => ({
       id: c.id,
+      key: String(c.id),
       name: c.name,
       type: c.type,
       textLen: c.textLen === null ? '' : String(c.textLen),
@@ -127,6 +178,7 @@ export function structureDraftOf(ref: SbpRef): SbpStructureDraft {
       required: c.required,
       hidden: c.hidden,
       hasData: c.hasData,
+      parts: [...c.parts],
     })),
   };
 }
@@ -168,6 +220,8 @@ export function structureRequest(draft: SbpStructureDraft, lockVersion?: number,
       choices: c.type === 'choice' ? c.choices.split(',') : [],
       required: c.required,
       hidden: c.hidden,
+      ...(c.id === null ? { key: c.key } : {}),
+      ...(c.type === 'composite' ? { parts: c.parts } : {}),
     })),
   };
 }
@@ -197,6 +251,19 @@ export function cellWords(i18n: { translate(key: string): string }): {
     missing: i18n.translate('sbp.rows.link_missing'),
     unnamed: i18n.translate('sbp.rows.unnamed'),
   };
+}
+
+/**
+ * The name a row goes by: its own, and without one — the value of the first composite column of its book that
+ * holds something.
+ */
+export function rowName(row: SbpRow, columns: SbpColumn[]): string {
+  if (row.name.trim()) return row.name;
+  for (const column of columns) {
+    const value = column.hidden || column.type !== 'composite' ? null : row.vals[String(column.id)];
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return '';
 }
 
 /** The reasons a save was refused, one line each, as the server worded them. */

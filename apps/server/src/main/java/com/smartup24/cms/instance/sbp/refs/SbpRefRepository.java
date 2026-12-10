@@ -27,7 +27,8 @@ public class SbpRefRepository {
             "id, name, descr, code_len, code_pad, name_len, lock_version, archived_at, modified_at, main_role, roles_on";
 
     private static final String COL_COLUMNS =
-            "id, ref_id, ordinal, name, col_type, text_len, target_ref_id, choices, required, hidden_at, code_kind";
+            "id, ref_id, ordinal, name, col_type, text_len, target_ref_id, choices, required, hidden_at, code_kind,"
+                    + " parts";
 
     private static final TypeReference<List<String>> TEXTS = new TypeReference<>() {};
 
@@ -162,10 +163,10 @@ public class SbpRefRepository {
     public long insertColumn(long refId, int ordinal, ColumnData c, String actor) {
         return jdbc.sql("""
                         insert into sbp_ref_cols (ref_id, ordinal, name, col_type, text_len, target_ref_id, choices,
-                                                  required, hidden_at, hidden_by, code_kind)
+                                                  required, hidden_at, hidden_by, code_kind, parts)
                         values (:refId, :ordinal, :name, :type, :textLen, :target, cast(:choices as jsonb), :required,
                                 case when :hidden then now() end, case when :hidden then cast(:actor as text) end,
-                                :codeKind)
+                                :codeKind, cast(:parts as jsonb))
                         returning id
                         """)
                 .param("refId", refId)
@@ -173,6 +174,7 @@ public class SbpRefRepository {
                 .param("name", c.name())
                 .param("type", stored(c.type()))
                 .param("codeKind", c.type() == ColType.CODE)
+                .param("parts", c.type() == ColType.COMPOSITE ? json.write(c.parts()) : null)
                 .param("textLen", c.textLen())
                 .param("target", c.targetRefId())
                 .param("choices", c.type() == ColType.CHOICE ? json.write(c.choices()) : null)
@@ -188,13 +190,15 @@ public class SbpRefRepository {
                         update sbp_ref_cols
                         set ordinal = :ordinal, name = :name, col_type = :type, text_len = :textLen,
                             target_ref_id = :target, choices = cast(:choices as jsonb), required = :required,
-                            hidden_at = null, hidden_by = null, code_kind = :codeKind
+                            hidden_at = null, hidden_by = null, code_kind = :codeKind,
+                            parts = cast(:parts as jsonb)
                         where id = :id
                         """)
                 .param("ordinal", ordinal)
                 .param("name", c.name())
                 .param("type", stored(c.type()))
                 .param("codeKind", c.type() == ColType.CODE)
+                .param("parts", c.type() == ColType.COMPOSITE ? json.write(c.parts()) : null)
                 .param("textLen", c.textLen())
                 .param("target", c.targetRefId())
                 .param("choices", c.type() == ColType.CHOICE ? json.write(c.choices()) : null)
@@ -232,9 +236,12 @@ public class SbpRefRepository {
                 .list();
     }
 
-    /** A kind of code is stored as a text column with the mark code_kind (V253). */
+    /**
+     * A kind of code is stored as a text column with the mark code_kind (V253), a composite column — as a text
+     * column with its parts (V257).
+     */
     private static String stored(ColType type) {
-        return type == ColType.CODE ? ColType.TEXT.db() : type.db();
+        return type == ColType.CODE || type == ColType.COMPOSITE ? ColType.TEXT.db() : type.db();
     }
 
     private static Ref mapRef(ResultSet rs, int n) throws SQLException {
@@ -255,18 +262,25 @@ public class SbpRefRepository {
 
     private Column mapColumn(ResultSet rs, int n) throws SQLException {
         String choices = rs.getString("choices");
+        String parts = rs.getString("parts");
         return new Column(
                 rs.getLong("id"),
                 rs.getLong("ref_id"),
                 rs.getInt("ordinal"),
                 rs.getString("name"),
-                rs.getBoolean("code_kind")
-                        ? ColType.CODE
-                        : ColType.of(rs.getString("col_type")).orElseThrow(),
+                type(rs.getBoolean("code_kind"), parts != null, rs.getString("col_type")),
                 (Integer) rs.getObject("text_len"),
                 (Long) rs.getObject("target_ref_id"),
                 choices == null ? List.of() : json.read(choices, TEXTS),
                 rs.getBoolean("required"),
-                rs.getTimestamp("hidden_at") != null);
+                rs.getTimestamp("hidden_at") != null,
+                parts == null ? List.of() : json.read(parts, TEXTS));
+    }
+
+    private static ColType type(boolean codeKind, boolean composite, String stored) {
+        if (codeKind) {
+            return ColType.CODE;
+        }
+        return composite ? ColType.COMPOSITE : ColType.of(stored).orElseThrow();
     }
 }

@@ -1,9 +1,12 @@
 package com.smartup24.cms.instance.sbp.merge;
 
+import com.smartup24.cms.instance.sbp.SbpPref;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.ColumnPlan;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergePlan.RolePlan;
 import com.smartup24.cms.instance.sbp.merge.SbpRefMergeRepository.LinkColumn;
+import com.smartup24.cms.instance.sbp.refs.SbpRefComposites;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColType;
+import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.ColumnData;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.Row;
 import com.smartup24.cms.instance.sbp.refs.SbpRefModel.RowData;
@@ -60,31 +63,54 @@ final class SbpRefMergeWriter {
         String kindKey = Long.toString(refs.insertColumn(
                 keepId,
                 ++ordinal,
-                new ColumnData(null, kindName, ColType.CODE, null, null, List.of(), false, false),
+                ColumnData.plain(null, kindName, ColType.CODE, null, null, List.of(), false, false),
                 actor));
         Map<String, String> columnKeys = new LinkedHashMap<>();
         int added = 0;
-        Map<String, com.smartup24.cms.instance.sbp.refs.SbpRefModel.Column> theirs = new HashMap<>();
+        Map<String, Column> theirs = new HashMap<>();
         plan.absorbed().columns().forEach(column -> theirs.put(column.key(), column));
-        for (ColumnPlan column : plan.columns()) {
-            String target = column.targetKey();
-            if (target == null) {
-                var source = Objects.requireNonNull(theirs.get(column.sourceKey()));
-                ColumnData data = new ColumnData(
-                        null,
-                        column.name(),
-                        source.type(),
-                        source.textLen(),
-                        source.targetRefId(),
-                        source.choices(),
-                        false,
-                        false);
-                target = Long.toString(refs.insertColumn(keepId, ++ordinal, data, actor));
-                added++;
+        // The composite columns come last: their parts go by the keys of the columns that hold them now.
+        for (boolean composite : List.of(false, true)) {
+            for (ColumnPlan column : plan.columns()) {
+                Column source = Objects.requireNonNull(theirs.get(column.sourceKey()));
+                if ((source.type() == ColType.COMPOSITE) != composite) {
+                    continue;
+                }
+                String target = column.targetKey();
+                if (target == null) {
+                    ColumnData data = carried(column.name(), source, columnKeys);
+                    target = Long.toString(refs.insertColumn(keepId, ++ordinal, data, actor));
+                    added++;
+                }
+                columnKeys.put(column.sourceKey(), target);
             }
-            columnKeys.put(column.sourceKey(), target);
         }
         return new Columns(kindKey, columnKeys, added, hidden);
+    }
+
+    /**
+     * A column of the book taken away as the kept book gets it. The parts of a composite column are named by the
+     * columns of the kept book that hold them now; one left without a part comes as a plain text column — its
+     * values are carried as they stand.
+     */
+    static ColumnData carried(String name, Column source, Map<String, String> columnKeys) {
+        if (source.type() != ColType.COMPOSITE) {
+            return ColumnData.plain(
+                    null, name, source.type(), source.textLen(), source.targetRefId(), source.choices(), false, false);
+        }
+        List<String> parts = new ArrayList<>();
+        for (String part : source.parts()) {
+            boolean builtIn = part.equals(SbpRefComposites.PART_CODE) || part.equals(SbpRefComposites.PART_NAME);
+            String now = builtIn ? part : columnKeys.get(part);
+            if (now != null && !parts.contains(now)) {
+                parts.add(now);
+            }
+        }
+        if (parts.isEmpty()) {
+            return ColumnData.plain(null, name, ColType.TEXT, SbpPref.TEXT_LEN_MAX, null, List.of(), false, false);
+        }
+        return ColumnData.plain(null, name, ColType.COMPOSITE, null, null, List.of(), false, false)
+                .withParts(parts);
     }
 
     /** The rows of the kept book get the codes of the new kind and what the absorbed rows hold; the rest is carried. */

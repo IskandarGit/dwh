@@ -15650,7 +15650,7 @@
     },
     "/api/v1/sbp/refs/{refId}/import" : {
       "post" : {
-        "description" : "Adds every row of the sheet that passes the checks of a row; the others come back with their reasons. codeColumn and nameColumn are indexes of sheet columns; without codeColumn the rows are numbered by the program, without nameColumn a row is named by its links and suffix; columns is pairs 'own column id:sheet column index' through a comma; newColumns is the indexes of the sheet columns that become new text columns.",
+        "description" : "Adds every row of the sheet that passes the checks of a row; the others come back with their reasons. codeColumn and nameColumn are indexes of sheet columns; without codeColumn the rows are numbered by the program, without nameColumn a row goes by the composite column of the book; columns is pairs 'own column id:sheet column index' through a comma; newColumns is the indexes of the sheet columns that become new text columns.",
         "operationId" : "run",
         "parameters" : [ {
           "in" : "path",
@@ -22177,8 +22177,17 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "key" : {
+            "type" : "string"
+          },
           "name" : {
             "type" : "string"
+          },
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "required" : {
             "type" : "boolean"
@@ -22217,6 +22226,12 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "parts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "required" : {
             "type" : "boolean"
@@ -30038,9 +30053,6 @@
           "id" : {
             "type" : "integer",
             "format" : "int64"
-          },
-          "label" : {
-            "type" : "string"
           },
           "labels" : {
             "type" : "object",

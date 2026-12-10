@@ -6,7 +6,14 @@ import { SMTInputComponent } from '@shared/ui-kit/components/forms/input';
 import { SMTSelectComponent, SMTSelectOption } from '@shared/ui-kit/components/forms/select';
 import { SMTTagComponent } from '@shared/ui-kit/components/tag';
 import { SBP_COL_TYPES, SbpColType } from '../sbp-refs.api';
-import { SbpColumnDraft, SbpStructureDraft, newColumnDraft } from './sbp-ref-draft';
+import {
+  SbpColumnDraft,
+  SbpPartChoice,
+  SbpStructureDraft,
+  newColumnDraft,
+  partChoices,
+  withoutLostParts,
+} from './sbp-ref-draft';
 
 /** A book another column may point at. */
 export interface SbpLinkTarget {
@@ -16,8 +23,9 @@ export interface SbpLinkTarget {
 
 /**
  * The columns of a reference book while a person edits them: the built-in code and name with their lengths, the own
- * columns with a kind each, "hide" instead of delete. Used by the settings window of a book and by the "new book"
- * steps; nothing is saved here — the owner sends the draft to the server, which checks it.
+ * columns with a kind each, "hide" instead of delete. A composite column shows the parts it is built of, in order,
+ * and a select that adds the next one. Used by the settings window of a book and by the "new book" steps; nothing
+ * is saved here — the owner sends the draft to the server, which checks it.
  */
 @Component({
   selector: 'app-sbp-structure-editor',
@@ -68,6 +76,37 @@ export class SbpStructureEditorComponent {
     ];
   });
 
+  /** What a composite column may be built of: the code, the name and the other columns that hold a text. */
+  private readonly parts = computed<SbpPartChoice[]>(() => {
+    this.i18n.currentLang();
+    return partChoices(this.draft(), {
+      code: this.i18n.translate('sbp.struct.code'),
+      name: this.i18n.translate('sbp.struct.name'),
+    });
+  });
+
+  /** The parts a composite column is built of, in its order, by the names they go by now. */
+  protected partsOf(column: SbpColumnDraft): SbpPartChoice[] {
+    const known = new Map(this.parts().map((part) => [part.key, part.label]));
+    return column.parts.filter((key) => known.has(key)).map((key) => ({ key, label: known.get(key) ?? '' }));
+  }
+
+  /** The parts that may still be added to a composite column: not itself and not one it has already. */
+  protected partOptions(column: SbpColumnDraft): SMTSelectOption<string>[] {
+    return this.parts()
+      .filter((part) => part.key !== column.key && !column.parts.includes(part.key))
+      .map((part) => ({ id: part.key, label: part.label }));
+  }
+
+  protected addPart(index: number, key: string | null): void {
+    const column = this.draft().columns[index];
+    if (key && !column.parts.includes(key)) this.setColumn(index, { parts: [...column.parts, key] });
+  }
+
+  protected removePart(index: number, key: string): void {
+    this.setColumn(index, { parts: this.draft().columns[index].parts.filter((part) => part !== key) });
+  }
+
   /** The value of the kind select: a plain kind, or `ref:<book id>` for a link. */
   protected typeValue(column: SbpColumnDraft): string {
     return column.type === 'ref' ? `ref:${column.targetRefId ?? ''}` : column.type;
@@ -96,20 +135,30 @@ export class SbpStructureEditorComponent {
       type,
       targetRefId: null,
       textLen: type === 'text' && !column.textLen ? '100' : column.textLen,
+      required: type === 'composite' ? false : column.required,
+      parts: type === 'composite' ? column.parts : [],
     });
+    // A column that became a tick or a composite one is no part of another composite column any more.
+    this.draft.update(withoutLostParts);
   }
 
   protected addColumn(): void {
-    this.draft.update((draft) => ({ ...draft, columns: [...draft.columns, newColumnDraft()] }));
+    this.draft.update((draft) => ({ ...draft, columns: [...draft.columns, newColumnDraft(draft.columns)] }));
   }
 
-  /** Hides a saved column; a column that was never saved is simply dropped from the draft. */
+  /**
+   * Hides a saved column; a column that was never saved is simply dropped from the draft. A composite column built
+   * of it loses this part.
+   */
   protected hide(index: number): void {
     if (this.draft().columns[index].id === null) {
-      this.draft.update((draft) => ({ ...draft, columns: draft.columns.filter((_, i) => i !== index) }));
+      this.draft.update((draft) =>
+        withoutLostParts({ ...draft, columns: draft.columns.filter((_, i) => i !== index) }),
+      );
       return;
     }
     this.setColumn(index, { hidden: true });
+    this.draft.update(withoutLostParts);
   }
 
   protected unhide(index: number): void {

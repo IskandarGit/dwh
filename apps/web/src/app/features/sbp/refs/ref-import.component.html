@@ -98,8 +98,8 @@
               </table>
             </div>
           </div>
-          @for (note of notes(); track note) {
-            <p class="sbp-muted" data-testid="sbp-import-note">{{ note | t }}</p>
+          @for (note of notes(); track note.key) {
+            <p class="sbp-muted" data-testid="sbp-import-note">{{ note.key | t: { name: note.name } }}</p>
           }
         }
       }

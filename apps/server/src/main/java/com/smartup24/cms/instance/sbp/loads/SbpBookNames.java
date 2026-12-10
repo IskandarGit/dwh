@@ -36,21 +36,16 @@ public final class SbpBookNames {
     }
 
     /**
-     * The name of a row built of its own name alone: the suffix (joined as the column "join" says), the purpose, the
-     * type and the note in parentheses follow it. A row without a name of its own is named by its links —
-     * {@link SbpBooks#label}.
+     * The name of a row as reports and lists show it: its own name, the suffix (joined as the column "join" says),
+     * the purpose, the type and the note in parentheses. A row without a name of its own goes by its composite
+     * column — the text a person built of other columns and the row keeps — as it stands.
      */
     static String fullName(Book book, BookRow row) {
-        return fullName(book, row, SbpText.trim(row.name()));
-    }
-
-    /**
-     * The same with the name the row goes by given from outside.
-     *
-     * @param own the own name of the row, or the name of the row its link points at when it has none
-     */
-    static String fullName(Book book, BookRow row, String own) {
-        String name = own;
+        String name = SbpText.trim(row.name());
+        String composed = name.isEmpty() ? composed(book, row) : "";
+        if (!composed.isEmpty()) {
+            return composed;
+        }
         String suffix = SbpBooks.value(book, row, SbpBooks.SUFFIX);
         if (!suffix.isEmpty()) {
             String join = SbpBooks.value(book, row, SbpBooks.JOIN);
@@ -79,6 +74,18 @@ public final class SbpBookNames {
             return name.substring(0, first).toUpperCase(java.util.Locale.ROOT) + name.substring(first);
         }
         return name;
+    }
+
+    /** The value of the first composite column of the book that holds something in the row. */
+    private static String composed(Book book, BookRow row) {
+        for (BookCol col : book.cols()) {
+            String value =
+                    col.kind() == Kind.COMPOSITE ? SbpText.trim(row.vals().getOrDefault(col.key(), "")) : "";
+            if (!value.isEmpty()) {
+                return value;
+            }
+        }
+        return "";
     }
 
     /**
